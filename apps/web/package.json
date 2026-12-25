@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "next dev --port 3000",
     "build": "opennextjs-cloudflare build",
-    "build:next": "next build",
+    "build:next": "pnpm types && next build",
     "preview:local": "wrangler dev --port 8787 --persist-to ../../.wrangler/state",
     "types": "wrangler types --env-interface CloudflareEnv",
     "typecheck": "pnpm types && next typegen && tsc -p tsconfig.json"
