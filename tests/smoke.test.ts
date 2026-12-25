@@ -74,6 +74,10 @@ for (const name of Object.keys(GOOD_HEADERS)) {
 const WEAKENED: [string, string][] = [
   ["Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'"],
   ["Content-Security-Policy", "default-src *; frame-ancestors 'none'"],
+  [
+    "Content-Security-Policy",
+    "default-src 'self'; script-src * 'unsafe-eval'; frame-ancestors 'none'",
+  ],
   ["Strict-Transport-Security", "max-age=0"],
   ["X-Content-Type-Options", "sniff"],
   ["X-Robots-Tag", "all"],

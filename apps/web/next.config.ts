@@ -17,6 +17,7 @@ const contentSecurityPolicy = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  agentRules: false, // the root CLAUDE.md is the only agent file (ADR 0022)
   transpilePackages: ["@jobdash/core", "@jobdash/db"],
   headers: () =>
     Promise.resolve([

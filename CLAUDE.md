@@ -9,6 +9,7 @@ A job-search dashboard on Cloudflare: Next.js 16 through OpenNext (`apps/web`) a
 - Logic and queries go in `core`, one folder per feature, behind `core.as(actor)` (users) or `core.system()` (ingest, scripts). Routes and the Workflow stay thin.
 - `db` holds the schema, migrations and client factory only.
 - Apps import `@jobdash/core`, `@jobdash/core/schemas` and `@jobdash/db/client`. Lint enforces it; `tests/import-rules.test.ts` lists the cases.
+- Web uses `core.system()` for one thing: `/api/health`.
 - `core.as(actor)` and `defineAction` arrive with issue 0.3. From then on, every Server Function is built with `defineAction`.
 
 ## Rules
@@ -20,6 +21,10 @@ A job-search dashboard on Cloudflare: Next.js 16 through OpenNext (`apps/web`) a
 - Migrations only expand; a drop or rename waits for a later deploy (ADR 0012).
 - The displayed name lives in `apps/web/src/brand.ts`, the public address in `APP_URL` in `apps/web/wrangler.jsonc`.
 - The repo is public, CI logs included. CONTRIBUTING.md lists what never enters it. `wrangler preview --json` prints the account owner's email: pipe it, never print it.
+
+## Commands
+
+`pnpm dev`, `pnpm lint`, `pnpm typecheck`, `pnpm test`; one test file: `node --test tests/<name>.test.ts`. After a schema change: `pnpm db:generate --name <what_changed>`, then `pnpm db:migrate:local`.
 
 ## Tests
 

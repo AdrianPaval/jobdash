@@ -22,6 +22,7 @@ Amended by [0024](0024-testing-strategy.md), which holds the full gate list:
 
 - `wrangler preview` works on OpenNext's build ([0010](0010-environments.md)), so the pull request pipeline uses it.
 - **Differences:** ingest deploys before web, because web binds to its Workflow. `wrangler preview --json` contains the account owner's email, so CI extracts the address and never prints the JSON.
+- Previews share one database, so the preview jobs run one at a time. With three pull requests at once, GitHub drops the waiting job in the middle, which then needs a rerun.
 - The pull request pipeline also fails if a Preview answers a request that has no Access login.
 
 ## Alternatives considered

@@ -11,7 +11,8 @@
   },
   "dependencies": {
     "@jobdash/core": "workspace:*",
-    "@jobdash/db": "workspace:*"
+    "@jobdash/db": "workspace:*",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "wrangler": "4.177.0"

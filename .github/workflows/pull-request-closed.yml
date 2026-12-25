@@ -11,6 +11,10 @@ jobs:
   delete-preview:
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    # Waits for a running preview job, so it can't delete the Preview too early.
+    concurrency:
+      group: preview-environment
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup

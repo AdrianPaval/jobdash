@@ -48,7 +48,7 @@ apps/ingest┘
 
 - `createCore(deps)` builds the core once per request (web) or per Workflow step (ingest). It has exactly two ways in:
   - **`core.as(actor)`** returns the user-facing facades (`.jobs`, `.cv`, `.applications`, `.insights`, `.scoring`, `.account`, `.ai`, and `.admin.*` for owner surfaces). Every facade method checks `can(actor, …)` and adds the actor's `user_id` to every user-owned query.
-  - **`core.system()`** returns system-only operations (`.ingest.*`, extraction, aggregation). Only the ingest Worker and the scripts use it.
+  - **`core.system()`** returns system-only operations (`.ingest.*`, extraction, aggregation). Only the ingest Worker and the scripts use it, plus web's `/api/health`, which has no user (2026-12-25).
 - An **actor** is a verified session: user ID, role, whether 2FA passed, and sign-in time (for the 15-minute fresh-session rule). `web/src/server/get-actor.ts` builds it from Better Auth's session.
 - Without an actor there is no facade, so a page or Server Function that skips authorization **fails to type-check**. It can't quietly read unscoped data. This is ADR 0021's authoritative data-level check, built into the interface.
 
@@ -137,7 +137,7 @@ messages/en.json, messages/it.json
   - **Environment variables:** one `src/env.ts` per app, parsed at startup. Binding types come from `wrangler types`.
 - **Import rules, enforced three ways:**
   1. **`package.json` `exports` maps.** `core` exposes only `.` (`createCore` and types), `./schemas` (client-safe) and `./testing` (clock and id fakes, seed helpers). `db` exposes `./client`, `./schema` and `./migrations`. Deep imports don't resolve.
-  2. **ESLint `no-restricted-imports`:**
+  2. **ESLint `jobdash/import-boundaries`** (2026-12-25: our own small rule, because `no-restricted-imports` misses dynamic imports and relative paths into another workspace):
      - `apps/*` can't import `drizzle-orm` or `@jobdash/db/schema`;
      - `"use client"` files and `components/` can import only `@jobdash/core/schemas` and types;
      - only the Workflow imports the adapters.

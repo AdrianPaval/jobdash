@@ -7,10 +7,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: pull-request-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
-
 env:
   NEXT_TELEMETRY_DISABLED: 1
   WRANGLER_SEND_METRICS: "false"
@@ -58,9 +54,6 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
@@ -69,29 +62,39 @@ jobs:
           name: web-build
       - run: tar -xf web-build.tar
       - name: Migrate the preview database
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: wrangler d1 migrations apply DB --remote --env preview -c apps/ingest/wrangler.jsonc
       - name: Deploy the preview ingest Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: wrangler deploy --env preview -c apps/ingest/wrangler.jsonc
       - name: Create the web Preview
         id: preview
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         # Never print this JSON: it holds the account owner's email, and these logs are public.
         run: |
           set -o pipefail
           url="$(wrangler preview --name "pr-${{ github.event.pull_request.number }}" --json -c apps/web/wrangler.jsonc | jq -er '.preview.urls[0]')"
           echo "url=$url" >> "$GITHUB_OUTPUT"
-      - name: Cloudflare Access refuses a stranger
+      - name: Cloudflare Access asks a stranger to log in
         env:
           URL: ${{ steps.preview.outputs.url }}
         run: |
-          status="$(curl -s -o /dev/null -w '%{http_code}' "$URL/api/health")"
-          echo "Without a login: $status"
-          case "$status" in 302 | 401 | 403) ;; *) echo "::error::The Preview is not protected"; exit 1 ;; esac
-      - name: Smoke
-        env:
-          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
-          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
-          SMOKE_ATTEMPTS: 6
-        run: pnpm smoke "${{ steps.preview.outputs.url }}"
+          for attempt in 1 2 3 4 5 6; do
+            answer="$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$URL/api/health" || true)"
+            if [[ "$answer" =~ ^302\ https://[a-z0-9-]+\.cloudflareaccess\.com/ ]]; then
+              echo "Protected"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::The Preview is not behind Cloudflare Access (it answered ${answer%% *})"
+          exit 1
       - name: Post the address
         env:
           GH_TOKEN: ${{ github.token }}
@@ -99,3 +102,9 @@ jobs:
         run: |
           gh pr comment "${{ github.event.pull_request.number }}" --edit-last --create-if-none \
             --body "Preview of ${{ github.event.pull_request.head.sha }}: $URL"
+      - name: Smoke
+        env:
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+          SMOKE_ATTEMPTS: 6
+        run: pnpm smoke "${{ steps.preview.outputs.url }}"

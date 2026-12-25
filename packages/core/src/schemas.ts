@@ -1,1 +1,1 @@
-export { ingestPayloadSchema, type IngestPayload } from "./ingest/payload";
+export { ingestPayloadSchema, type IngestPayload } from "./ingest/schemas";

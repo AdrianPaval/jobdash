@@ -47,6 +47,9 @@ importers:
       '@jobdash/db':
         specifier: workspace:*
         version: link:../../packages/db
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
     devDependencies:
       wrangler:
         specifier: 4.177.0

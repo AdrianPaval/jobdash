@@ -8,7 +8,11 @@ const PATHS = ["/", "/api/health"];
 
 /** Every header ADR 0015 requires, with what its value must contain. */
 const REQUIRED_HEADERS: Record<string, RegExp[]> = {
-  "content-security-policy": [/default-src 'self'(;|$)/, /frame-ancestors 'none'/],
+  "content-security-policy": [
+    /default-src 'self'(;|$)/,
+    /script-src 'self' 'unsafe-inline'(;|$)/,
+    /frame-ancestors 'none'/,
+  ],
   "strict-transport-security": [/max-age=[1-9]\d{6,}/],
   "x-content-type-options": [/^nosniff$/],
   "referrer-policy": [/./],

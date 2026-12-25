@@ -1,5 +1,8 @@
 import { ingestPayloadSchema } from "@jobdash/core/schemas";
+import { z } from "zod";
 import { getEnv } from "@/env";
+
+const runIdSchema = z.string().min(1).max(100);
 
 /**
  * Starts the ingest Workflow, or reports on a run with `?id=`. There is no sign-in yet, so this
@@ -21,8 +24,8 @@ export async function POST() {
 
 export async function GET(request: Request) {
   const workflow = getWorkflow();
-  const id = new URL(request.url).searchParams.get("id");
-  if (!workflow || !id) return notFound();
-  const { status, output } = await (await workflow.get(id)).status();
+  const id = runIdSchema.safeParse(new URL(request.url).searchParams.get("id"));
+  if (!workflow || !id.success) return notFound();
+  const { status, output } = await (await workflow.get(id.data)).status();
   return Response.json({ status, output });
 }

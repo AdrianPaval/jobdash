@@ -22,7 +22,7 @@ const files = execFileSync("git", ["ls-files", "-co", "--exclude-standard", "*.m
 
 const broken = files.flatMap((file) => {
   const text = readFileSync(file, "utf8").replace(/```[\s\S]*?```/g, "");
-  return [...text.matchAll(/\]\(([^)\s]+)\)/g)]
+  return [...text.matchAll(/\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)]
     .map((match) => match[1] ?? "")
     .filter((link) => !/^[a-z]+:/i.test(link))
     .filter((link) => {

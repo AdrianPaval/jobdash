@@ -5,8 +5,7 @@
   "type": "module",
   "exports": {
     "./client": "./src/client.ts",
-    "./schema": "./src/schema/index.ts",
-    "./migrations/*": "./migrations/*"
+    "./schema": "./src/schema/index.ts"
   },
   "scripts": {
     "generate": "drizzle-kit generate",
