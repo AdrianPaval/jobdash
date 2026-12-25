@@ -127,7 +127,7 @@ Decided in [Decide the testing strategy](../planning/issues/21-testing-strategy.
 
 - **`web` preview: Workers Previews.** `wrangler preview --env preview --name pr-<n> --json`, under the `preview` Wrangler environment. It is bound to the preview D1 and R2 and to the separately named preview ingest Workflow, with Access on all preview Workers (service-token policy for CI).
 - **`ingest` preview:** `wrangler deploy --env preview`, no cron, one shared Worker. A Preview of it would use the production Workflow.
-- **Pending a Phase 0 spike** of `wrangler preview` on OpenNext's build output. **Fallback: `deploy --env preview` for both Workers** on every PR, giving one stable preview URL where the last PR wins. Version URLs are not used either way.
+- **The Phase 0 spike passed (2026-12-25)**, so the fallback (`deploy --env preview` for both Workers) isn't used. The command is `wrangler preview --name pr-<n>`: the bindings come from the `previews` block, not from `--env preview` ([0010](0010-environments.md)). Version URLs are not used.
 - There is still one shared preview database, so concurrent PRs share data and migrations; that's acceptable for a solo project.
 
 ### CI gates (amends 0011)
@@ -204,6 +204,6 @@ flowchart LR
 - New dev dependencies: `@cloudflare/vitest-plugin`, `@vitest/coverage-istanbul`, `@vitest/browser-playwright`, `vitest-browser-react`, `@playwright/test`, `@axe-core/playwright`, `axe-core`, `msw` + `@msw/cloudflare`, `otpauth`.
 - **To verify in Phase 0** (in addition to research 20's three checks: the test server on the OpenNext build, `wrangler preview` on the OpenNext build, Better Auth in the workerd test pool):
   - the full hermetic Playwright suite runs green in a GitHub Actions Linux runner against `opennextjs-cloudflare preview` + `wrangler dev` ingest, **with the Worker's outbound fetch intercepted**. `msw/node` patches only the Playwright process. Fallback: point source base URLs at a local fixture server through env vars;
-  - a `wrangler preview` Preview binds to the preview D1/R2 and the named preview ingest Workflow (merges with 0022's check);
+  - ~~a `wrangler preview` Preview binds to the preview D1/R2 and the named preview ingest Workflow~~ **Yes** (2026-12-25);
   - the `testUtils()` test route is absent from the production bundle;
   - `MockLanguageModelV4`, injected through `models`, works inside the OpenNext build when `E2E=1`.

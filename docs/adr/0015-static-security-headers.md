@@ -21,4 +21,5 @@ Set static headers through `next.config` `headers()`:
 
 ## Consequences
 
+- Static files are served without running the Worker, so `next.config` headers don't reach them. `apps/web/public/_headers` gives them `nosniff` and `noindex` (2026-12-25).
 - `'unsafe-inline'` for scripts is an openly stated trade-off. The upgrade path is nonces if a proxy is ever adopted.

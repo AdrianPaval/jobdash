@@ -18,6 +18,12 @@ Amended by [0024](0024-testing-strategy.md), which holds the full gate list:
 - **Manual workflows:** `test:ai-live`, the LLM-stage eval, `fixtures:record`.
 - CI secrets: a **Cloudflare API token scoped to this account's Workers, D1 and R2**, and the **Access service token** (ID + secret) for preview smoke tests.
 
+## Verified (2026-12-25)
+
+- `wrangler preview` works on OpenNext's build ([0010](0010-environments.md)), so the pull request pipeline uses it.
+- **Differences:** ingest deploys before web, because web binds to its Workflow. `wrangler preview --json` contains the account owner's email, so CI extracts the address and never prints the JSON.
+- The pull request pipeline also fails if a Preview answers a request that has no Access login.
+
 ## Alternatives considered
 
 - **Workers Builds.** Rejected: can't sequence migrate → deploy two Workers → e2e.

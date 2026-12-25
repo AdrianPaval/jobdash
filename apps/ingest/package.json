@@ -1,0 +1,19 @@
+{
+  "name": "@jobdash/ingest",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --port 8788 --persist-to ../../.wrangler/state",
+    "build": "wrangler deploy --dry-run --outdir dist",
+    "types": "wrangler types",
+    "typecheck": "wrangler types && tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@jobdash/core": "workspace:*",
+    "@jobdash/db": "workspace:*"
+  },
+  "devDependencies": {
+    "wrangler": "4.177.0"
+  }
+}

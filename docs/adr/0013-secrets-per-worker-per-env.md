@@ -1,6 +1,6 @@
 # 0013. Secrets per Worker per environment
 
-- Status: Accepted
+- Status: Accepted (2026-12-25: `web` Previews take their secrets from `wrangler preview base-config secret put`, and production is each Wrangler file's top level, per [0010](0010-environments.md))
 - Date: 2026-12-23
 
 ## Context

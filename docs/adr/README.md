@@ -1,6 +1,6 @@
 # Architecture Decision Records
 
-Short MADR-style records: context, decision, alternatives considered, consequences. One decision per file, numbered in order. They live in the planning folder until the repo exists, then move to `docs/adr/`.
+Short MADR-style records: context, decision, alternatives considered, consequences. One decision per file, numbered in order. They moved here from the planning folder on 2026-12-25.
 
 Status values: **Accepted**, **Accepted, pending verification in Phase 0** (an unverified fact could overturn it; the [build ticket](https://github.com/AdrianPaval/jobdash/milestones) that needs the fact holds the check, not always a Phase 0 one), **Superseded by NNNN**.
 

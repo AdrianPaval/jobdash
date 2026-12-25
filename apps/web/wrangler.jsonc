@@ -1,0 +1,54 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Top level = production. Pull requests use the `previews` block below, which inherits no bindings.
+  "name": "jobdash-web",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-17",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "workers_dev": true,
+  // Gives each pull request its Preview address. Cloudflare Access protects them all.
+  "preview_urls": true,
+  "observability": { "enabled": true },
+  "vars": {
+    "APP_ENV": "production",
+    // The only place the public address is written. `pnpm smoke` reads it from here too.
+    "APP_URL": "https://jobdash-web.jobdash-app.workers.dev",
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "jobdash-production",
+      "database_id": "0f827704-c184-4501-81d2-49f5646f016b",
+      "migrations_dir": "../../packages/db/migrations",
+    },
+  ],
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "jobdash-production", "jurisdiction": "eu" }],
+  "workflows": [
+    {
+      "binding": "INGEST",
+      "name": "jobdash-ingest",
+      "class_name": "IngestWorkflow",
+      "script_name": "jobdash-ingest",
+    },
+  ],
+  "previews": {
+    "vars": { "APP_ENV": "preview" },
+    "d1_databases": [
+      {
+        "binding": "DB",
+        "database_name": "jobdash-preview",
+        "database_id": "b780695e-9dd2-412a-99f4-6e87e065f505",
+      },
+    ],
+    "r2_buckets": [{ "binding": "FILES", "bucket_name": "jobdash-preview", "jurisdiction": "eu" }],
+    "workflows": [
+      {
+        "binding": "INGEST",
+        "name": "jobdash-ingest-preview",
+        "class_name": "IngestWorkflow",
+        "script_name": "jobdash-ingest-preview",
+      },
+    ],
+  },
+}

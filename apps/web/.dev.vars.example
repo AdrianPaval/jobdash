@@ -1,0 +1,2 @@
+# Copy to .dev.vars. Without it, `wrangler dev` behaves like production.
+APP_ENV=local

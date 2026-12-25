@@ -1,0 +1,7 @@
+pnpm-lock.yaml
+packages/db/migrations/
+docs/
+DESIGN.md
+GLOSSARY.md
+PRODUCT.md
+.claude/

@@ -1,0 +1,29 @@
+{
+  "name": "@jobdash/web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev --port 3000",
+    "build": "opennextjs-cloudflare build",
+    "build:next": "next build",
+    "preview:local": "wrangler dev --port 8787 --persist-to ../../.wrangler/state",
+    "types": "wrangler types --env-interface CloudflareEnv",
+    "typecheck": "pnpm types && next typegen && tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@jobdash/core": "workspace:*",
+    "@jobdash/db": "workspace:*",
+    "@opennextjs/cloudflare": "1.21.2",
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "server-only": "0.0.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "wrangler": "4.177.0"
+  }
+}

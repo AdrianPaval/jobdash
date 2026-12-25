@@ -1,0 +1,7 @@
+# Static files are served without running the Worker, so next.config headers don't reach them.
+/*
+  X-Content-Type-Options: nosniff
+  X-Robots-Tag: noindex
+
+/_next/static/*
+  Cache-Control: public,max-age=31536000,immutable
