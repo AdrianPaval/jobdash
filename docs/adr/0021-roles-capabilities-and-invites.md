@@ -1,0 +1,161 @@
+# 0021. Roles, capabilities and the invite lifecycle: three roles, a data-level capability check, single-use expiring invites
+
+- Status: Accepted, pending verification in Phase 0 (extended by [0026](0026-cv-content-schema-cloning-and-active-cv.md): CV and import caps, `invite.lang`, the provider override's home in `user_pref`; extended by [0027](0027-ai-feature-catalogue-and-guardrails.md): `ai_default_provider`, the override's UI, the cap and failure copy; members can be invited from P1, per [Decide how a CV gets into P1](../planning/issues/34-p1-cv.md))
+- Date: 2026-12-23
+
+## Context
+
+[0006](0006-better-auth.md) fixes the mechanism: Better Auth's admin plugin for roles, invite gating through hooks, account deletion with a purge hook. [0018](0018-core-data-model.md) fixes the `invite` and `invite_redemption` tables and puts a user-scoped data-access layer in front of all user data. [0007](0007-ai-sdk-gateway-byok-spend-cap.md) fixes the `ai_usage` ledger as the only spend check made before a call. [0010](0010-environments.md) fixes three environments, with preview behind Cloudflare Access. Research 01 rules out middleware, so authorization sits in layouts and Server Functions.
+
+Constraints that shape this record:
+
+- There is **no email service**: no verification mails, no reset mails, no invite mails.
+- D1 has **no transactions**; `db.batch()` is the only atomic grouping.
+- The app is a portfolio piece judged on security, and recruiters explore it alone in their own accounts. They must never see the owner's private data, and the owner should not see theirs.
+
+Decided in [Decide roles, capabilities and the invite lifecycle](../planning/issues/17-roles-and-invites.md). Sandbox contents and guest account lifetime are decided in [0023](0023-recruiter-sandbox-and-guest-lifetime.md) ([Decide recruiter sandbox seeding and the guest account lifecycle](../planning/issues/18-sandbox-seeding-and-guest-lifecycle.md)).
+
+## Decision
+
+### Roles
+
+| Role | Who | `user.role` | Created by |
+|---|---|---|---|
+| **Owner** | The portfolio author; exactly one. | `admin` | The bootstrap script only |
+| **Member** | Someone who uses the app for real (e.g. a friend job-hunting). | `member` | An invite with role `member` |
+| **Guest** | A recruiter or interviewer exploring their sandbox. | `user` (default) | An invite with role `user` |
+
+- `member` is a custom role through the admin plugin's `createAccessControl`. It has the same capabilities as a guest. It differs only in its AI caps and in being exempt from the guest lifetime rule in [0023](0023-recruiter-sandbox-and-guest-lifetime.md) (guests are deleted 30 days after their last activity).
+- `invite.role` is `CHECK (role IN ('user','member'))`. **No invite can grant `admin`.**
+- `databaseHooks.user.create.before` rejects any creation that would produce an `admin`. The owner can come into existence only through the bootstrap script (below).
+
+### Capability matrix
+
+The owner sees their own data only, like everyone else. Nobody reads another user's rows.
+
+| Feature | Guest | Member | Owner |
+|---|---|---|---|
+| Job search, filters, detail panel | ✓ | ✓ | ✓ |
+| Apply next, applications, saved jobs (own) | ✓ | ✓ | ✓ |
+| CVs: create, clone, import, export (own), within per-role caps ([0026](0026-cv-content-schema-cloning-and-active-cv.md): guest 5 CVs / 3 imports, member 20 / 20, owner 50 / 50, in `app_setting`) | ✓ | ✓ | ✓ |
+| Market insights | ✓ | ✓ | ✓ |
+| AI features (own data) | ✓ within caps | ✓ within caps | ✓ within the global cap |
+| Personal AI provider override | ✓ | ✓ | ✓ |
+| **Data sources** page (read-only: sources, attribution, last run status and counts) | ✓ | ✓ | ✓ |
+| Account: change password, link/unlink GitHub, export data, delete account, optional 2FA | ✓ | ✓ | ✓ (2FA required) |
+| Unmapped-term review queue | | | ✓ |
+| Sources: enable/disable, purge source | | | ✓ |
+| Company list | | | ✓ |
+| Default AI provider, budgets and caps | | | ✓ |
+| Invites: issue, list, revoke | | | ✓ |
+| Users: list, ban/unban, delete, change role (user ↔ member), generate reset link | | | ✓ |
+
+- **No impersonation.** The admin plugin's impersonation endpoints are disabled. The owner never sees inside a guest's CVs, applications or AI output.
+- The **user list** shows email, role, created, last active, AI spend (day / 30 days), and the invite used. It shows no content.
+- **Ban** revokes all the user's sessions at once. **Delete** reuses the self-delete path (0006's `beforeDelete`, R2 purge).
+
+### AI caps
+
+The `ai_usage` ledger checks every limit **before** a call, as a reservation (0007):
+
+| Limit | Guest | Member | Owner |
+|---|---|---|---|
+| Per user, per UTC day | $0.20 | $1.00 | none beyond the global cap |
+| Per user, rolling 30 days | $1.00 | $5.00 | none beyond the global cap |
+| **Guest pool**: all guests together, per calendar month | $3.00 | n/a | n/a |
+| Rate limit (Workers Rate Limiting binding) | 10 calls/min | 10 calls/min | 10 calls/min |
+
+- The values are defaults stored in `app_setting`, editable by the owner. The global caps of 0007 still sit above all of them.
+- Guests use the **same model tier** as the owner, so the demo shows real quality. (Preview stays forced to the cheap tier, per 0010.)
+- When a cap is hit, the user sees a calm EN/IT message ("Demo AI limit reached for today.") and no call is made.
+
+### Provider switch
+
+- The owner sets the **default provider** (`app_setting`).
+- Every user may set a **personal override** for their own AI calls, under their own caps, so a recruiter can try the switch. It is stored per user, as `user_pref.ai_provider_override` ([0026](0026-cv-content-schema-cloning-and-active-cv.md)); the column lands with the AI-features design.
+- System tasks (skill extraction, batch jobs) always follow the owner's default.
+
+### Where rules are enforced
+
+- **Page level (UX only).** One layout per route group: `(app)` requires a session; `(admin)` requires `admin` **with a passed 2FA**. A failed check redirects to sign-in. Admin routes answer **404, not 403**, to anyone else. Layouts don't run on Server Function calls, so this layer never protects a mutation.
+- **Data level (authoritative).** Every Server Function and every data-access-layer entry point checks the session again, then the capability, from **one static map in code** (role → capabilities, built with `createAccessControl`), e.g. `can(session, "invite:create")`. A banned, deleted or expired session fails here. User-owned queries are always scoped to the session's user ID (0018).
+- **Fresh session** (signed in within the last 15 minutes) is additionally required for destructive owner actions: purge source, delete user, change budgets and caps.
+
+### Sessions and owner security
+
+- **Owner:** TOTP 2FA (Better Auth `twoFactor` plugin, with backup codes) is **required**. Enrolment is forced at first sign-in. Sessions last **12 hours**.
+- **Guests and members:** 2FA optional. Sessions last **7 days**, sliding, refreshed daily.
+
+### Invite issuance (owner only)
+
+- **Code:** 20 characters of Crockford base32 (100 bits, no ambiguous characters), displayed as `XXXXX-XXXXX-XXXXX-XXXXX`. Input is normalized (case, dashes, I/L→1, O→0). Stored as **SHA-256** in `code_hash`; with this entropy a slow hash isn't needed. Shown once, at issue.
+- **Open by default.** `email` is optional. With no email service, nobody proves address ownership on the password path, so the real protection is the secret code, a single use and a short expiry. If set, `email` must match the typed email, or GitHub's verified primary email.
+- **Uses:** `max_uses` defaults to **1**, at most **10** (a panel of interviewers).
+- **Expiry:** defaults to **7 days**; the choices are 1, 7 or 30 days. There is no "never": `expires_at` becomes **NOT NULL** (amends 0018).
+- **Language:** the owner picks EN or IT for the invite page, stored as `invite.lang` (NOT NULL, default `en`, [0026](0026-cv-content-schema-cloning-and-active-cv.md)). The sandbox seed's active CV follows the locale at sign-up, which this sets.
+- **Revoke** sets `revoked_at`. It blocks future redemptions and leaves accounts already created alone; banning handles those.
+- The invite list shows each invite's status, derived: **active**, **used up**, **expired** or **revoked**.
+
+### Delivery
+
+- The owner copies a link: `https://<domain>/invite#<code>`. The code sits in the **URL fragment**, so it never reaches the server, logs or `Referer`. Client JS reads it and POSTs it.
+- The invite page also accepts a **typed code**, for codes read out on a call.
+- The page opens in the invite's language (sets the locale cookie, 0008) and has the usual EN/IT switch.
+- A signed-in user opening an invite link sees "You're already signed in."
+- `/sign-up` without an invite ticket redirects to the invite page.
+
+### Redemption
+
+1. **Check the code.** The invite page POSTs the code. If valid, the server sets a signed, httpOnly, `SameSite=Lax` **invite ticket** cookie (invite ID, 30-minute life) and shows sign-up: email + password, or "Continue with GitHub".
+2. **Claim a use.** In `databaseHooks.user.create.before`, read the ticket and claim one use with a single conditional statement: `UPDATE invite SET used_count = used_count + 1 WHERE id = ? AND used_count < max_uses AND revoked_at IS NULL AND expires_at > ?`. Zero rows changed means the invite was used up or expired in the meantime: refuse.
+3. **Record it.** After creation (`create.after`), insert `invite_redemption` and clear the ticket. D1 has no transactions, so if user creation fails after the claim, the use is **released** (decrement). A periodic reconcile (`used_count` = count of redemptions) catches anything a crash leaves behind.
+4. **GitHub path:** the same flow, if Phase 0 confirms the hook can read the cookie during OAuth signup (0006). **Fallback:** the owner pre-creates the account by email from the user list, and GitHub sign-in links to it by verified email (`disableImplicitSignUp` stays on).
+5. **Failure messages:** one generic message for unknown, expired, revoked and used-up codes alike: "This invite isn't valid. It may have expired or already been used. Ask for a new one." Once the code is proven valid, specific messages are fine (e.g. email mismatch, weak password).
+6. **Rate limits** on code checks: **5 per IP per 10 minutes, 20 per IP per day**, through Better Auth's database rate-limit rules keyed on `cf-connecting-ip`.
+7. **Banned users** signing in get the same generic message as any failed sign-in.
+
+### Account self-service
+
+- Every user can change their password (current password required), link or unlink GitHub (at least one sign-in method must remain), export their data (0018) and delete their account (0006).
+- **Email can't be changed**, by the user or the owner: a new address can't be verified, and email-bound invites and GitHub linking rely on it. The workaround is a new invite.
+- **Lost password:** there's no self-serve reset. The owner generates a **one-time reset link** (Better Auth verification token, 1-hour expiry) from the user list and passes it on like an invite. The owner never sets or sees the password.
+
+### Owner bootstrap
+
+- `pnpm db:bootstrap-owner --env <local|preview|prod>` prompts for email and password, hashes the password locally with Better Auth's own scrypt function, and inserts the `admin` user and its credential account through `wrangler d1 execute`.
+- It **refuses if an admin already exists**.
+- **Local and preview:** the seed script calls it with fixed fake credentials (preview stays behind Cloudflare Access anyway).
+- **Production:** run once, by hand. 2FA enrolment is forced at first sign-in.
+- There is no bootstrap endpoint and no "first user becomes admin".
+
+```mermaid
+stateDiagram-v2
+  direction LR
+  [*] --> active: owner issues (code shown once)
+  active --> used_up: used_count = max_uses
+  active --> expired: now > expires_at
+  active --> revoked: owner revokes
+  used_up --> [*]
+  expired --> [*]
+  revoked --> [*]
+```
+
+## Alternatives considered
+
+- **Two roles only, with per-user overrides for a friend.** Rejected: `invite.role` already exists, so a third role costs one CHECK value and one map entry, and it stops guest lifetime rules from deleting a real user.
+- **Impersonation for support.** Rejected: it would let the owner read a recruiter's CVs and applications; a privacy-first story is worth more than the convenience.
+- **Read-only "viewer" guests.** Rejected: the sandbox exists to show the real product working.
+- **Email-bound invites by default.** Rejected: without verification mails the binding proves nothing on the password path, and it adds friction when the address isn't known.
+- **No invite expiry.** Rejected: a leaked link would stay valid forever.
+- **Code in the query string.** Rejected: it lands in logs and `Referer` headers.
+- **Bootstrap endpoint with a one-time secret, or first user becomes admin.** Rejected: a standing attack surface, or a race.
+- **Owner sets a guest's password.** Rejected: the owner would know it.
+
+## Consequences
+
+- **Amends [0018](0018-core-data-model.md):** `invite.expires_at` becomes NOT NULL; `invite.role` gains a CHECK of `user | member`; `user.role` can be `member`. Better Auth's `twoFactor` plugin adds its own generated table.
+- **Amends [0007](0007-ai-sdk-gateway-byok-spend-cap.md)'s ledger check:** per-role daily and 30-day caps, plus the monthly guest pool (sum of guests' `ai_usage`), are checked before each call. The `(user_id, created_at)` index already serves them.
+- **Extended by [0023](0023-recruiter-sandbox-and-guest-lifetime.md):** `create.after` also seeds a guest's demo persona; the user list gains a "deletes on" column for guests; switching a member to guest sets `last_active_at` to now; guests get a Reset sandbox action.
+- The capability map is one module; the module boundaries design ([Decide module boundaries and folder layout](../planning/issues/19-module-boundaries.md)) places it and the data-access layer that applies it.
+- The user list, invite list and reset-link flow are owner admin pages that need EN/IT copy and DESIGN.md styling; the invite and sign-up pages are public pages that need the same.
+- **To verify in Phase 0:** whether `databaseHooks` can read the invite ticket cookie during GitHub OAuth signup (already listed under 0006); `twoFactor` and the admin plugin's custom role work with the Drizzle adapter on D1; the bootstrap script's locally computed hash verifies in the deployed Worker.

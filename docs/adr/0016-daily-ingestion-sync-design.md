@@ -1,0 +1,87 @@
+# 0016. Daily ingestion: source adapters, linked dedup, guarded close detection
+
+- Status: Accepted (source list amended by [0019](0019-additional-job-sources.md); retention, step order and backlog flag amended by [0025](0025-market-insights-catalogue-and-aggregation.md); 2026-12-25: fixtures hold no real posting text, per [Decide the final phased ticket breakdown](../planning/issues/35-final-phased-breakdown.md))
+- Date: 2026-12-23
+
+## Context
+
+[0004](0004-ingest-worker-cron-workflow.md) fixed the mechanism: a separate `ingest` Worker, with a daily Cron that starts a Workflow. This record fixes what the Workflow does. Source facts come from [research 02](../planning/research/02-job-source-apis.md). Decided in [Decide job sources and the daily ingestion/sync design](../planning/issues/07-ingestion-and-sync.md).
+
+## Decision
+
+### Sources and scope
+- **P1 sources:** Himalayas (free key), Jobicy, Remotive, RemoteOK, and Jooble (it.jooble.org key). Adzuna waits for written permission. Further sources are researched separately; the owner wants more where they are legitimate.
+- Every source is **one adapter module** behind a shared interface. Each adapter has:
+  - a Zod schema for the raw item;
+  - a mapper to `NormalizedPosting`;
+  - its rate limits and paging;
+  - its attribution config (label, link field, `rel`).
+- **Category allowlist** (config): software, data, DevOps, QA, design, product, IT support, security. Each source's own category field is mapped to it. Items outside the list are dropped before they are stored.
+
+### Schedule and steps
+- **One run a day at 03:17 UTC** (odd minute; Jobicy asks to avoid :00). The owner can also start a run by hand, from the admin page or a pnpm script. Manual is the only trigger in preview.
+- **Sources are isolated and run in parallel.** Each source gets a chain of `step.do` steps, one per page. Each step retries 3 times with exponential backoff and honours `Retry-After`. A failing source never fails the others.
+- Per-source run status is `ok`, `degraded` or `failed`.
+- Raw responses are saved gzipped to a private R2 prefix, deleted after **14 days**. They allow re-processing a run and building fixtures.
+
+### Per-source fetching
+- **Himalayas:** fetched incrementally, newest first, stopping at the stored high-water mark (30-day backfill on the first run). Closure comes from `expiryDate` plus up to ~2,000 single-job 410 checks a day, oldest-checked first.
+- **Jobicy:** full 7-day feed. Every open id is checked each run through the batch `/api/jobs/status` call (100 ids per call).
+- **Remotive:** 1 fetch per run. **RemoteOK:** the single full dump.
+- **Jooble:** a fixed, versioned set of ~14 IT/EN keyword queries:
+  - sviluppatore software, software engineer, frontend, backend, full stack;
+  - data engineer/analyst, devops/cloud, QA/tester, UX UI designer;
+  - product manager, cybersecurity, sistemista/IT support, "smart working" sviluppatore.
+
+  Each query covers location "Italia", up to 3 pages, so at most ~42 requests a day. A budget counter in D1 stops cleanly at 90 requests.
+
+### Normalization
+- An item that fails validation is skipped and counted. A source whose **invalid rate exceeds 20%** is marked `degraded` for that run.
+- HTML descriptions are **sanitized to an allowlist** when stored.
+- Location is stored as `work_mode` (remote / hybrid / onsite / unknown) plus `eligible_countries` (empty means worldwide). A rules table maps free-text locations such as "Worldwide", "Europe", "EMEA" and country names. The filters are:
+  - **Remote**: any remote posting.
+  - **Italy**: Italy-based jobs, plus remote jobs open to people in Italy (worldwide, EU, or Italy listed).
+  - **Global**: everything. `unknown` shows here only.
+
+### Dedup: link, don't merge
+- `(source, source_id)` is unique. Source records are grouped under one canonical job by a deterministic fingerprint: normalized company + normalized title + location bucket, within 30 days of first being seen.
+- The card shows the richest record: a full description beats a snippet, and a salary present wins. It also lists "also on …" with every source credited. There is no fuzzy or AI matching in P1.
+
+### Close detection
+- A source record closes when:
+  - **Explicit signal:** an expiry date has passed, Himalayas returns 410, or Jobicy's status call says `closed`.
+  - **Absence:** missing from **2 consecutive `ok` runs**; **7** for Jooble. `degraded` and `failed` runs never count, so an outage cannot mass-close jobs. Himalayas uses explicit signals only.
+  - **Safety net:** not seen for **60 days**.
+- A record that reappears **reopens**: `closed_at` is cleared and `reopened_count` goes up.
+- A canonical job is closed when all of its source records are closed.
+
+### Display, attribution and re-publication
+- **Closed jobs never appear in search or browse.** They feed aggregate insights only. The one exception: a job linked to the user's own application or saved list stays visible to that user, marked "Closed", with its source credit.
+- Every card and detail view shows the source name and a link to the source's job page. RemoteOK's link is dofollow. Apply uses the source's apply URL. A "Job data from…" credits section sits on the About/Privacy page.
+- The whole app sends **`X-Robots-Tag: noindex`**, with no JobPosting schema, RSS or public API.
+
+### Retention
+- Open postings are kept in full. **90 days after closing, the description is removed.** Metadata stays indefinitely (title, company, dates, salary, location, skills) for insights. A weekly pruning step runs in the same Workflow.
+- `ingest_run` rows are kept 1 year. Raw R2 files expire at 14 days.
+- **Amended by [0025](0025-market-insights-catalogue-and-aggregation.md):** each adapter has a `closedRetentionDays` setting (**Himalayas 100**, others unlimited). Pruning hard-deletes that source's closed postings first seen longer ago than that. A job left with no postings is handled the way purge-source handles it. Postings created in a source's first successful run are flagged `is_backlog`.
+
+### Handoff to skill extraction
+- `content_hash` covers title + description. A new posting, or one whose hash changed, gets `skills_status = pending`. A later Workflow step processes those (step order per [0025](0025-market-insights-catalogue-and-aggregation.md): sync → dictionary → market-stat aggregation → LLM batch → housekeeping); the method is set in [Decide the skill extraction and normalization approach](../planning/issues/08-skill-normalization.md). Fetch and normalization never call an AI model.
+
+### Health and politeness
+- **No push alerts.** An owner-only admin page shows the last 14 runs per source: status, counts and duration. Users see a "data may be stale" notice when a source has had no `ok` run in 48 h.
+- Requests use a generic User-Agent `JobDashboard/1.0 (+<app URL>)` with no personal details.
+- Every adapter is tested with recorded fixtures (happy path, malformed item, empty feed). The repo is public, so a fixture keeps the response's structure while company names, titles, descriptions and links are replaced with fictional ones ([0024](0024-testing-strategy.md)). Fingerprinting and close detection are pure functions with unit tests. Local development runs on fixtures only.
+
+## Alternatives considered
+
+- **Merge duplicates into one row.** Rejected: loses per-source attribution and close signals.
+- **Ingest every category.** Rejected for now: fills D1, makes extraction cost more, and falls outside the tech-leaning taxonomy. Widening is a config change.
+- **Close on the first absence.** Rejected: one partial outage would close live jobs.
+- **Fuzzy or AI dedup.** Deferred: deterministic matching is testable and good enough to start with.
+
+## Consequences
+
+- Exact `NormalizedPosting` fields and table shapes are set in [Decide the core domain model and glossary](../planning/issues/09-domain-model.md).
+- Jooble coverage depends on the query list. Measure it in the first weeks and tune the list.
+- Remotive's public feed may be small (research saw 13 jobs). Check this in Phase 0.

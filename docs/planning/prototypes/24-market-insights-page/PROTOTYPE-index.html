@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<!--
+  PROTOTYPE, THROWAWAY. Answers "Prototype the market insights page" (../../issues/24-prototype-market-insights-page.md).
+  Three layouts of the Market insights page inside the Variant C shell, in the "Raccomandata" world:
+    ?variant=A  Brief: one reading column, a sentence headline, skills first   <- CHOSEN (owner, 2026-12-23)
+    ?variant=B  Board: a stat-tile row above the fold, skills beside the trends
+    ?variant=C  Ledger: the skill table is the page, with Search's detail plane for one skill
+  Also: ?state=normal|warm|cold  ?theme=light|dark  ?lang=en|it  ?role=0..9  ?remote=1&italy=1  ?proto=0 (hide the bar)
+  Floating bar or ← / → switch variants; the bar also switches state and theme.
+  DEMO DATA only (insights-mock.mjs), shaped like ADR 0025's market_stat rows and read through a mock core/insights.
+  Charts are drawn by charts.mjs (d3-scale + d3-shape, string in / SVG out, no DOM): the same module renders in
+  `node ssr-check.mjs`. proto.bundle.js is that module bundled (esbuild) so this page opens straight from disk.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PROTOTYPE · jobdash · market insights</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&family=Titillium+Web:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --rail:#17306B;--rail-2:#22408A;--rail-text:#C9D3EA;--rail-line:#3D5AA0;
+  --ground:#EEF2F7;--sheet:#FFFFFF;--text:#141A26;--mute:#566177;--line:#D9DFE8;--line-soft:#EDF0F5;
+  --sel:#E6EDFA;--hover:#F5F8FC;
+  --yellow:#FFCB05;--on-yellow:#1A1A1A;--yellow-soft:#FFF4C2;
+  --ok:#116B47;--okbg:#E4F2EB;--okline:#A9D3BD;--miss:#B8321C;--missbg:#FBE9E5;
+  --stamp:#17306B;--focus:#17306B;--plane-shadow:-10px 0 28px rgba(16,24,40,.10);
+  /* chart tokens (validated: see DESIGN.md "Chart palette") */
+  --c1:#3549AC;--c2:#BD60B6;--c3:#18C2E2;
+  --r100:#E2EBFF;--r200:#C1D4FF;--r300:#A0BDFD;--r400:#81A2F0;--r500:#6588DE;--r600:#4B6ECC;--r700:#3556B1;--r800:#233F94;--r900:#142A72;
+  --bar-req:var(--r700);--bar-opt:var(--r300);
+  --o1:var(--r400);--o2:var(--r600);--o3:var(--r700);--o4:var(--r900);--o1-ink:#141A26;--o2-ink:#fff;--o3-ink:#fff;--o4-ink:#fff;
+  --grid:var(--line-soft);--axis:var(--line);--outage:rgba(86,97,119,.12);
+  --r:6px;--f-ui:"Source Sans 3",system-ui,sans-serif;--f-display:"Titillium Web","Source Sans 3",sans-serif;
+  color-scheme:light;
+}
+[data-theme=dark]{
+  --rail:#0A1430;--rail-2:#1A2C5E;--rail-text:#B4C0DA;--rail-line:#2A3B6B;
+  --ground:#0E1526;--sheet:#141D33;--text:#E6EAF2;--mute:#9AA6BD;--line:#2A3652;--line-soft:#1D2740;
+  --sel:#1F2F57;--hover:#18233D;--yellow-soft:#3A3212;
+  --ok:#5BD69B;--okbg:rgba(91,214,155,.12);--okline:rgba(91,214,155,.38);--miss:#FF8A73;--missbg:rgba(255,138,115,.12);
+  --stamp:#A9BEF2;--focus:#FFCB05;--plane-shadow:-10px 0 28px rgba(0,0,0,.45);
+  --c1:#4961C7;--c2:#93398E;--c3:#0196B0;
+  --bar-req:var(--r300);--bar-opt:var(--r700);
+  --o1:var(--r700);--o2:var(--r500);--o3:var(--r300);--o4:var(--r100);--o1-ink:#fff;--o2-ink:#fff;--o3-ink:#141A26;--o4-ink:#141A26;
+  --outage:rgba(154,166,189,.13);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:15px/1.45 var(--f-ui);background:var(--ground);color:var(--text);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:inherit}
+::selection{background:var(--yellow);color:var(--on-yellow)}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:4px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+svg.i.s{width:13px;height:13px;stroke-width:2.4}
+*{scrollbar-color:var(--line) transparent;scrollbar-width:thin}
+
+/* ---------- shell (from the visual design system prototype) ---------- */
+.app{display:grid;grid-template-columns:216px minmax(0,1fr);height:100vh}
+.app.withplane{grid-template-columns:216px minmax(0,1fr) 400px}
+.rail{background:var(--rail);color:var(--rail-text);display:flex;flex-direction:column;padding:20px 12px;min-height:0}
+.logo{font:700 21px var(--f-display);color:#fff;padding:0 10px 22px;letter-spacing:-.01em}
+.nv{display:flex;align-items:center;gap:11px;width:100%;padding:9px 10px;border:0;border-radius:var(--r);background:none;font-weight:600;text-align:left;color:inherit;text-decoration:none}
+.nv:hover:not([aria-disabled]){background:rgba(255,255,255,.06)}
+.nv[aria-current=page]{background:var(--rail-2);color:#fff}
+.nv[aria-disabled]{opacity:.5;cursor:default}
+.nv .soon{margin-left:auto;font-size:11px;font-weight:400}
+.cnt{margin-left:auto;background:var(--yellow);color:var(--on-yellow);border-radius:4px;padding:0 7px;font-size:12px;font-weight:700;min-width:22px;text-align:center}
+.rail-foot{margin-top:auto;padding:0 10px;font-size:12.5px}
+.rail-foot label{display:block;margin-bottom:5px}
+.rail select{width:100%;background:var(--rail-2);color:#fff;border:1px solid var(--rail-line);border-radius:var(--r);padding:7px 8px;margin-bottom:14px}
+.seg{display:inline-flex;border:1px solid var(--rail-line);border-radius:var(--r);overflow:hidden}
+.seg button{border:0;background:none;padding:4px 12px;font-weight:600;color:inherit}
+.seg button[aria-pressed=true]{background:#fff;color:var(--rail)}
+.topbar,.tabbar{display:none}
+.main{padding:22px 24px 80px;overflow:auto;min-width:0}
+h1{font:700 26px/1.2 var(--f-display);margin:0;letter-spacing:-.005em}
+.btn{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--sheet);border-radius:var(--r);padding:8px 14px;font-weight:700;text-decoration:none;color:var(--text)}
+.btn:hover{background:var(--hover)}
+.btn.sm{padding:4px 8px;font-weight:600;font-size:13.5px}
+.lnk{color:var(--text);font-weight:600;text-underline-offset:2px}
+
+/* ---------- toolbar: role + Search's toggles ---------- */
+.head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.role{display:inline-flex;align-items:center;gap:8px;background:var(--sheet);border:1px solid var(--line);border-radius:var(--r);padding:0 0 0 12px;color:var(--mute);font-size:13px;font-weight:600}
+.role:focus-within{border-color:var(--focus);outline:1px solid var(--focus)}
+.role select{border:0;background:transparent;padding:8px 12px 8px 0;color:var(--text);font-size:15px;font-weight:700;outline:none;max-width:320px}
+.tg{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--sheet);border-radius:var(--r);padding:8px 12px;font-weight:600}
+.tg .bx{width:16px;height:16px;border:1.6px solid var(--mute);border-radius:3px;display:grid;place-items:center;color:var(--sheet)}
+.tg[aria-pressed=true]{border-color:var(--focus)}
+.tg[aria-pressed=true] .bx{background:var(--rail);border-color:var(--rail)}
+[data-theme=dark] .tg[aria-pressed=true] .bx{background:var(--stamp);border-color:var(--stamp)}
+.span{display:inline-flex;border:1px solid var(--line);border-radius:var(--r);background:var(--sheet);overflow:hidden;margin-left:auto}
+.span span{padding:8px 4px 8px 12px;color:var(--mute);font-size:13px;font-weight:600;align-self:center}
+.span button{border:0;background:none;padding:8px 10px;font-weight:600;color:var(--mute)}
+.span button[aria-pressed=true]{color:var(--text);box-shadow:inset 0 -2px 0 var(--text)}
+.scope{color:var(--mute);font-size:13.5px;margin:0 0 16px}
+.demo{display:inline-block;margin-left:8px;font-size:12px;font-weight:600;color:var(--text);border:1px dashed var(--mute);border-radius:3px;padding:0 6px}
+
+/* ---------- panels (flat sheets) ---------- */
+.panel{background:var(--sheet);border:1px solid var(--line);border-radius:8px;padding:16px 18px 14px;container-type:inline-size;min-width:0}
+.ph{display:flex;align-items:flex-start;gap:12px;margin-bottom:2px}
+.ph h2{font:700 17px/1.25 var(--f-display);margin:0}
+.ph .vt{margin-left:auto;flex:none}
+.def{color:var(--mute);font-size:13px;margin:2px 0 0}
+.win{color:var(--mute);font-size:12.5px;margin:2px 0 12px}
+.win b{color:var(--text);font-weight:600}
+.caveat{display:flex;gap:6px;align-items:flex-start;color:var(--mute);font-size:12.5px;margin-top:10px}
+.caveat svg{margin-top:1px}
+.vt{display:inline-flex;border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.vt button{border:0;background:none;padding:3px 9px;font-size:12.5px;font-weight:600;color:var(--mute)}
+.vt button[aria-pressed=true]{background:var(--sel);color:var(--text)}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.stack{display:flex;flex-direction:column;gap:14px}
+
+/* figures */
+.fig{font:700 40px/1 var(--f-display);letter-spacing:-.01em}
+.fig small{font-size:20px}
+.fig.md{font-size:30px}.fig.md small{font-size:16px}
+.figlbl{font-size:12.5px;font-weight:600;color:var(--mute);margin-bottom:6px}
+.figsub{color:var(--mute);font-size:13px;margin-top:4px}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:14px}
+.tile{background:var(--sheet);border:1px solid var(--line);border-radius:8px;padding:14px 16px}
+
+/* the thin-sample mark: a dashed empty slot where the value would be, plus n */
+.thin{display:inline-flex;align-items:center;gap:8px;color:var(--mute);font-size:13px;font-weight:600;line-height:1.3}
+.thin .slot{width:26px;height:14px;border:1.5px dashed var(--mute);border-radius:3px;flex:none}
+.thin.lg{font-size:14px}.thin.lg .slot{width:44px;height:26px}
+td .thin .slot{width:18px;height:11px}
+
+/* ---------- skill "bar table" ---------- */
+.skt{width:100%;border-collapse:separate;border-spacing:0}
+.skt th{font-size:12.5px;font-weight:600;color:var(--mute);text-align:left;padding:0 10px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+.skt th button{border:0;background:none;padding:0;font-weight:600;color:inherit;display:inline-flex;gap:3px;align-items:center}
+.skt th[aria-sort] button{color:var(--text)}
+.skt td{padding:7px 10px;border-bottom:1px solid var(--line-soft);vertical-align:middle}
+.skt tbody tr:last-child td{border-bottom:0}
+.skt .r{text-align:right}
+.skt .rk{color:var(--mute);width:2.4em;text-align:right;padding-right:4px}
+.skt .bc{width:42%;min-width:120px}
+.skt .bc .bw{display:flex;align-items:center;gap:8px}
+.skt .bc svg{flex:0 1 220px;min-width:60px;height:auto;width:100%;max-width:220px}
+.skt .bc .pv{width:3em;text-align:right;font-weight:700;flex:none}
+.skt tr.cut td{border-bottom:1.5px solid var(--line);}
+.skt tr.cutlbl td{padding:6px 10px;color:var(--mute);font-size:12.5px;font-weight:600;background:var(--hover)}
+.skt tbody tr.sel td{background:var(--sel)}
+.skt.rows tbody tr[data-skill]{cursor:pointer}
+.skt.rows tbody tr[data-skill]:hover td{background:var(--hover)}
+.skt.rows tbody tr[data-skill].sel td{background:var(--sel)}
+.skt tbody tr:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.m-req{fill:var(--bar-req)}.m-opt{fill:var(--bar-opt)}.m-unsplit{fill:var(--bar-opt);stroke:var(--mute);stroke-width:1;stroke-dasharray:3 2}
+.dl{display:inline-flex;align-items:center;gap:2px;white-space:nowrap}
+.dl svg{width:12px;height:12px}
+.keyrow{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--mute);margin:0 0 10px}
+.keyrow span{display:inline-flex;gap:6px;align-items:center}
+.sw{width:14px;height:10px;border-radius:2px;display:inline-block}
+.sw.req{background:var(--bar-req)}.sw.opt{background:var(--bar-opt)}.sw.unsplit{background:var(--bar-opt);outline:1px dashed var(--mute)}
+.lk{width:16px;height:0;border-top:2px solid;display:inline-block}
+.more{margin-top:10px}
+.xbtn{display:inline-flex;align-items:center;gap:4px;border:0;background:none;padding:2px 4px 2px 0;border-radius:4px;text-align:left}
+.xbtn .xi{color:var(--mute);flex:none}
+.xbtn:hover .c{text-decoration:underline;text-underline-offset:2px}
+.skt tr.xrow td{background:var(--hover);padding:14px 16px 16px;border-bottom:1px solid var(--line)}
+.xin{container-type:inline-size}
+
+/* chips (the ✓/✗ vocabulary from Search) */
+.c{display:inline-flex;align-items:center;gap:3px;font-size:12.5px;line-height:18px;padding:0 7px;border-radius:4px;border:1px solid var(--line);color:var(--text);background:transparent;white-space:nowrap}
+.c.plain{border-color:transparent;padding-left:0;font-size:14px;font-weight:600}
+.c.ok{background:var(--okbg);border-color:var(--okline);color:var(--ok);font-weight:600}
+.c.gap{border:1.5px solid var(--miss);color:var(--miss);background:var(--missbg);font-weight:600}
+.c.opt{border-style:dashed;color:var(--mute)}
+
+/* ---------- charts ---------- */
+.plot{position:relative;border-radius:4px}
+.plot svg.chart{display:block;width:100%;height:auto;overflow:visible}
+.plot .pz{display:none}
+@container (min-width:1000px){.plot .pz.w4{display:block}}
+@container (min-width:680px) and (max-width:999.98px){.plot .pz.w3{display:block}}
+@container (min-width:440px) and (max-width:679.98px){.plot .pz.w2{display:block}}
+@container (max-width:439.98px){.plot .pz.w1{display:block}}
+.chart text{font:12px var(--f-ui);fill:var(--mute)}
+.chart .tick{font-size:11.5px}
+.chart .endlbl{fill:var(--text);font-size:12.5px;font-weight:600}
+.chart .endlbl .v,.chart .rlbl .v{font-weight:700}
+.chart .rlbl{fill:var(--text);font-size:12.5px}
+.chart .rname{fill:var(--mute);font-size:12.5px}.chart .rname .v{fill:var(--text);font-weight:700;font-size:13.5px}
+.thinslot{fill:none;stroke:var(--mute);stroke-width:1.5;stroke-dasharray:4 3}
+.grid{stroke:var(--grid);stroke-width:1}
+.axis{stroke:var(--axis);stroke-width:1}
+.ln{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.ln.s1{stroke:var(--c1)}.ln.s2{stroke:var(--c2)}.ln.s3{stroke:var(--c3)}
+.wash.s1{fill:var(--c1);opacity:.1}
+.dot{stroke:var(--sheet);stroke-width:2}.dot.s1{fill:var(--c1)}.dot.s2{fill:var(--c2)}.dot.s3{fill:var(--c3)}
+.m-c1,.m-band{fill:var(--c1)}
+.m-median{stroke:var(--text);stroke-width:2.5}
+.leader{stroke:var(--mute);stroke-width:1}
+.outage{fill:var(--outage)}
+.refline{stroke:var(--mute);stroke-width:1.5;stroke-dasharray:6 4}
+.chart .reflbl{font-size:11.5px;font-weight:600;fill:var(--text)}
+.gapmark{stroke:var(--mute);stroke-width:1.5;stroke-dasharray:2 3}
+.hit rect{fill:transparent}
+.hit .xhair{stroke:var(--text);stroke-width:1;opacity:0}
+.hit.on .xhair{opacity:.55}
+.hit.on rect{fill:var(--text);fill-opacity:.04}
+.segbar{height:28px;width:100%}
+.seg.o1{fill:var(--o1)}.seg.o2{fill:var(--o2)}.seg.o3{fill:var(--o3)}.seg.o4{fill:var(--o4)}
+.seg-unk{fill:var(--line-soft);stroke:var(--mute);stroke-width:1.2;stroke-dasharray:3 2}
+.seglbl{font:700 12.5px var(--f-ui)}
+.o1+.seglbl{fill:var(--o1-ink)}.o2+.seglbl{fill:var(--o2-ink)}.o3+.seglbl{fill:var(--o3-ink)}.o4+.seglbl{fill:var(--o4-ink)}.seg-unk+.seglbl{fill:var(--text)}
+.seg-g.on rect{stroke:var(--text);stroke-width:2;stroke-dasharray:none}
+.seglegend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:12.5px;color:var(--mute)}
+.seglegend span{display:inline-flex;align-items:center;gap:6px}
+.seglegend i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.plot:focus-visible{outline:2px solid var(--focus);outline-offset:4px}
+.chartnote{color:var(--mute);font-size:12.5px;margin:6px 0 0;display:flex;gap:6px;align-items:baseline}.chartnote>span{flex:none;transform:translateY(1px)}
+.chartnote .ob{width:14px;height:10px;background:var(--outage);border:1px solid var(--line);display:inline-block}
+.chartnote .rb{width:14px;border-top:1.5px dashed var(--mute);display:inline-block}
+
+/* tooltip: values lead, labels follow */
+#tip{position:fixed;z-index:60;pointer-events:none;background:var(--sheet);border:1px solid var(--line);border-radius:6px;padding:7px 10px;font-size:12.5px;min-width:140px;box-shadow:0 4px 14px rgba(16,24,40,.12);display:none}
+#tip .h{color:var(--mute);font-weight:600;margin-bottom:3px}
+#tip .row{display:flex;gap:7px;align-items:center}
+#tip .row b{font-weight:700;color:var(--text)}
+#tip .row span{color:var(--mute)}
+#tip .k{width:12px;border-top:2px solid;display:inline-block}
+
+/* data tables (the table view of every chart) */
+.dtbl{width:100%;border-collapse:collapse;font-size:13.5px}
+.dtbl caption{text-align:left;color:var(--mute);font-size:12.5px;padding-bottom:6px}
+.dtbl th{font-size:12.5px;font-weight:600;color:var(--mute);text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+.dtbl td{padding:5px 8px;border-bottom:1px solid var(--line-soft)}
+.dtbl .r{text-align:right}
+.dtbl-wrap{max-height:320px;overflow:auto}
+
+/* states */
+.wait{border:1.5px dashed var(--line);border-radius:6px;padding:18px;color:var(--mute);font-size:13.5px;display:flex;gap:10px;align-items:flex-start}
+.wait b{display:block;color:var(--text);font:700 15px var(--f-display);margin-bottom:2px}
+.empty{padding:28px 24px}
+.empty h2{font:700 20px var(--f-display);margin:12px 0 6px}
+.empty p{color:var(--mute);margin:0 0 14px;max-width:62ch}
+.empty .acts{display:flex;gap:8px;flex-wrap:wrap}
+
+/* market-fit headline */
+.fit{display:flex;gap:22px;align-items:flex-end;flex-wrap:wrap}
+.fitmeter{display:inline-flex;gap:2px;margin-top:8px}
+.fitmeter i{width:8px;height:13px;border:1.5px solid var(--ok);border-radius:2px}
+.fitmeter i.f{background:var(--ok)}
+.gaps{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+
+/* sentence headline (variant A) */
+.lede{font:600 21px/1.35 var(--f-display);margin:0 0 6px;max-width:58ch}
+.lede b{font-weight:700}
+.lede .u{white-space:nowrap}
+
+/* footer */
+.foot{margin-top:18px;color:var(--mute);font-size:12.5px;display:flex;flex-direction:column;gap:4px}
+.foot b{color:var(--text);font-weight:600}
+
+/* detail plane (variant C, from Search) */
+.detail{background:var(--sheet);box-shadow:var(--plane-shadow);padding:26px;overflow:auto;position:relative;z-index:2;container-type:inline-size}
+.detail .close{display:none}
+.detail h2{font:700 23px/1.2 var(--f-display);margin:8px 0 4px}
+.detail h3{font-size:12.5px;font-weight:700;color:var(--mute);margin:22px 0 8px}
+.dstat{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}
+.scrim{display:none}
+
+/* ---------- breakpoints (DESIGN.md) ---------- */
+@media (max-width:1599px){ .tiles{grid-template-columns:repeat(2,minmax(0,1fr))} }
+@media (max-width:1279px){
+  .app{grid-template-columns:72px minmax(0,1fr)} .app.withplane{grid-template-columns:72px minmax(0,1fr) 360px}
+  .rail{padding:18px 10px;align-items:center}
+  .logo{font-size:0;padding:0 0 18px}.logo:before{content:"jd";font-size:20px}
+  .nv{justify-content:center;padding:11px;position:relative}
+  .nv .lbl,.nv .soon,.rail-foot label,.rail select{display:none}
+  .cnt{position:absolute;top:2px;right:0;font-size:10.5px;padding:0 4px;min-width:0}
+  .rail-foot{padding:0}.seg{flex-direction:column}
+  .b-cols{grid-template-columns:minmax(0,1fr)!important}
+}
+@media (max-width:1023px){
+  .app.withplane{grid-template-columns:72px minmax(0,1fr)}
+  .detail{position:fixed;top:0;right:0;bottom:0;width:min(440px,92vw);transform:translateX(105%);transition:transform .22s cubic-bezier(.2,.8,.2,1);z-index:30}
+  .app.open .detail{transform:none}
+  .scrim{position:fixed;inset:0;background:rgba(10,20,48,.35);z-index:20}
+  .app.open .scrim{display:block}
+  .detail .close{display:inline-flex;margin:-8px 0 6px -8px;border:0;background:none;padding:8px;gap:6px;align-items:center;font-weight:600;color:var(--mute)}
+  .grid2{grid-template-columns:minmax(0,1fr)}
+  .span{margin-left:0}
+}
+@media (prefers-reduced-motion:reduce){.detail{transition:none}}
+@media (max-width:767px){
+  .app,.app.withplane{grid-template-columns:minmax(0,1fr);height:auto;min-height:100vh}
+  .rail{display:none}
+  .topbar{display:flex;align-items:center;gap:10px;padding:10px 16px;background:var(--rail);color:#fff;position:sticky;top:0;z-index:10}
+  .topbar .logo{font-size:19px;padding:0}.topbar .logo:before{content:none}
+  .topbar select{margin-left:auto;max-width:42vw;background:var(--rail-2);color:#fff;border:1px solid var(--rail-line);border-radius:var(--r);padding:5px 6px;font-size:13px}
+  .topbar .seg{flex-direction:row;color:var(--rail-text)}
+  .main{padding:16px 14px 96px;overflow:visible}
+  h1{font-size:22px}
+  .tools{gap:8px}
+  .role{flex:1 1 100%;min-width:0}.role select{flex:1;max-width:none;min-width:0;width:100%;text-overflow:ellipsis}
+  .skt .bc{min-width:0}.skt .bc svg{min-width:36px}.skt td{padding:7px 6px}.skt th{padding:0 6px 8px}
+  .tg{flex:1;justify-content:center}
+  .span{flex:1 1 100%}.span button{flex:1}
+  .tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.tile{padding:12px}
+  .fig{font-size:32px}.fig.md{font-size:26px}
+  .lede{font-size:18px}
+  .panel{padding:14px 12px 12px}
+  .skt .dcol,.skt th.dcol{display:none}
+  .skt .bc{width:auto}
+  .tabbar{display:grid;grid-template-columns:repeat(4,1fr);position:fixed;left:0;right:0;bottom:0;background:var(--sheet);border-top:1px solid var(--line);z-index:15;padding-bottom:env(safe-area-inset-bottom)}
+  .tabbar a,.tabbar button{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 2px 9px;font-size:11.5px;font-weight:600;color:var(--mute);position:relative;text-decoration:none}
+  .tabbar [aria-current=page]{color:var(--text)}
+  .tabbar .cnt{position:absolute;top:4px;left:calc(50% + 6px);margin:0;font-size:10.5px;padding:0 4px;min-width:0}
+  .detail{width:100vw}
+}
+
+/* ---------- prototype switcher (not part of the design) ---------- */
+#proto{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#ff2d75;color:#fff;border-radius:999px;display:flex;align-items:center;gap:4px;padding:4px;box-shadow:0 6px 20px rgba(0,0,0,.3);z-index:100;font:600 13px system-ui}
+#proto button,#proto select{background:rgba(255,255,255,.2);border:0;color:#fff;border-radius:999px;height:30px}
+#proto button{width:30px}
+#proto select{padding:0 8px;font:600 12px system-ui}
+#proto select option{color:#000}
+#proto .lbl{padding:0 10px;white-space:nowrap}
+#proto details{position:absolute;bottom:44px;left:50%;transform:translateX(-50%);background:#1b1f24;color:#e4e7ec;border-radius:8px;padding:6px 10px;font:12px ui-monospace,monospace;width:min(520px,94vw)}
+#proto pre{margin:6px 0 0;white-space:pre-wrap;max-height:50vh;overflow:auto}
+@media (max-width:767px){#proto{bottom:72px;max-width:96vw;overflow-x:auto}#proto .lbl{display:none}}
+.noproto #proto{display:none}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="tip" role="status" aria-live="polite"></div>
+<div id="proto"></div>
+<script src="proto.bundle.js"></script>
+<script>
+const { charts: C, mock: M } = Proto;
+
+// ===================== i18n (labels: ADR 0025's table + the copy this prototype adds) =====================
+const LEDE = { en:{global:'in every location', remote:'remote, anywhere', italy:'open to Italy', remote_italy_ok:'remote and open to Italy'}, it:{global:'in tutte le sedi', remote:'da remoto, ovunque', italy:'aperti all’Italia', remote_italy_ok:'da remoto e aperti all’Italia'} };
+const T = {
+  en: {
+    title:'Market insights', search:'Search', applyNext:'Apply next', applications:'Applications', insights:'Market insights', cvs:'CVs', more:'More', soon:'later', activeCv:'Active CV', lang:'Language',
+    role:'Role', yourRole:'your CV’s target', remote:'Remote', italy:'Italy', span:'Trends', spans:{'6m':'6 mo','1y':'1 yr','all':'All'},
+    scope:{global:'Global: every location', remote:'Remote jobs, anywhere', italy:'Jobs open to Italy', remote_italy_ok:'Remote jobs open to Italy'},
+    demo:'Demo data: sample jobs, not real postings', asOf:d=>`as of ${d}`, since:d=>`since ${d}`,
+    pool:'Jobs in the last 90 days', poolSince:d=>`Jobs since ${d}`, poolDef:'Each job counts once, even when it is posted in several cities.',
+    skills:'Most requested skills', skillsDef:'Ranked by demand: a skill asked as required counts double, and general skills such as English or Git count less. The bar is the share of jobs asking for it.', askedIn:'Asked in', required:'Asked as required', reqShort:'Required',
+    askedReq:'asked as required', askedOpt:'asked, not required', reqThin:'too few to split', delta:'Δ vs 90 days ago', deltaShort:'Δ 90 d', deltaFrom:d=>`Δ from ${d}`,
+    fit:'Market fit', fitDef:'How much of what this role asks for your CV covers, over its top 30 skills.', fitCov:(a,b)=>`covers ${a} of the top ${b} skills`, fitGaps:'Most requested skills missing from your CV', fitLink:'Gaps and suggestions on your CV',
+    cut:'Market fit counts the skills above this line', showAll:n=>`Show all ${n}`, showFewer:'Show fewer', rank:'#', skill:'Skill',
+    onCv:'on your CV', missing:'missing from your CV', notCounted:'not counted in market fit',
+    newJobs:'New jobs', newDef:'Jobs first seen each week. Jobs already listed when a source was added are left out.', perWeek:'per week',
+    openJobs:'Open jobs', openDef:'Jobs still open at the end of each week.',
+    where:'Remote and Italy share', whereDef:'Share of all jobs for this role that are remote, and that are open to Italy.', rShare:'Remote', iShare:'Open to Italy', ofAll:'of all jobs',
+    salary:'Salary range (gross per year)', salaryDef:'Middle half of quoted salaries (25th to 75th percentile), with the median marked. Annual, in euros.',
+    italy_based:'Based in Italy', remote_italy:'Remote, open to Italy', quoted:'salaries quoted', p25:'25th percentile', p50:'median', p75:'75th percentile',
+    disclosed:'Jobs stating a salary', curated:'Italy-based figures reflect our curated list of Italian companies, not the whole market.', salaryScope:'Salary is shown for both markets, whatever the Remote and Italy toggles say.',
+    seniority:'Seniority mix', senDef:'Level asked for in each job.', sen:{junior:'Junior',mid:'Mid',senior:'Senior',lead:'Lead / staff',unknown:'Not stated'},
+    ttc:'Days until the employer closed it', ttcDef:'Median days from first seen to an employer closing the job. Expired listings do not count.', closes:'employer closes', days:'days',
+    topRoles:'Top roles by demand', topRolesDef:'Jobs per role in the last 90 days. Choose one to see its market.', jobs:'jobs',
+    sources:'Where the data comes from', attrib:'Job data from Himalayas, Jobicy, Remotive, RemoteOK, We Work Remotely, Jooble and company career pages.', dataSources:'Data sources', how:'How insights are computed',
+    chart:'Chart', table:'Table', week:'Week', value:'Value', n:'n',
+    tooFew:n=>`n = ${n}, too few to show`, tooFewShort:'too few', outage:s=>`${s.join(', ')} unavailable`, outageShort:'source outage', outageNote:'Shaded weeks: a source was unavailable', breakLbl:d=>`Method changed ${d}`,
+    trendsWait:d=>`Trends start on ${d}`, trendsWaitWhy:'They need 30 days of history. The snapshot below already works.', deltaWait:d=>`Δ vs 90 days ago appears on ${d}.`,
+    emptyH:(n,role,scope)=>`Only ${n} ${role.toLowerCase()} jobs ${scope}`, emptyP:'That is too few to show trustworthy figures (we need 30). Widen the scope, or look at all tech roles.', tryGlobal:'Show every location', tryAll:'All tech roles', tryRemote:'Remote only',
+    chartKbd:'Use the left and right arrow keys to read each value. The table view lists them all.',
+    trendOf:s=>`${s}: share of jobs asking for it`, seeJobs:s=>`See jobs asking for ${s}`, rankOf:(a,b)=>`rank ${a} of ${b}`, selectSkill:'Select a skill to see its trend.', back:'Back to insights', trend:'Trend',
+  },
+  it: {
+    title:'Mercato del lavoro', search:'Cerca', applyNext:'Prossime candidature', applications:'Candidature', insights:'Mercato', cvs:'CV', more:'Altro', soon:'presto', activeCv:'CV attivo', lang:'Lingua',
+    role:'Ruolo', yourRole:'ruolo del tuo CV', remote:'Da remoto', italy:'Italia', span:'Tendenze', spans:{'6m':'6 mesi','1y':'1 anno','all':'Tutto'},
+    scope:{global:'Ovunque: tutte le sedi', remote:'Offerte da remoto, ovunque', italy:'Offerte aperte all’Italia', remote_italy_ok:'Da remoto, aperte all’Italia'},
+    demo:'Dati di esempio: offerte fittizie, non reali', asOf:d=>`aggiornato al ${d}`, since:d=>`dal ${d}`,
+    pool:'Annunci negli ultimi 90 giorni', poolSince:d=>`Annunci dal ${d}`, poolDef:'Ogni annuncio conta una volta, anche se pubblicato in più città.',
+    skills:'Competenze più richieste', skillsDef:'Ordinate per domanda: una competenza obbligatoria conta il doppio, quelle generiche come inglese o Git contano meno. La barra è la quota di annunci che la chiedono.', askedIn:'Richiesta nel', required:'Richiesta come obbligatoria', reqShort:'Obbligatoria',
+    askedReq:'richiesta come obbligatoria', askedOpt:'richiesta, non obbligatoria', reqThin:'troppo pochi per distinguere', delta:'Δ rispetto a 90 giorni fa', deltaShort:'Δ 90 gg', deltaFrom:d=>`Δ dal ${d}`,
+    fit:'Affinità con il mercato', fitDef:'Quanto di ciò che chiede questo ruolo è coperto dal tuo CV, sulle 30 competenze più richieste.', fitCov:(a,b)=>`copre ${a} delle ${b} competenze più richieste`, fitGaps:'Competenze più richieste che mancano nel tuo CV', fitLink:'Lacune e suggerimenti nel tuo CV',
+    cut:'L’affinità conta le competenze sopra questa linea', showAll:n=>`Mostra tutte le ${n}`, showFewer:'Mostra meno', rank:'n°', skill:'Competenza',
+    onCv:'nel tuo CV', missing:'mancante nel tuo CV', notCounted:'non conta per l’affinità',
+    newJobs:'Nuovi annunci', newDef:'Annunci visti per la prima volta ogni settimana. Esclusi quelli già presenti quando una fonte è stata aggiunta.', perWeek:'a settimana',
+    openJobs:'Annunci aperti', openDef:'Annunci ancora aperti alla fine di ogni settimana.',
+    where:'Quota da remoto e Italia', whereDef:'Quota degli annunci di questo ruolo da remoto e aperti all’Italia.', rShare:'Da remoto', iShare:'Aperti all’Italia', ofAll:'di tutti gli annunci',
+    salary:'Retribuzione (RAL)', salaryDef:'Metà centrale delle retribuzioni indicate (dal 25° al 75° percentile), con la mediana evidenziata. Annua, in euro.',
+    italy_based:'In Italia', remote_italy:'Da remoto, aperto all’Italia', quoted:'retribuzioni indicate', p25:'25° percentile', p50:'mediana', p75:'75° percentile',
+    disclosed:'Annunci con retribuzione', curated:'I dati sull’Italia riflettono il nostro elenco selezionato di aziende italiane, non l’intero mercato.', salaryScope:'La retribuzione è mostrata per entrambi i mercati, qualunque sia la scelta Da remoto / Italia.',
+    seniority:'Livelli richiesti', senDef:'Livello richiesto in ogni annuncio.', sen:{junior:'Junior',mid:'Intermedio',senior:'Senior',lead:'Lead / staff',unknown:'Non indicato'},
+    ttc:'Giorni alla chiusura da parte dell’azienda', ttcDef:'Giorni mediani dalla prima apparizione alla chiusura da parte dell’azienda. Gli annunci scaduti non contano.', closes:'chiusure da parte dell’azienda', days:'giorni',
+    topRoles:'Ruoli più richiesti', topRolesDef:'Annunci per ruolo negli ultimi 90 giorni. Sceglierne uno per vederne il mercato.', jobs:'annunci',
+    sources:'Provenienza dei dati', attrib:'Dati da Himalayas, Jobicy, Remotive, RemoteOK, We Work Remotely, Jooble e pagine carriere delle aziende.', dataSources:'Fonti dei dati', how:'Come calcoliamo le tendenze',
+    chart:'Grafico', table:'Tabella', week:'Settimana', value:'Valore', n:'n',
+    tooFew:n=>`n = ${n}, troppo pochi per mostrarlo`, tooFewShort:'troppo pochi', outage:s=>`${s.join(', ')} non disponibile`, outageShort:'fonte non disponibile', outageNote:'Settimane ombreggiate: una fonte non era disponibile', breakLbl:d=>`Metodo cambiato il ${d}`,
+    trendsWait:d=>`Le tendenze partono il ${d}`, trendsWaitWhy:'Servono 30 giorni di dati. Il quadro attuale qui sotto funziona già.', deltaWait:d=>`Il Δ rispetto a 90 giorni fa compare il ${d}.`,
+    emptyH:(n,role,scope)=>`Solo ${n} annunci per ${role.toLowerCase()} ${scope}`, emptyP:'Sono troppo pochi per mostrare dati affidabili (ne servono 30). Allarga l’ambito, o guarda tutti i ruoli tech.', tryGlobal:'Mostra tutte le sedi', tryAll:'Tutti i ruoli tech', tryRemote:'Solo da remoto',
+    chartKbd:'Usa le frecce sinistra e destra per leggere ogni valore. La vista tabella li elenca tutti.',
+    trendOf:s=>`${s}: quota di annunci che la chiedono`, seeJobs:s=>`Vedi gli annunci che chiedono ${s}`, rankOf:(a,b)=>`posizione ${a} su ${b}`, selectSkill:'Seleziona una competenza per vederne la tendenza.', back:'Torna al mercato', trend:'Tendenza',
+  },
+};
+
+// ===================== icons (Lucide) =====================
+const P = {
+  search:'<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  queue:'<path d="M10 12h11"/><path d="M10 18h11"/><path d="M10 6h11"/><path d="M4 10h2"/><path d="M4 6h1v4"/><path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/>',
+  mail:'<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
+  chart:'<path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/>',
+  file:'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M16 13H8"/><path d="M16 17H8"/>',
+  check:'<path d="M20 6 9 17l-5-5"/>', x:'<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  up:'<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>', down:'<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>', flat:'<path d="M5 12h14"/>',
+  info:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>', clock:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  back:'<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>', arrow:'<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>', more:'<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
+  sort:'<path d="m6 9 6 6 6-6"/>', chev:'<path d="m9 18 6-6-6-6"/>',
+};
+const ic = (n, cls='i') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
+
+// ===================== state =====================
+const CVS = {
+  fs:{ name:'Full-stack TypeScript (EN)', target:1, skills:['TypeScript','React','Next.js','Node.js','PostgreSQL','Docker','Vitest','Tailwind CSS','Cloudflare Workers','JavaScript','HTML','CSS','SQL','Playwright','LLM APIs','English','Italian','Git','REST APIs','Testing'] },
+  fe:{ name:'Frontend React (IT)', target:2, skills:['React','TypeScript','JavaScript','CSS','HTML','Storybook','Accessibility','Design systems','Tailwind CSS','Next.js','Figma','Jest','Git','Italian','English'] },
+};
+const VARIANTS = [['A','Brief'],['B','Board'],['C','Ledger + detail']];
+const q = new URLSearchParams(location.search);
+const st = {
+  variant: VARIANTS.some(v=>v[0]===q.get('variant')) ? q.get('variant') : 'A',
+  state: M.STATES[q.get('state')] ? q.get('state') : 'normal',
+  theme: q.get('theme')==='dark' ? 'dark' : 'light',
+  lang: q.get('lang')==='it' ? 'it' : 'en',
+  cv:'fs', role: q.has('role') ? +q.get('role') : null,
+  remote: q.has('remote') ? q.get('remote')==='1' : true, italy: q.has('italy') ? q.get('italy')==='1' : true,
+  span:'1y', views:{}, showAll:false, sel:null, open:false, sort:'demand', expanded: q.has('expand') ? +q.get('expand') : null,
+};
+if (q.get('proto')==='0') document.documentElement.classList.add('noproto');
+const t = () => T[st.lang];
+const f = () => C.fmt(st.lang);
+const roleId = () => st.role ?? CVS[st.cv].target;
+const roleName = id => M.ROLES.find(r=>r.id===id)[st.lang];
+const scope = () => M.scopeOf(st.remote, st.italy);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let D; // the page view model from the mock core/insights
+
+function load(){
+  const cv = CVS[st.cv];
+  D = M.readInsights({ roleId: roleId(), scope: scope(), stateKey: st.state, cvSkills: new Set(cv.skills.map(s=>s.toLowerCase())), cvTargetRole: cv.target });
+}
+const addDays = (iso, n) => new Date(Date.parse(iso+'T00:00:00Z') + n*864e5).toISOString().slice(0,10);
+// trend span: keeps the last N weekly buckets (never earlier than launch)
+function spanWeeks(){ const n = st.span==='6m' ? 26 : st.span==='1y' ? 52 : 1e9; return D.weeks.slice(-n); }
+const clip = arr => { const ws = new Set(spanWeeks()); return arr.filter(p=>ws.has(p.week)); };
+
+// ===================== small builders =====================
+const thin = (n, lg) => `<span class="thin${lg?' lg':''}"><span class="slot" aria-hidden="true"></span>${esc(t().tooFew(n))}</span>`;
+const viewToggle = id => { const v = st.views[id]||'chart'; return `<span class="vt" role="group" aria-label="${t().chart} / ${t().table}">${['chart','table'].map(k=>`<button data-act="view" data-id="${id}" data-v="${k}" aria-pressed="${v===k}">${t()[k]}</button>`).join('')}</span>`; };
+const isTable = id => st.views[id]==='table';
+function panel({ id, title, def, win, body, toggle=true, foot='' }){
+  return `<section class="panel" aria-labelledby="h-${id}"><div class="ph"><div><h2 id="h-${id}">${esc(title)}</h2>${def?`<p class="def">${esc(def)}</p>`:''}</div>${toggle?viewToggle(id):''}</div>${win?`<p class="win">${win}</p>`:''}${body}${foot}</section>`;
+}
+function winLine(nLabel, n){ // window · n · as of
+  const F = f(), T0 = t();
+  const w = D.historyDays < 90 ? T0.since(F.date(D.launch)) : (st.lang==='it' ? 'ultimi 90 giorni' : 'last 90 days');
+  return `${esc(w[0].toUpperCase()+w.slice(1))} · ${nLabel} <b>${F.n(n)}</b> · ${esc(T0.asOf(F.date(D.asOf)))}`;
+}
+// one plot = the same chart rendered at three widths; a container query shows the one that fits
+function plot(id, label, render){
+  return `<figure class="plot" tabindex="0" role="group" aria-label="${esc(label)}. ${esc(t().chartKbd)}" data-plot="${id}" style="margin:0">${[360,560,820,1100].map((w,i)=>`<div class="pz w${i+1}">${render(w)}</div>`).join('')}</figure>`;
+}
+function dtable(caption, cols, rows){
+  return `<div class="dtbl-wrap"><table class="dtbl"><caption>${esc(caption)}</caption><thead><tr>${cols.map((c,i)=>`<th scope="col" class="${i?'r':''}">${esc(c)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((c,i)=>i?`<td class="r">${c}</td>`:`<th scope="row" style="font-weight:600;color:var(--text)">${c}</th>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+const tlabels = () => ({ tooFew:t().tooFew, tooFewShort:t().tooFewShort, newJobs:t().newJobs.toLowerCase(), outage:t().outage, outageShort:t().outageShort, p25:t().p25, p50:t().p50, p75:t().p75, quoted:t().quoted });
+function chartNotes(weeks, withBreaks){
+  const F = f(), out = [];
+  const ow = D.outageWeeks.filter(w=>weeks.includes(w));
+  if (ow.length) out.push(`<span class="ob" aria-hidden="true"></span>${esc(t().outageNote)}: ${ow.map(w=>`${esc(D.outageDetail[w].join(', '))} (${esc(F.week(w))})`).join('; ')}`);
+  const br = withBreaks ? D.breaks.filter(b=>weeks.includes(b.week)) : [];
+  if (br.length) out.push(`<span class="rb" aria-hidden="true"></span>${br.map(b=>esc(t().breakLbl(F.date(b.day)))).join('; ')}`);
+  return out.map(o=>`<p class="chartnote">${o}</p>`).join('');
+}
+function trendsWait(){ const F=f(); return `<div class="wait">${ic('clock')}<div><b>${esc(t().trendsWait(F.date(addDays(D.launch,30))))}</b>${esc(t().trendsWaitWhy)}</div></div>`; }
+
+// ===================== panels =====================
+function poolFigure(){
+  const F = f(), T0 = t();
+  const lbl = D.historyDays < 90 ? T0.poolSince(F.dayMon(D.launch)) : T0.pool;
+  return `<div class="figlbl">${esc(lbl)}</div>${D.pool.status==='ok' ? `<div class="fig">${F.n(D.pool.value)}</div>` : thin(D.pool.n, true)}<div class="figsub">${esc(T0.poolDef)}</div>`;
+}
+function fitFigure(compact){
+  const F = f(), T0 = t(), fit = D.fit; if (!fit) return '';
+  if (fit.status!=='ok') return `<div class="figlbl">${esc(T0.fit)}</div>${thin(fit.n,true)}`;
+  const pct = Math.round(fit.value*100);
+  return `<div class="figlbl">${esc(T0.fit)}</div><div class="fig">${F.n(pct)}<small>%</small></div>
+    <div class="figsub">${esc(T0.fitCov(fit.covered, 30))}</div>
+    ${compact?'':`<div class="figsub" style="margin-top:10px">${esc(T0.fitGaps)}</div><div class="gaps">${fit.missing.slice(0,5).map(s=>`<span class="c gap">${ic('x','i s')}${esc(s.name)}<span class="sr">, ${esc(T0.missing)}</span></span>`).join('')}</div>
+    <div class="figsub" style="margin-top:8px"><a class="lnk" href="#" onclick="return false">${esc(T0.fitLink)} ${ic('arrow','i s')}</a></div>`}`;
+}
+function skillName(s){
+  const T0 = t();
+  if (!D.fit || D.fit.status!=='ok') return `<span class="c plain">${esc(s.name)}</span>`;
+  if (s.onCv) return `<span class="c ok">${ic('check','i s')}${esc(s.name)}<span class="sr">, ${esc(T0.onCv)}</span></span>`;
+  if (s.rank<=30) return `<span class="c gap">${ic('x','i s')}${esc(s.name)}<span class="sr">, ${esc(T0.missing)}</span></span>`;
+  return `<span class="c opt">${esc(s.name)}<span class="sr">, ${esc(T0.missing)}, ${esc(T0.notCounted)}</span></span>`;
+}
+function deltaCell(s){
+  const F = f();
+  if (!D.deltaReady || !s.delta90) return `<span style="color:var(--mute)">–</span>`;
+  const v = s.delta90.value, dir = Math.abs(v) < .005 ? 'flat' : v>0 ? 'up' : 'down';
+  return `<span class="dl">${ic(dir)}${esc(F.pts(v))}</span>`;
+}
+function skillsTable({ limit, rowsMode=false, expand=false, cols={delta:true} }){
+  const F = f(), T0 = t(), list = D.skills.slice(0, limit), max = Math.max(...D.skills.map(s=>s.share.status==='ok'?s.share.value:0));
+  const showCut = D.fit && D.fit.status==='ok';
+  const body = list.map(s => {
+    const share = s.share.status==='ok' ? s.share.value : null;
+    const req = s.required.status==='ok' ? s.required.value : null;
+    const label = `${s.name}: ${T0.askedIn.toLowerCase()} ${share!=null?F.pct(share):T0.tooFewShort}, ${T0.required.toLowerCase()} ${req!=null?F.pct(req):T0.tooFew(s.required.n)}`;
+    const row = `<tr ${rowsMode?`data-skill="${s.id}" tabindex="${(st.sel??D.skills[0].id)===s.id?0:-1}" aria-selected="${st.sel===s.id}" class="${st.sel===s.id?'sel':''}${showCut&&s.rank===30?' cut':''}"`:`class="${showCut&&s.rank===30?'cut':''}"`}>
+      <td class="rk">${s.rank}</td><td>${expand?`<button class="xbtn" data-act="expand" data-v="${s.id}" aria-expanded="${st.expanded===s.id}" aria-controls="xr-${s.id}">${ic(st.expanded===s.id?'sort':'chev','i s xi')}${skillName(s)}</button>`:skillName(s)}</td>
+      <td class="bc" aria-label="${esc(label)}">${share!=null?`<span class="bw">${C.barCell({ share, reqShare:req, max, w:220, h:12 })}<span class="pv">${F.pct(share)}</span></span>`:thin(s.share.n)}</td>
+      <td class="r">${req!=null?F.pct(req):thin(s.required.n)}</td>
+      ${cols.delta?`<td class="r dcol">${deltaCell(s)}</td>`:''}</tr>`;
+    return row + (expand && st.expanded===s.id ? `<tr class="xrow" id="xr-${s.id}"><td colspan="${cols.delta?5:4}">${skillTrend(s)}</td></tr>` : '') + (showCut && s.rank===30 && list.length>30 ? `<tr class="cutlbl"><td colspan="${cols.delta?5:4}">${ic('info','i s')} ${esc(T0.cut)}</td></tr>` : '');
+  }).join('');
+  const dHead = !D.deltaReady ? T0.deltaFrom(F.dayMon(addDays(D.launch,90))) : T0.deltaShort;
+  return `<div class="keyrow" aria-hidden="true"><span><i class="sw req"></i>${esc(T0.askedReq)}</span><span><i class="sw opt"></i>${esc(T0.askedOpt)}</span><span><i class="sw unsplit"></i>${esc(T0.reqThin)}</span></div>
+    <table class="skt${rowsMode?' rows':''}" aria-label="${esc(T0.skills)}"><thead><tr><th class="rk" scope="col">${T0.rank}</th><th scope="col">${esc(T0.skill)}</th><th scope="col">${esc(T0.askedIn)}</th><th scope="col" class="r">${esc(T0.reqShort)}</th>${cols.delta?`<th scope="col" class="r dcol" title="${esc(T0.delta)}">${esc(dHead)}</th>`:''}</tr></thead><tbody>${body}</tbody></table>`;
+}
+function skillsPanel(opts={}){
+  const T0 = t(), lim = st.showAll ? 50 : (opts.limit||15);
+  if (opts.expand) return panel({ id:'skills', title:T0.skills, def:T0.skillsDef, win:winLine(T0.jobs, D.pool.value), toggle:false, body: skillsTable({ limit:lim, expand:true }) + `<div class="more"><button class="btn sm" data-act="showall">${esc(st.showAll?T0.showFewer:T0.showAll(D.skills.length))}</button></div>` });
+  const more = `<div class="more"><button class="btn sm" data-act="showall">${esc(st.showAll?T0.showFewer:T0.showAll(D.skills.length))}</button></div>`;
+  return panel({ id:'skills', title:T0.skills, def:T0.skillsDef, win:winLine(T0.jobs, D.pool.value), toggle:false, body: skillsTable({ limit:lim, rowsMode:opts.rowsMode }) + more });
+}
+function skillTrend(s){
+  const F = f(), T0 = t(), weeks = spanWeeks(), pts = clip(s.trend), id = 'sk'+s.id;
+  const head = `<div style="display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;margin-bottom:8px"><div><div class="figlbl">${esc(T0.trendOf(s.name))}</div>
+    <div class="win" style="margin:0">${esc(T0.delta)}: ${D.deltaReady&&s.delta90?`<b>${deltaCell(s)}</b>`:esc(T0.deltaWait(F.date(addDays(D.launch,90))))} · ${esc(T0.required)}: ${s.required.status==='ok'?`<b>${F.pct(s.required.value)}</b> (n = ${F.n(s.required.n)})`:thin(s.required.n)}</div></div>
+    <span style="margin-left:auto">${D.trendsReady?viewToggle(id):''}</span></div>`;
+  const body = !D.trendsReady ? trendsWait() : isTable(id) ? dtable(T0.trendOf(s.name), [T0.week, T0.askedIn], [...pts].reverse().map(p=>[esc(F.week(p.week)), p.value!=null?F.pct(p.value):thin(p.n)]))
+    : plot(id, T0.trendOf(s.name), w => C.lineChart({ series:[{ key:'s', label:s.name, slot:1, points:pts }], weeks, f:F, t:tlabels(), yFmt:F.pct, w, h:160, outages:D.outageWeeks, breaks:D.breaks.filter(b=>weeks.includes(b.week)).map(b=>({ week:b.week, label:T0.breakLbl(F.dayMon(b.day)) })), endLabels:w>=500 })) + chartNotes(weeks, true);
+  return `<div class="xin">${head}${body}<div style="margin-top:10px"><a class="btn sm" href="#" onclick="return false">${ic('search','i s')}${esc(T0.seeJobs(s.name))}</a></div></div>`;
+}
+function newJobsPanel(){
+  const F = f(), T0 = t(), id = 'new';
+  if (!D.trendsReady) return panel({ id, title:T0.newJobs, def:T0.newDef, body:trendsWait(), toggle:false });
+  const pts = clip(D.newJobs), weeks = pts.map(p=>p.week);
+  const breaks = D.breaks.filter(b=>weeks.includes(b.week)).map(b=>({ week:b.week, label:T0.breakLbl(F.dayMon(b.day)) }));
+  const body = isTable(id) ? dtable(T0.newJobs, [T0.week, T0.newJobs], [...pts].reverse().map(p=>[esc(F.week(p.week)), p.value==null?thin(p.n):F.n(p.value) + (p.degraded.length?` <span style="color:var(--mute)">· ${esc(T0.outage(p.degraded))}</span>`:'')]))
+    : plot(id, T0.newJobs, w => C.weeklyColumns({ points:pts, f:F, t:tlabels(), w, h:w<400?170:190, breaks:[] })) + chartNotes(weeks);
+  const last = pts.filter(p=>p.value!=null).slice(-4), avg = last.reduce((a,p)=>a+p.value,0)/Math.max(1,last.length);
+  return panel({ id, title:T0.newJobs, def:T0.newDef, win:`${F.n(Math.round(avg))} ${esc(T0.perWeek)} (${st.lang==='it'?'media 4 settimane':'4-week average'}) · ${esc(T0.asOf(F.date(D.asOf)))}`, body });
+}
+function wherePanel(){
+  const F = f(), T0 = t(), id = 'where';
+  const g = D.scopeNow.global, r = D.scopeNow.remote, i = D.scopeNow.italy;
+  const tiles = `<div style="display:flex;gap:28px;margin-bottom:12px;flex-wrap:wrap">${[[T0.rShare,r/g,1],[T0.iShare,i/g,2]].map(([l,v,s])=>`<div><div class="figlbl"><i class="lk" style="color:var(--c${s})"></i> ${esc(l)}</div><div class="fig md">${F.pct(v)}</div><div class="figsub">${F.n(s===1?r:i)} ${esc(T0.ofAll)} ${F.n(g)}</div></div>`).join('')}</div>`;
+  if (!D.trendsReady) return panel({ id, title:T0.where, def:T0.whereDef, win:winLine(T0.jobs, g), body:tiles + trendsWait(), toggle:false });
+  const weeks = spanWeeks();
+  const series = [{ key:'r', label:T0.rShare, slot:1, points:clip(D.scopeShare.remote) }, { key:'i', label:T0.iShare, slot:2, points:clip(D.scopeShare.italy) }];
+  const body = isTable(id) ? dtable(T0.where, [T0.week, T0.rShare, T0.iShare], [...weeks].reverse().map((w,k)=>{ const a=series[0].points.find(p=>p.week===w), b=series[1].points.find(p=>p.week===w); return [esc(F.week(w)), a?.value!=null?F.pct(a.value):'–', b?.value!=null?F.pct(b.value):'–']; }))
+    : plot(id, T0.where, w => C.lineChart({ series, weeks, f:F, t:tlabels(), yFmt:F.pct, yDomain:[0,1], w, h:w<400?170:190, outages:D.outageWeeks, endLabels:w>=500 }) + (w<500?`<div class="seglegend" aria-hidden="true">${series.map(s=>`<span><i class="lk" style="color:var(--c${s.slot})"></i>${esc(s.label)}</span>`).join('')}</div>`:'')) + chartNotes(weeks);
+  return panel({ id, title:T0.where, def:T0.whereDef, win:winLine(T0.jobs, g), body: tiles + body });
+}
+function salaryPanel(){
+  const F = f(), T0 = t(), id = 'salary';
+  const rows = D.salary.map(s=>({ ...s, label:T0[s.key], mark:s.key==='italy_based', insufficient:s.status!=='ok' }));
+  const labels = rows.map(r=>`<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13.5px;margin-top:${r.key==='italy_based'?0:4}px"><b style="font-weight:700">${esc(r.label)}${r.key==='italy_based'?' <span aria-hidden="true" style="color:var(--mute)">*</span>':''}</b>${r.insufficient?thin(r.n):`<span style="color:var(--mute)">${F.eur(r.p25)} – ${F.eur(r.p75)} · ${esc(T0.p50)} <b style="color:var(--text)">${F.eur(r.p50)}</b> · ${esc(T0.quoted)}: ${F.n(r.n)}</span>`}</div>`);
+  const ok = rows.filter(r=>!r.insufficient);
+  const body = isTable(id) ? dtable(T0.salary, ['', T0.p25, T0.p50, T0.p75, T0.quoted], rows.map(r=>[esc(r.label), ...(r.insufficient?[thin(r.n),'','']:[F.eur(r.p25),F.eur(r.p50),F.eur(r.p75)]), F.n(r.n)]))
+    : plot(id, T0.salary, w => C.salaryRanges({ rows, f:F, t:tlabels(), w }));
+  const disc = D.disclosed.status==='ok' ? `<b>${F.pct(D.disclosed.value)}</b>` : thin(D.disclosed.n);
+  const foot = `<p class="win" style="margin:10px 0 0">${esc(T0.disclosed)}: ${disc} · ${esc(T0.salaryScope)}</p><p class="caveat">${ic('info','i s')}<span><span aria-hidden="true">* </span>${esc(T0.curated)}</span></p>`;
+  return panel({ id, title:T0.salary, def:T0.salaryDef, win:winLine(T0.quoted, rows.reduce((a,r)=>a+r.n,0)), body, foot });
+}
+function seniorityPanel(){
+  const F = f(), T0 = t(), id = 'sen';
+  if (D.seniority.status==='insufficient') return panel({ id, title:T0.seniority, def:T0.senDef, body:thin(D.seniority.n,true), toggle:false });
+  const parts = D.seniority.map((s,i)=>({ ...s, label:T0.sen[s.key], step:s.key==='unknown'?'unknown':'o'+(i+1) }));
+  const body = isTable(id) ? dtable(T0.seniority, ['', st.lang==='it'?'Quota':'Share'], parts.map(p=>[esc(p.label), F.pct(p.share)]))
+    : `<figure class="plot" tabindex="0" role="group" aria-label="${esc(T0.seniority)}: ${parts.map(p=>`${p.label} ${F.pct(p.share)}`).join(', ')}. ${esc(T0.chartKbd)}" data-plot="${id}" style="margin:0">${C.segBar({ parts, f:F, w:600 })}</figure>
+       <div class="seglegend">${parts.map(p=>`<span><i style="background:var(--${p.step==='unknown'?'line-soft':p.step});${p.step==='unknown'?'outline:1px dashed var(--mute);outline-offset:-1px':''}"></i>${esc(p.label)}</span>`).join('')}</div>`;
+  return panel({ id, title:T0.seniority, def:T0.senDef, win:winLine(T0.jobs, D.pool.value), body });
+}
+function ttcPanel(compact){
+  const F = f(), T0 = t();
+  const v = D.ttc.status==='ok' ? `<div class="fig md">${F.n(D.ttc.value)} <small>${esc(T0.days)}</small></div>` : thin(D.ttc.n, true);
+  return panel({ id:'ttc', title:T0.ttc, def:compact?'':T0.ttcDef, win:`${esc(D.historyDays<90?T0.since(F.date(D.launch)):(st.lang==='it'?'Chiusure negli ultimi 90 giorni':'Closes in the last 90 days'))} · ${esc(T0.closes)} <b>${F.n(D.ttc.n)}</b>`, body:v, toggle:false });
+}
+function topRolesPanel(){
+  const F = f(), T0 = t(), max = D.topRoles[0].pool;
+  const rows = D.topRoles.map((r,i)=>`<tr><td class="rk">${i+1}</td><td><button class="lnk" style="border:0;background:none;padding:0;font-size:14px;text-align:left" data-act="role" data-v="${r.id}">${esc(roleName(r.id))}</button></td><td class="bc"><span class="bw">${r.pool>=30?C.barCell({ share:r.pool, reqShare:1, max, w:220 }):''}<span class="pv">${r.pool>=30?F.n(r.pool):''}</span></span>${r.pool<30?thin(r.pool):''}</td></tr>`).join('');
+  return panel({ id:'roles', title:T0.topRoles, def:T0.topRolesDef, win:winLine(T0.jobs, D.pool.value), toggle:false,
+    body:`<table class="skt" aria-label="${esc(T0.topRoles)}"><thead><tr><th class="rk" scope="col">${T0.rank}</th><th scope="col">${esc(T0.role)}</th><th scope="col">${esc(T0.jobs)}</th></tr></thead><tbody>${rows}</tbody></table>` });
+}
+function footer(){
+  const F = f(), T0 = t();
+  const src = D.sources.slice().sort((a,b)=>b.share-a.share).slice(0,4).map(s=>`${esc(s.key)} ${F.pct(s.share)}`).join(', ');
+  return `<footer class="foot"><div><b>${esc(T0.sources)}</b> (${esc(t().scope[scope()])}): ${src}… · <a class="lnk" href="#" onclick="return false">${esc(T0.dataSources)}</a></div>
+    <div>${esc(T0.attrib)} <a class="lnk" href="#" onclick="return false">${esc(T0.how)}</a></div></footer>`;
+}
+
+// ===================== shell =====================
+function rail(){
+  const n = (icon,label,cur) => `<a class="nv" href="#" onclick="return false" ${cur?'aria-current="page"':''} aria-label="${label}">${ic(icon)}<span class="lbl">${label}</span>${icon==='queue'?'<span class="cnt">3</span>':''}</a>`;
+  const off = (icon,label) => `<span class="nv" aria-disabled="true">${ic(icon)}<span class="lbl">${label}</span><span class="soon">${t().soon}</span></span>`;
+  return `<nav class="rail" aria-label="Main"><div class="logo">jobdash</div>${n('search',t().search)}${n('queue',t().applyNext)}${off('mail',t().applications)}${n('chart',t().insights,true)}${off('file',t().cvs)}
+    <div class="rail-foot"><label for="cv-rail">${t().activeCv}</label>${cvSelect('cv-rail')}<label>${t().lang}</label>${langSeg()}</div></nav>`;
+}
+const cvSelect = id => `<select id="${id}" data-act="cv" aria-label="${t().activeCv}">${Object.entries(CVS).map(([k,c])=>`<option value="${k}" ${k===st.cv?'selected':''}>${esc(c.name)}</option>`).join('')}</select>`;
+const langSeg = () => `<span class="seg" role="group" aria-label="${t().lang}">${['en','it'].map(l=>`<button data-act="lang" data-v="${l}" aria-pressed="${st.lang===l}">${l.toUpperCase()}</button>`).join('')}</span>`;
+const topbar = () => `<header class="topbar"><span class="logo">jobdash</span>${cvSelect('cv-top')}${langSeg()}</header>`;
+const tabbar = () => `<nav class="tabbar" aria-label="Main"><a href="#" onclick="return false">${ic('search')}${t().search}</a><a href="#" onclick="return false">${ic('queue')}${t().applyNext.split(' ')[0]}<span class="cnt">3</span></a><a href="#" onclick="return false" aria-current="page">${ic('chart')}${t().insights.split(' ')[0]}</a><button>${ic('more')}${t().more}</button></nav>`;
+function toolbar(){
+  const T0 = t(), target = CVS[st.cv].target;
+  return `<div class="tools">
+    <label class="role">${esc(T0.role)}<select id="role" data-act="rolesel">${M.ROLES.map(r=>`<option value="${r.id}" ${r.id===roleId()?'selected':''}>${esc(r[st.lang])}${r.id===target?` · ${esc(T0.yourRole)}`:''}</option>`).join('')}</select></label>
+    ${['remote','italy'].map(k=>`<button class="tg" data-act="tog" data-v="${k}" aria-pressed="${st[k]}"><span class="bx">${st[k]?ic('check','i s'):''}</span>${T0[k]}</button>`).join('')}
+    ${D.trendsReady?`<span class="span" role="group" aria-label="${esc(T0.span)}"><span>${esc(T0.span)}</span>${['6m','1y','all'].map(k=>`<button data-act="span" data-v="${k}" aria-pressed="${st.span===k}">${esc(T0.spans[k])}</button>`).join('')}</span>`:''}
+  </div>
+  <p class="scope" aria-live="polite">${esc(T0.scope[scope()])} · ${esc(T0.asOf(f().date(D.asOf)))}${D.historyDays<90?` · ${esc(T0.since(f().date(D.launch)))}`:''}<span class="demo">${esc(T0.demo)}</span></p>`;
+}
+function emptyPage(){
+  const T0 = t(), n = D.pool.n;
+  return `<section class="panel empty">${thin(n,true)}<h2>${esc(T0.emptyH(n, roleName(roleId()), LEDE[st.lang][scope()]))}</h2><p>${esc(T0.emptyP)}</p>
+    <div class="acts">${st.remote||st.italy?`<button class="btn" data-act="scope" data-v="global">${esc(T0.tryGlobal)}</button>`:''}${st.italy?`<button class="btn" data-act="scope" data-v="remote">${esc(T0.tryRemote)}</button>`:''}${roleId()?`<button class="btn" data-act="role" data-v="0">${esc(T0.tryAll)}</button>`:''}</div></section>
+    <div style="margin-top:14px">${salaryPanel()}</div>`;
+}
+
+// ===================== the three variants =====================
+// A · Brief: a sentence headline, then one reading column (skills first), the rest two-up.
+function variantA(){
+  const F = f(), T0 = t(), fit = D.fit && D.fit.status==='ok' ? D.fit : null;
+  const role = roleName(roleId());
+  const lede = st.lang==='it'
+    ? `<b>${F.n(D.pool.value)}</b> annunci per <b>${esc(role.toLowerCase())}</b> ${D.historyDays<90?`dal ${esc(F.date(D.launch))}`:'negli ultimi 90 giorni'}: <span class="u">${esc(LEDE[st.lang][scope()])}</span>.${fit?` Il tuo CV copre il <b>${F.n(Math.round(fit.value*100))}%</b> di ciò che chiedono.`:''}`
+    : `<b>${F.n(D.pool.value)}</b> ${esc(role.toLowerCase())} jobs ${D.historyDays<90?`since ${esc(F.date(D.launch))}`:'in the last 90 days'}: <span class="u">${esc(LEDE[st.lang][scope()])}</span>.${fit?` Your CV covers <b>${F.n(Math.round(fit.value*100))}%</b> of what they ask for.`:''}`;
+  return `<p class="lede">${lede}</p><p class="def" style="margin:0 0 16px">${esc(T0.poolDef)}${fit?` ${esc(T0.fitDef)}`:''}</p>
+    ${fit?`<section class="panel" style="margin-bottom:14px"><div class="fit"><div>${fitFigure(true)}</div><div style="flex:1;min-width:240px"><div class="figlbl">${esc(T0.fitGaps)}</div><div class="gaps">${fit.missing.slice(0,6).map(s=>`<span class="c gap">${ic('x','i s')}${esc(s.name)}<span class="sr">, ${esc(T0.missing)}</span></span>`).join('')}</div><div class="figsub" style="margin-top:8px"><a class="lnk" href="#" onclick="return false">${esc(T0.fitLink)} ${ic('arrow','i s')}</a></div></div></div></section>`:''}
+    <div class="stack">${roleId()===0?`<div class="grid2">${skillsPanel({limit:10, expand:true})}${topRolesPanel()}</div>`:skillsPanel({limit:innerWidth<768?10:15, expand:true})}
+      <div class="grid2">${newJobsPanel()}${wherePanel()}</div>
+      <div class="grid2">${salaryPanel()}<div class="stack">${seniorityPanel()}${ttcPanel()}</div></div></div>${footer()}`;
+}
+// B · Board: four stat tiles above the fold, skills (tall) beside a stack of trends.
+function variantB(){
+  const F = f(), T0 = t(), sal = D.salary.find(s=>s.key==='remote_italy');
+  const tile = (lbl, val, sub) => `<div class="tile"><div class="figlbl">${esc(lbl)}</div>${val}${sub?`<div class="figsub">${sub}</div>`:''}</div>`;
+  const tiles = [
+    tile(D.historyDays<90?T0.poolSince(F.dayMon(D.launch)):T0.pool, `<div class="fig md">${F.n(D.pool.value)}</div>`, esc(T0.scope[scope()])),
+    D.fit ? tile(T0.fit, D.fit.status==='ok'?`<div class="fig md">${F.n(Math.round(D.fit.value*100))}<small>%</small></div>`:thin(D.fit.n,true), D.fit.status==='ok'?esc(T0.fitCov(D.fit.covered,30)):'')
+          : tile(T0.newJobs, D.trendsReady?`<div class="fig md">${F.n(D.newJobs.filter(p=>p.value!=null).slice(-1)[0]?.value??0)}</div>`:`<span class="thin">${esc(st.lang==='it'?'dopo 30 giorni':'after 30 days')}</span>`, esc(T0.perWeek)),
+    tile(`${T0.p50} · ${T0.remote_italy}`, sal.status==='ok'?`<div class="fig md">${F.eur(sal.p50)}</div>`:thin(sal.n,true), sal.status==='ok'?`${esc(T0.quoted)}: ${F.n(sal.n)}`:''),
+    tile(T0.ttc, D.ttc.status==='ok'?`<div class="fig md">${F.n(D.ttc.value)} <small>${esc(T0.days)}</small></div>`:thin(D.ttc.n,true), `${esc(T0.closes)}: ${F.n(D.ttc.n)}`),
+  ].join('');
+  return `<div class="tiles">${tiles}</div>
+    <div class="b-cols" style="display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px;align-items:start">
+      <div class="stack">${skillsPanel({limit:20})}${roleId()===0?topRolesPanel():''}</div>
+      <div class="stack">${newJobsPanel()}${wherePanel()}${salaryPanel()}${seniorityPanel()}</div></div>${footer()}`;
+}
+// C · Ledger + detail: the skill table is the page (sortable, roving rows); Search's plane shows one skill.
+function variantC(){
+  const F = f(), T0 = t();
+  const strip = `<div class="panel" style="display:flex;gap:32px;flex-wrap:wrap;align-items:flex-start;margin-bottom:14px">
+    <div>${poolFigure()}</div>${D.fit?`<div>${fitFigure(true)}</div>`:''}
+    <div><div class="figlbl">${esc(T0.rShare)} · ${esc(T0.iShare)}</div><div class="fig md">${F.pct(D.scopeNow.remote/D.scopeNow.global)} <span style="color:var(--mute);font-weight:600">·</span> ${F.pct(D.scopeNow.italy/D.scopeNow.global)}</div><div class="figsub">${esc(T0.ofAll)} ${F.n(D.scopeNow.global)}</div></div></div>`;
+  return `${strip}${skillsPanel({limit:15, rowsMode:true})}
+    <h2 style="font:700 17px var(--f-display);margin:22px 0 10px">${st.lang==='it'?'Il mercato':'The market'}</h2>
+    <div class="grid2">${newJobsPanel()}${salaryPanel()}</div><div class="grid2" style="margin-top:14px">${seniorityPanel()}${ttcPanel()}</div>
+    ${roleId()===0?`<div style="margin-top:14px">${topRolesPanel()}</div>`:''}${footer()}`;
+}
+function detailC(){
+  const F = f(), T0 = t(), s = D.skills.find(x=>x.id===st.sel) || D.skills[0];
+  if (!s) return `<aside class="detail"><p>${esc(T0.selectSkill)}</p></aside>`;
+  const weeks = spanWeeks(), pts = clip(s.trend);
+  const trend = !D.trendsReady ? trendsWait() : (isTable('sk') ? dtable(T0.trendOf(s.name), [T0.week, T0.askedIn], [...pts].reverse().map(p=>[esc(F.week(p.week)), p.value!=null?F.pct(p.value):thin(p.n)]))
+    : plot('sk', T0.trendOf(s.name), w => C.lineChart({ series:[{ key:'s', label:s.name, slot:1, points:pts }], weeks, f:F, t:tlabels(), yFmt:F.pct, w:Math.min(w,560), h:170, outages:D.outageWeeks, breaks:D.breaks.filter(b=>weeks.includes(b.week)).map(b=>({ week:b.week, label:T0.breakLbl(F.dayMon(b.day)) })), endLabels:false })) + chartNotes(weeks, true));
+  return `<aside class="detail" id="detail" aria-label="${esc(s.name)}">
+    <button class="close" data-act="close">${ic('back')}${esc(T0.back)}</button>
+    <div>${skillName(s)}</div><h2>${esc(s.name)}</h2><div style="color:var(--mute)">${esc(roleName(roleId()))} · ${esc(T0.scope[scope()])} · ${esc(T0.rankOf(s.rank, D.skills.length))}</div>
+    <div class="dstat"><div><div class="figlbl">${esc(T0.askedIn)}</div>${s.share.status==='ok'?`<div class="fig">${F.n(Math.round(s.share.value*100))}<small>%</small></div>`:thin(s.share.n,true)}<div class="figsub">${esc(T0.ofAll)} ${F.n(D.pool.value)}</div></div>
+      <div><div class="figlbl">${esc(T0.required)}</div>${s.required.status==='ok'?`<div class="fig md">${F.pct(s.required.value)}</div><div class="figsub">n = ${F.n(s.required.n)}</div>`:thin(s.required.n,true)}</div></div>
+    <h3 style="display:flex;align-items:center;gap:8px">${esc(T0.trend)}${D.trendsReady?`<span style="margin-left:auto">${viewToggle('sk')}</span>`:''}</h3>
+    <p class="win" style="margin-top:-4px">${esc(T0.delta)}: ${D.deltaReady&&s.delta90?`<b>${deltaCell(s)}</b>`:esc(T0.deltaWait(F.date(addDays(D.launch,90))))}</p>
+    ${trend}
+    <div style="margin-top:18px"><a class="btn" href="#" onclick="return false">${ic('search')}${esc(T0.seeJobs(s.name))}</a></div></aside>`;
+}
+
+// ===================== render =====================
+function render(){
+  load();
+  const a = document.activeElement, fid = a && a.id, act = a && a.dataset && a.dataset.act, actv = a && a.dataset && (a.dataset.v||'') + (a.dataset.id||'');
+  const focusSkill = a && a.closest && a.closest('tr[data-skill]') ? +a.closest('tr[data-skill]').dataset.skill : null;
+  document.documentElement.lang = st.lang;
+  document.documentElement.dataset.theme = st.theme;
+  const empty = D.pool.status!=='ok';
+  const page = empty ? emptyPage() : st.variant==='A' ? variantA() : st.variant==='B' ? variantB() : variantC();
+  const plane = !empty && st.variant==='C';
+  if (plane && st.sel==null) st.sel = D.skills[0].id;
+  document.getElementById('app').innerHTML = `${topbar()}<div class="app ${plane?'withplane':''} ${st.open?'open':''}">${rail()}<main class="main" id="main">
+      <div class="head"><h1>${esc(t().title)}</h1></div>${toolbar()}${page}</main>${plane?`<div class="scrim" data-act="close"></div>${detailC()}`:''}</div>${tabbar()}`;
+  if (fid) document.getElementById(fid)?.focus();
+  else if (act) document.querySelector(`[data-act="${act}"][data-v="${a.dataset.v||''}"]${a.dataset.id?`[data-id="${a.dataset.id}"]`:''}`)?.focus();
+  if (focusSkill!=null) document.querySelector(`tr[data-skill="${focusSkill}"]`)?.focus();
+  renderSwitcher();
+}
+function renderSwitcher(){
+  const i = VARIANTS.findIndex(v=>v[0]===st.variant);
+  const s = { variant:st.variant, state:st.state, theme:st.theme, lang:st.lang, role:`${roleId()} ${roleName(roleId())}`, scope:scope(), span:st.span,
+    asOf:D.asOf, launch:D.launch, historyDays:D.historyDays, trendsReady:D.trendsReady, deltaReady:D.deltaReady,
+    pool:D.pool, fit:D.fit&&{status:D.fit.status, value:D.fit.value&&+D.fit.value.toFixed(3), n:D.fit.n},
+    salary:D.salary, ttc:D.ttc, disclosed:D.disclosed,
+    topSkills:D.skills.slice(0,5).map(x=>({ skill:x.name, share:x.share, required:x.required, onCv:x.onCv })),
+    market_day_tail:D.marketDays };
+  const open = document.querySelector('#proto details')?.open;
+  document.getElementById('proto').innerHTML = `<button data-sw="-1" aria-label="Previous variant">◀</button><span class="lbl">${VARIANTS[i][0]} · ${VARIANTS[i][1]}</span><button data-sw="1" aria-label="Next variant">▶</button>
+    <select data-pr="state" aria-label="Data state">${Object.values(M.STATES).map(s=>`<option value="${s.key}" ${s.key===st.state?'selected':''}>${s.label}</option>`).join('')}<option value="__empty">Empty pool · Mobile, remote + Italy</option></select>
+    <button data-pr="theme" aria-label="Toggle theme" title="Theme">${st.theme==='dark'?'☾':'☀'}</button>
+    <details ${open?'open':''}><summary>state (what core/insights returned)</summary><pre>${esc(JSON.stringify(s,null,2))}</pre></details>`;
+}
+function syncUrl(){ const u = new URL(location); u.searchParams.set('variant', st.variant); u.searchParams.set('state', st.state); u.searchParams.set('theme', st.theme); u.searchParams.set('lang', st.lang); history.replaceState(null,'',u); }
+function setVariant(d){ const i = VARIANTS.findIndex(v=>v[0]===st.variant); st.variant = VARIANTS[(i+d+VARIANTS.length)%VARIANTS.length][0]; st.open=false; syncUrl(); render(); }
+
+// ===================== events =====================
+document.addEventListener('click', e => {
+  const sw = e.target.closest('[data-sw]'); if (sw) return setVariant(+sw.dataset.sw);
+  const pr = e.target.closest('[data-pr="theme"]'); if (pr){ st.theme = st.theme==='dark'?'light':'dark'; syncUrl(); return render(); }
+  const row = e.target.closest('tr[data-skill]'); if (row){ st.sel = +row.dataset.skill; if (innerWidth<1024) st.open = true; render(); if (st.open) document.querySelector('#detail .close')?.focus(); else document.querySelector(`tr[data-skill="${st.sel}"]`)?.focus(); return; }
+  const el = e.target.closest('[data-act]'); if (!el) return;
+  const v = el.dataset.v;
+  switch (el.dataset.act){
+    case 'lang': st.lang = v; syncUrl(); break;
+    case 'tog': st[v] = !st[v]; break;
+    case 'span': st.span = v; break;
+    case 'view': st.views[el.dataset.id] = v; break;
+    case 'showall': st.showAll = !st.showAll; break;
+    case 'expand': st.expanded = st.expanded===+v ? null : +v; break;
+    case 'role': st.role = +v; st.sel = null; break;
+    case 'scope': st.remote = v==='remote'; st.italy = false; break;
+    case 'close': st.open = false; render(); document.querySelector(`tr[data-skill="${st.sel}"]`)?.focus(); return;
+    default: return;
+  }
+  render();
+});
+document.addEventListener('change', e => {
+  if (e.target.dataset.act==='cv'){ st.cv = e.target.value; st.role = null; st.sel = null; render(); }
+  if (e.target.dataset.act==='rolesel'){ st.role = +e.target.value; st.sel = null; render(); }
+  if (e.target.dataset.pr==='state'){ const v = e.target.value; if (v==='__empty'){ st.state='normal'; st.role=6; st.remote=true; st.italy=true; } else st.state = v; syncUrl(); render(); }
+});
+
+// ----- the client island: tooltip + keyboard over server-rendered SVG -----
+const tip = document.getElementById('tip');
+function showTip(g, x, y){
+  let rows; try { rows = JSON.parse(g.getAttribute('data-tt')); } catch { return; }
+  tip.replaceChildren();
+  rows.forEach(([v, l, slot], i) => {
+    const d = document.createElement('div');
+    if (i===0 && !l){ d.className='h'; d.textContent = v; }
+    else { d.className='row'; if (slot){ const k=document.createElement('i'); k.className='k'; k.style.color=`var(--c${slot})`; d.append(k); } const b=document.createElement('b'); b.textContent=v; d.append(b); if (l){ const s=document.createElement('span'); s.textContent=l; d.append(s); } }
+    tip.append(d);
+  });
+  tip.style.display='block';
+  const r = tip.getBoundingClientRect();
+  tip.style.left = Math.min(innerWidth - r.width - 8, Math.max(8, x + 14)) + 'px';
+  tip.style.top = Math.max(8, y - r.height - 12) + 'px';
+}
+function hideTip(){ tip.style.display='none'; document.querySelectorAll('.hit.on,.seg-g.on').forEach(n=>n.classList.remove('on')); }
+function marks(plotEl){ const vis = [...plotEl.querySelectorAll('.pz')].find(z=>z.offsetParent!==null) || plotEl; return [...vis.querySelectorAll('[data-tt]')]; }
+function activate(plotEl, idx){
+  const ms = marks(plotEl); if (!ms.length) return;
+  idx = Math.max(0, Math.min(ms.length-1, idx)); plotEl.dataset.idx = idx;
+  document.querySelectorAll('.hit.on,.seg-g.on').forEach(n=>n.classList.remove('on'));
+  const m = ms[idx]; m.classList.add('on');
+  const b = m.getBoundingClientRect(); showTip(m, b.left + b.width/2, b.top + 20);
+}
+document.addEventListener('pointermove', e => {
+  const m = e.target.closest && e.target.closest('[data-tt]');
+  if (!m){ if (!document.activeElement?.closest?.('.plot')) hideTip(); return; }
+  document.querySelectorAll('.hit.on,.seg-g.on').forEach(n=>n!==m&&n.classList.remove('on')); m.classList.add('on'); showTip(m, e.clientX, e.clientY);
+});
+document.addEventListener('focusin', e => { const p = e.target.closest && e.target.closest('.plot'); if (p) activate(p, p.dataset.idx ? +p.dataset.idx : marks(p).length-1); });
+document.addEventListener('focusout', e => { if (e.target.closest && e.target.closest('.plot')) hideTip(); });
+document.addEventListener('keydown', e => {
+  const p = e.target.closest && e.target.closest('.plot');
+  if (p){
+    const i = +(p.dataset.idx||0), n = marks(p).length;
+    const k = { ArrowLeft:i-1, ArrowRight:i+1, Home:0, End:n-1 }[e.key];
+    if (k!=null){ e.preventDefault(); activate(p, k); return; }
+    if (e.key==='Escape'){ hideTip(); return; }
+  }
+  const row = e.target.closest && e.target.closest('tr[data-skill]');
+  if (row){
+    const all = [...document.querySelectorAll('tr[data-skill]')], i = all.indexOf(row);
+    const k = { ArrowDown:all[i+1], ArrowUp:all[i-1], Home:all[0], End:all[all.length-1] }[e.key];
+    if (k){ e.preventDefault(); if (innerWidth>=1024){ st.sel = +k.dataset.skill; render(); } else { all.forEach(r=>r.tabIndex=-1); k.tabIndex=0; k.focus(); } return; }
+    if (e.key==='Enter' || e.key===' '){ e.preventDefault(); row.click(); return; }
+  }
+  if (e.key==='Escape' && st.open){ st.open=false; render(); document.querySelector(`tr[data-skill="${st.sel}"]`)?.focus(); return; }
+  if (e.target.closest && e.target.closest('input,textarea,select,[contenteditable]')) return;
+  if (p || row) return;
+  if (e.key==='ArrowLeft') setVariant(-1);
+  if (e.key==='ArrowRight') setVariant(1);
+});
+render();
+</script>
+</body>
+</html>

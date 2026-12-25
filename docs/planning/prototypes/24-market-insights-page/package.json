@@ -1,0 +1,9 @@
+{
+  "name": "prototype-24-market-insights-page",
+  "private": true,
+  "description": "PROTOTYPE, THROWAWAY. Market insights page (issue 24). Open PROTOTYPE-index.html; rebuild with: node build.mjs",
+  "type": "module",
+  "scripts": { "build": "node build.mjs", "ssr-check": "node ssr-check.mjs" },
+  "dependencies": { "d3-scale": "4.0.2", "d3-shape": "3.2.0" },
+  "devDependencies": { "esbuild": "0.28.2" }
+}

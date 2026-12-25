@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<!--
+  PROTOTYPE — THROWAWAY. Answers ticket "Prototype the dashboard and job search UX"
+  (../../issues/10-dashboard-search-ux.md).
+  Plan: three structurally different dashboard variants, switchable via ?variant=A|B|C
+  and the floating bar (or ← / → keys). Mock data only, in memory, shaped like ADR 0018
+  (job, job_skill.importance, application status 'saved' + sort_order).
+  The match % is a PLACEHOLDER (required = 2, preferred/unspecified = 1); real scoring is
+  decided in "Decide relevancy and market-fit scoring".
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PROTOTYPE · Job dashboard</title>
+<style>
+  :root{--bg:#f6f7f9;--card:#fff;--ink:#1b1f24;--mute:#667085;--line:#e4e7ec;--acc:#2f5bea;--ok:#12805c;--okbg:#e3f6ee;--miss:#b42318;--missbg:#fdecea;--warnbg:#fff4e0}
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink)}
+  button,select,input{font:inherit}
+  button{cursor:pointer}
+  mark{background:#ffe58a;padding:0 1px;border-radius:2px}
+  .chip{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;margin:2px 4px 2px 0;border:1px solid var(--line);color:var(--mute);background:#fafafa}
+  .chip.hit{background:var(--okbg);border-color:#a6e3c8;color:var(--ok);font-weight:600}
+  .chip.gap{background:var(--missbg);border-color:#f5b8b1;color:var(--miss)}
+  .chip .imp{opacity:.6;font-weight:400;margin-left:3px;font-size:10px}
+  .badge{font-size:11px;padding:1px 6px;border-radius:4px;background:#eef2ff;color:#3538cd;margin-left:6px;vertical-align:1px}
+  .badge.new{background:var(--warnbg);color:#b54708}
+  .mute{color:var(--mute)}
+  .pct{font-weight:700;font-variant-numeric:tabular-nums}
+  .pct.hi{color:var(--ok)} .pct.mid{color:#b54708} .pct.lo{color:var(--mute)}
+  .btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:5px 10px}
+  .btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+  .btn.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:#fff}
+  .seg button{border:0;background:none;padding:6px 14px;border-right:1px solid var(--line)}
+  .seg button:last-child{border-right:0}
+  .seg button.on{background:var(--ink);color:#fff}
+  .hdr{display:flex;align-items:center;gap:12px;padding:10px 20px;background:#fff;border-bottom:1px solid var(--line)}
+  .hdr .logo{font-weight:800;letter-spacing:-.3px}
+  .hdr .sp{flex:1}
+  .hdr select{padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:#fff}
+  .lang button{padding:4px 10px}
+  .empty{padding:30px;text-align:center;color:var(--mute)}
+
+  /* ---------- Variant A: search-first, three columns ---------- */
+  .A .bar{display:flex;gap:12px;align-items:center;padding:16px 20px;flex-wrap:wrap}
+  .A .bar input{flex:1;min-width:260px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;font-size:16px}
+  .A .grid{display:grid;grid-template-columns:1fr 330px;gap:20px;padding:0 20px 90px}
+  .A .row{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:10px;display:grid;grid-template-columns:56px 1fr auto;gap:12px;align-items:start}
+  .A .ring{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;font-size:13px}
+  .A .row h3{margin:0;font-size:15px}
+  .A aside{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;align-self:start;position:sticky;top:12px}
+  .A aside h2{margin:0 0 4px;font-size:15px}
+  .A ol{list-style:none;margin:10px 0 0;padding:0}
+  .A ol li{display:grid;grid-template-columns:22px 1fr auto;gap:8px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px;background:#fff;cursor:grab}
+  .A ol li.drag-over{border-color:var(--acc);box-shadow:0 0 0 2px #c7d4fb}
+  .A .n{font-weight:700;color:var(--mute)}
+  .A .meta{font-size:12.5px;color:var(--mute);margin:2px 0 4px}
+
+  /* ---------- Variant B: today / triage, single column ---------- */
+  .B main{max-width:860px;margin:0 auto;padding:18px 20px 100px}
+  .B .search-btn{border:1px solid var(--line);border-radius:10px;padding:7px 14px;background:#fafafa;color:var(--mute);min-width:260px;text-align:left}
+  .B kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;font-size:11px;margin-left:6px;background:#fff}
+  .B h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:26px 0 10px}
+  .B .hero{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  .B .hcard{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;position:relative}
+  .B .hcard .rank{font-size:30px;font-weight:800;color:#d0d5dd;position:absolute;top:6px;right:12px}
+  .B .hcard h3{margin:0 30px 4px 0;font-size:15px}
+  .B .reason{font-size:12.5px;margin:8px 0}
+  .B .more{font-size:13px}
+  .B .more li{margin:4px 0}
+  .B .feed .item{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px;display:flex;gap:14px;align-items:center}
+  .B .feed .item .body{flex:1}
+  .B .feed h3{margin:0;font-size:15px}
+  .B .day{font-size:12px;color:var(--mute);margin:14px 0 6px;font-weight:600}
+  .B .scope-mini button{border:0;background:none;padding:2px 8px;border-radius:6px;color:var(--mute)}
+  .B .scope-mini button.on{background:#e4e7ec;color:var(--ink);font-weight:600}
+  .B .palette-bg{position:fixed;inset:0;background:rgba(16,24,40,.35);display:flex;justify-content:center;align-items:flex-start;padding-top:10vh;z-index:20}
+  .B .palette{width:min(720px,94vw);background:#fff;border-radius:14px;box-shadow:0 20px 50px rgba(0,0,0,.25);overflow:hidden}
+  .B .palette input{width:100%;border:0;border-bottom:1px solid var(--line);padding:16px 18px;font-size:17px;outline:none}
+  .B .palette .opts{padding:8px 14px;border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center}
+  .B .palette .res{max-height:55vh;overflow:auto}
+  .B .palette .res > div{padding:10px 18px;border-bottom:1px solid #f2f4f7;display:flex;gap:12px;align-items:center}
+
+  /* ---------- Variant C: app shell, table + detail ---------- */
+  .C{display:grid;grid-template-columns:200px 1fr;min-height:100vh}
+  .C nav{background:#101828;color:#d0d5dd;padding:14px 10px}
+  .C nav .logo{color:#fff;font-weight:800;padding:4px 10px 14px}
+  .C nav button{display:flex;justify-content:space-between;width:100%;text-align:left;background:none;border:0;color:inherit;padding:8px 10px;border-radius:6px}
+  .C nav button.on{background:#1d2939;color:#fff}
+  .C nav button:disabled{opacity:.4;cursor:default}
+  .C nav .cnt{background:#344054;border-radius:999px;padding:0 7px;font-size:12px}
+  .C nav .foot{margin-top:24px;padding:0 10px;font-size:12px}
+  .C nav select{width:100%;margin:4px 0 10px;background:#1d2939;color:#fff;border:1px solid #344054;border-radius:6px;padding:4px}
+  .C nav .lang button{display:inline-block;width:auto;border:1px solid #344054;padding:2px 10px;margin-right:4px}
+  .C .wrap{display:grid;grid-template-columns:1fr 380px;min-width:0}
+  .C .main{padding:16px 18px 90px;min-width:0}
+  .C .tools{display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+  .C .tools input{flex:1;min-width:220px;padding:8px 12px;border:1px solid var(--line);border-radius:8px}
+  .C .tog{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px}
+  .C .tog.on{background:var(--okbg);border-color:#a6e3c8;color:var(--ok);font-weight:600}
+  .C table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden;font-size:13px}
+  .C th{text-align:left;font-weight:600;color:var(--mute);padding:8px 10px;border-bottom:1px solid var(--line);background:#fafafa;white-space:nowrap;cursor:pointer;user-select:none}
+  .C td{padding:8px 10px;border-bottom:1px solid #f2f4f7;vertical-align:top}
+  .C tr.sel td{background:#eef4ff}
+  .C tbody tr{cursor:pointer}
+  .C .mbar{width:60px;height:6px;background:#eaecf0;border-radius:3px;overflow:hidden;display:inline-block;vertical-align:middle;margin-right:6px}
+  .C .mbar i{display:block;height:100%;background:var(--ok)}
+  .C .detail{border-left:1px solid var(--line);background:#fff;padding:18px;position:sticky;top:0;height:100vh;overflow:auto}
+  .C .detail h2{margin:0 0 2px;font-size:18px}
+  .C .detail h4{margin:16px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute)}
+  .C .queue li{display:grid;grid-template-columns:28px 1fr 60px 70px;gap:10px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:6px}
+  .C .queue{list-style:none;padding:0;margin:0}
+  .C .queue .n{font-size:18px;font-weight:800;color:#98a2b3}
+
+  /* ---------- prototype switcher (not part of the design) ---------- */
+  #proto{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#ff2d75;color:#fff;border-radius:999px;display:flex;align-items:center;gap:4px;padding:4px;box-shadow:0 6px 20px rgba(0,0,0,.3);z-index:50;font:600 13px system-ui}
+  #proto button{background:rgba(255,255,255,.2);border:0;color:#fff;border-radius:999px;width:30px;height:30px;font-size:15px}
+  #proto span{padding:0 12px;white-space:nowrap}
+  #proto details{position:absolute;bottom:44px;left:50%;transform:translateX(-50%);background:#1b1f24;color:#e4e7ec;border-radius:8px;padding:6px 10px;font:12px ui-monospace,monospace;min-width:320px}
+  #proto details summary{cursor:pointer}
+  #proto pre{margin:6px 0 0;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="proto"></div>
+<script>
+// ===================== mock data (shape ≈ ADR 0018) =====================
+const S = (s, imp='req') => ({ s, imp }); // imp: req | pref | unsp
+const JOBS = [
+  { id:1,  title:'Senior Full-Stack Engineer (TypeScript)', company:'Cantiere Nove', loc:'Milano, IT', mode:'hybrid', remote:false, italy:true, sal:[55000,75000], days:0, src:'Ashby', skills:[S('TypeScript'),S('React'),S('Node.js'),S('PostgreSQL'),S('AWS','pref'),S('GraphQL','pref')] },
+  { id:2,  title:'Full-Stack Developer — Next.js', company:'Brightwave', loc:'Remote (EU)', mode:'remote', remote:true, italy:true, sal:[45000,60000], days:0, src:'Himalayas', skills:[S('TypeScript'),S('Next.js'),S('React'),S('Tailwind CSS','pref'),S('Vitest','pref'),S('Docker','unsp')] },
+  { id:3,  title:'Frontend Engineer', company:'Fiordo', loc:'Remote (worldwide)', mode:'remote', remote:true, italy:true, sal:null, days:1, src:'Remotive', skills:[S('React'),S('TypeScript'),S('CSS'),S('Storybook','pref'),S('Playwright','pref')] },
+  { id:4,  title:'Backend Engineer, Go', company:'Scirocco Pay', loc:'Milano, IT', mode:'onsite', remote:false, italy:true, sal:[50000,65000], days:1, src:'Greenhouse', skills:[S('Go'),S('Kubernetes'),S('PostgreSQL'),S('gRPC','pref'),S('Kafka','pref')] },
+  { id:5,  title:'Sviluppatore Full Stack React/Node', company:'Orsa Logistica', loc:'Roma, IT', mode:'hybrid', remote:false, italy:true, sal:[35000,45000], days:2, src:'Jooble', skills:[S('React'),S('Node.js'),S('JavaScript'),S('SQL','pref'),S('Inglese','unsp')] },
+  { id:6,  title:'Software Engineer, Platform (Cloudflare Workers)', company:'Quadro Lab', loc:'Remote (US only)', mode:'remote', remote:true, italy:false, sal:[120000,150000], days:2, src:'RemoteOK', skills:[S('TypeScript'),S('Cloudflare Workers'),S('Rust','pref'),S('Terraform','pref')] },
+  { id:7,  title:'React Native Developer', company:'Velaria', loc:'Remote (Europe)', mode:'remote', remote:true, italy:true, sal:[40000,55000], days:3, src:'Jobicy', skills:[S('React Native'),S('TypeScript'),S('iOS','pref'),S('Android','pref')] },
+  { id:8,  title:'Staff Engineer — Data Platform', company:'Lanterna Assicura', loc:'Milano, IT', mode:'hybrid', remote:false, italy:true, sal:[80000,100000], days:3, src:'Lever', skills:[S('Python'),S('Spark'),S('AWS'),S('dbt','pref'),S('Airflow','pref')] },
+  { id:9,  title:'Junior Web Developer', company:'Pontile Studio', loc:'Torino, IT', mode:'onsite', remote:false, italy:true, sal:[26000,30000], days:4, src:'Jooble', skills:[S('JavaScript'),S('HTML'),S('CSS'),S('WordPress','pref')] },
+  { id:10, title:'Senior Frontend Engineer, Design Systems', company:'Mosaico', loc:'Barcelona, ES / Remote EU', mode:'remote', remote:true, italy:true, sal:[65000,85000], days:4, src:'Himalayas', skills:[S('React'),S('TypeScript'),S('Design systems'),S('Accessibility'),S('Storybook','pref')] },
+  { id:11, title:'Full-Stack Engineer (AI products)', company:'Lumen Health', loc:'Stockholm, SE', mode:'onsite', remote:false, italy:false, sal:[70000,90000], days:5, src:'Ashby', skills:[S('TypeScript'),S('React'),S('LLM APIs'),S('Supabase','pref'),S('Python','pref')] },
+  { id:12, title:'DevOps Engineer', company:'Tessera', loc:'Bergamo, IT', mode:'hybrid', remote:false, italy:true, sal:null, days:6, src:'Jooble', skills:[S('Linux'),S('Kubernetes'),S('Terraform'),S('Ansible','pref'),S('Docker')] },
+  { id:13, title:'Product Engineer, Next.js', company:'Altopiano', loc:'Remote (Americas)', mode:'remote', remote:true, italy:false, sal:[140000,180000], days:6, src:'Greenhouse', skills:[S('Next.js'),S('TypeScript'),S('React'),S('Edge runtime','pref')] },
+  { id:14, title:'Mid Full-Stack Engineer', company:'Maretta Software', loc:'Milano, IT / Remote IT', mode:'remote', remote:true, italy:true, sal:[42000,52000], days:7, src:'Workable', skills:[S('Vue.js'),S('Node.js'),S('TypeScript'),S('MySQL','pref'),S('AWS','pref')] },
+];
+const CVS = {
+  fs: { name:{en:'Full-stack TypeScript (EN)', it:'Full-stack TypeScript (EN)'}, skills:['TypeScript','React','Next.js','Node.js','PostgreSQL','Docker','Vitest','Tailwind CSS','Cloudflare Workers','JavaScript','HTML','CSS','SQL','Playwright','LLM APIs','Inglese'] },
+  fe: { name:{en:'Frontend React (IT)', it:'Frontend React (IT)'}, skills:['React','TypeScript','JavaScript','CSS','HTML','Storybook','Accessibility','Design systems','Tailwind CSS','Next.js'] },
+};
+
+// ===================== i18n =====================
+const T = {
+  en:{ search:'Job title, company or skill…', remote:'Remote', italy:'Italy', global:'Global', results:n=>`${n} jobs`, applyNext:'Apply next', applyNextHint:'Saved jobs, in the order you plan to apply. Drag to reorder.', save:'Save', saved:'Saved', unsave:'Remove', match:'match', newb:'new', req:'req', pref:'pref', activeCv:'Active CV', noSal:'salary n/a', ago:d=>d===0?'today':d===1?'yesterday':`${d} days ago`, sortMatch:'Best match', sortNew:'Newest', emptyQ:'No saved jobs yet. Save a job to plan your next applications.', none:'No jobs match these filters.', today:'Today', topToday:'Your next applications', topHint:'Ranked by match. Pin a job to keep it where it is.', newForYou:'New since your last visit', skip:'Skip', pin:'Pin', pinned:'Pinned', moreQueue:n=>`+ ${n} more in your list`, matchesReq:(a,b)=>`Matches ${a} of ${b} required skills`, missing:'Missing', cmdHint:'Search', nav:{search:'Search',queue:'Apply next',tracker:'Applications',insights:'Market insights',cv:'CVs'}, cols:{title:'Title',company:'Company',where:'Where',salary:'Salary (EUR/yr)',match:'Match',posted:'Posted'}, both:'Both off = global', reqSk:'Required skills', prefSk:'Preferred & other skills', openSrc:'Open original posting', sortByMatch:'Re-sort by match', manual:'Manual order', why:'Why here', you:'You have', soon:'later phase', selectJob:'Select a job to see the skill match.', viaSource:s=>`via ${s}` , lang:'Language'},
+  it:{ search:'Ruolo, azienda o competenza…', remote:'Da remoto', italy:'Italia', global:'Ovunque', results:n=>`${n} offerte`, applyNext:'Prossime candidature', applyNextHint:'Offerte salvate, nell’ordine in cui pensi di candidarti. Trascina per riordinare.', save:'Salva', saved:'Salvata', unsave:'Rimuovi', match:'affinità', newb:'nuova', req:'obbl.', pref:'pref.', activeCv:'CV attivo', noSal:'RAL n.d.', ago:d=>d===0?'oggi':d===1?'ieri':`${d} giorni fa`, sortMatch:'Più affini', sortNew:'Più recenti', emptyQ:'Nessuna offerta salvata. Salvane una per pianificare le candidature.', none:'Nessuna offerta con questi filtri.', today:'Oggi', topToday:'Le tue prossime candidature', topHint:'Ordinate per affinità. Fissa un’offerta per tenerla al suo posto.', newForYou:'Nuove dall’ultima visita', skip:'Ignora', pin:'Fissa', pinned:'Fissata', moreQueue:n=>`+ altre ${n} nella lista`, matchesReq:(a,b)=>`Hai ${a} su ${b} competenze obbligatorie`, missing:'Mancanti', cmdHint:'Cerca', nav:{search:'Cerca',queue:'Prossime candidature',tracker:'Candidature',insights:'Mercato',cv:'CV'}, cols:{title:'Ruolo',company:'Azienda',where:'Dove',salary:'RAL (EUR)',match:'Affinità',posted:'Pubblicata'}, both:'Entrambi spenti = ovunque', reqSk:'Competenze obbligatorie', prefSk:'Preferenziali e altre', openSrc:'Apri l’annuncio originale', sortByMatch:'Riordina per affinità', manual:'Ordine manuale', why:'Perché qui', you:'Hai', soon:'fase successiva', selectJob:'Seleziona un’offerta per vedere le competenze.', viaSource:s=>`da ${s}`, lang:'Lingua'},
+};
+
+// ===================== state =====================
+const VARIANTS = [ ['A','Search-first, 3 columns'], ['B','Today / triage feed'], ['C','App shell: table + detail'] ];
+const st = {
+  variant: (new URLSearchParams(location.search).get('variant') || 'A').toUpperCase(),
+  lang: 'en', cv: 'fs', q: '',
+  scope: 'all',               // A + B: exclusive  all | remote | italy
+  togRemote: false, togItaly: false, // C: independent toggles
+  sort: 'match',
+  saved: [2, 10, 5],          // application rows with status 'saved', array order = sort_order
+  pinned: new Set(),          // B only
+  skipped: new Set(),         // B only
+  palette: false,             // B only
+  sel: 2, page: 'search', csort: 'match', // C only
+};
+if (!VARIANTS.some(v => v[0] === st.variant)) st.variant = 'A';
+const t = () => T[st.lang];
+
+// ===================== helpers =====================
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const hl = s => { const e = esc(s); if (!st.q.trim()) return e; const q = st.q.trim().replace(/[.*+?^${}()|[\]\\]/g,'\\$&'); return e.replace(new RegExp(`(${q})`,'ig'), '<mark>$1</mark>'); };
+const cvSkills = () => new Set(CVS[st.cv].skills.map(s => s.toLowerCase()));
+function match(j){ // PLACEHOLDER scoring
+  const mine = cvSkills(); let got = 0, tot = 0, reqGot = 0, reqTot = 0;
+  for (const k of j.skills){ const w = k.imp==='req'?2:1; tot += w; const h = mine.has(k.s.toLowerCase()); if (h) got += w; if (k.imp==='req'){ reqTot++; if (h) reqGot++; } }
+  return { pct: Math.round(100*got/tot), reqGot, reqTot, missing: j.skills.filter(k => k.imp==='req' && !mine.has(k.s.toLowerCase())).map(k=>k.s) };
+}
+const pctCls = p => p>=70?'hi':p>=40?'mid':'lo';
+const fmtSal = j => { if (!j.sal) return `<span class="mute">${t().noSal}</span>`; const f = n => new Intl.NumberFormat(st.lang==='it'?'it-IT':'en-GB',{style:'currency',currency:'EUR',maximumFractionDigits:0,notation:'compact'}).format(n); return `${f(j.sal[0])}–${f(j.sal[1])}`; };
+const modeLbl = j => j.mode==='remote'?t().remote:j.mode==='hybrid'?(st.lang==='it'?'Ibrido':'Hybrid'):(st.lang==='it'?'In sede':'On-site');
+function chips(j){
+  const mine = cvSkills();
+  const order = {req:0,pref:1,unsp:2};
+  return [...j.skills].sort((a,b)=>order[a.imp]-order[b.imp]).map(k => {
+    const h = mine.has(k.s.toLowerCase());
+    const cls = h ? 'hit' : (k.imp==='req' ? 'gap' : '');
+    const imp = k.imp==='req'?t().req:k.imp==='pref'?t().pref:'';
+    return `<span class="chip ${cls}">${h?'✓ ':''}${hl(k.s)}${imp?`<span class="imp">${imp}</span>`:''}</span>`;
+  }).join('');
+}
+function filtered({scopeMode}){
+  const q = st.q.trim().toLowerCase();
+  let r = JOBS.filter(j => !q || j.title.toLowerCase().includes(q) || j.company.toLowerCase().includes(q) || j.skills.some(k => k.s.toLowerCase().includes(q)));
+  if (scopeMode === 'exclusive'){ if (st.scope==='remote') r = r.filter(j=>j.remote); if (st.scope==='italy') r = r.filter(j=>j.italy); }
+  else { if (st.togRemote) r = r.filter(j=>j.remote); if (st.togItaly) r = r.filter(j=>j.italy); }
+  return r;
+}
+const byId = id => JOBS.find(j => j.id === id);
+const isSaved = id => st.saved.includes(id);
+function toggleSave(id){ st.saved = isSaved(id) ? st.saved.filter(x=>x!==id) : [...st.saved, id]; st.pinned.delete(id); }
+function header(extra=''){
+  return `<div class="hdr"><span class="logo">jobdash<span class="mute" style="font-weight:400">.prototype</span></span>${extra}<span class="sp"></span>
+    <label class="mute" style="font-size:12px">${t().activeCv}</label>
+    <select data-act="cv">${Object.entries(CVS).map(([k,c])=>`<option value="${k}" ${k===st.cv?'selected':''}>${esc(c.name[st.lang])}</option>`).join('')}</select>
+    <span class="seg lang"><button data-act="lang" data-v="en" class="${st.lang==='en'?'on':''}">EN</button><button data-act="lang" data-v="it" class="${st.lang==='it'?'on':''}">IT</button></span></div>`;
+}
+const scopeSeg = () => `<span class="seg">${['all','remote','italy'].map(s=>`<button data-act="scope" data-v="${s}" class="${st.scope===s?'on':''}">${s==='all'?t().global:s==='remote'?t().remote:t().italy}</button>`).join('')}</span>`;
+
+// ===================== Variant A: search-first, 3 columns =====================
+function VariantA(){
+  let r = filtered({scopeMode:'exclusive'});
+  r = [...r].sort((a,b)=> st.sort==='match' ? match(b).pct-match(a).pct : a.days-b.days);
+  const rows = r.map(j => { const m = match(j); return `
+    <div class="row">
+      <div class="ring" style="background:conic-gradient(var(--ok) ${m.pct*3.6}deg,#eaecf0 0)"><div style="background:#fff;width:38px;height:38px;border-radius:50%;display:grid;place-items:center"><span class="pct ${pctCls(m.pct)}">${m.pct}%</span></div></div>
+      <div><h3>${hl(j.title)}${j.days===0?`<span class="badge new">${t().newb}</span>`:''}</h3>
+        <div class="meta">${hl(j.company)} · ${esc(j.loc)} · ${modeLbl(j)} · ${fmtSal(j)} · ${t().ago(j.days)} · ${t().viaSource(j.src)}</div>
+        <div>${chips(j)}</div></div>
+      <div><button class="btn ${isSaved(j.id)?'on':'pri'}" data-act="save" data-id="${j.id}">${isSaved(j.id)?'★ '+t().saved:'☆ '+t().save}</button></div>
+    </div>`; }).join('') || `<div class="empty">${t().none}</div>`;
+  const q = st.saved.map(byId).map((j,i) => { const m = match(j); return `
+    <li draggable="true" data-id="${j.id}"><span class="n">${i+1}</span>
+      <div><div style="font-weight:600;font-size:13px">${esc(j.title)}</div><div class="mute" style="font-size:12px">${esc(j.company)} · <span class="pct ${pctCls(m.pct)}">${m.pct}%</span></div></div>
+      <button class="btn" style="padding:2px 7px" data-act="save" data-id="${j.id}" title="${t().unsave}">✕</button></li>`; }).join('');
+  return `<div class="A">${header()}
+    <div class="bar"><input id="q" data-act="q" value="${esc(st.q)}" placeholder="${t().search}">${scopeSeg()}
+      <select data-act="sort" class="btn">${['match','new'].map(s=>`<option value="${s}" ${st.sort===s?'selected':''}>${s==='match'?t().sortMatch:t().sortNew}</option>`).join('')}</select>
+      <span class="mute">${t().results(r.length)}</span></div>
+    <div class="grid"><div>${rows}</div>
+      <aside><h2>${t().applyNext} (${st.saved.length})</h2><div class="mute" style="font-size:12px">${t().applyNextHint}</div>
+        ${q ? `<ol>${q}</ol>` : `<div class="empty">${t().emptyQ}</div>`}</aside></div></div>`;
+}
+
+// ===================== Variant B: today / triage =====================
+function queueRankedB(){ // auto by match, pinned items keep their current slot
+  const auto = st.saved.filter(id=>!st.pinned.has(id)).sort((a,b)=>match(byId(b)).pct-match(byId(a)).pct);
+  const out = []; let k = 0;
+  st.saved.forEach((id,i) => { out[i] = st.pinned.has(id) ? id : null; });
+  return out.map(x => x ?? auto[k++]);
+}
+function VariantB(){
+  const q = queueRankedB(); st.saved = q;
+  const top = q.slice(0,3).map((id,i) => { const j = byId(id), m = match(j); return `
+    <div class="hcard"><div class="rank">${i+1}</div><h3>${esc(j.title)}</h3>
+      <div class="mute" style="font-size:12.5px">${esc(j.company)} · ${modeLbl(j)} · ${fmtSal(j)}</div>
+      <div class="reason"><span class="pct ${pctCls(m.pct)}">${m.pct}% ${t().match}</span> · ${t().matchesReq(m.reqGot,m.reqTot)}${m.missing.length?`<br><span class="mute">${t().missing}:</span> ${m.missing.map(s=>`<span class="chip gap">${esc(s)}</span>`).join('')}`:''}</div>
+      <button class="btn ${st.pinned.has(id)?'on':''}" data-act="pin" data-id="${id}">📌 ${st.pinned.has(id)?t().pinned:t().pin}</button>
+      <button class="btn" data-act="save" data-id="${id}">✕</button></div>`; }).join('') || `<div class="empty" style="grid-column:1/-1">${t().emptyQ}</div>`;
+  const rest = q.slice(3);
+  const feedJobs = filtered({scopeMode:'exclusive'}).filter(j => !st.skipped.has(j.id) && !isSaved(j.id) && j.days <= 2);
+  const groups = {}; feedJobs.forEach(j => (groups[j.days] ||= []).push(j));
+  const feed = Object.keys(groups).sort((a,b)=>a-b).map(d => `<div class="day">${t().ago(+d)}</div>` + groups[d].sort((a,b)=>match(b).pct-match(a).pct).map(j => { const m = match(j); return `
+    <div class="item"><div class="pct ${pctCls(m.pct)}" style="font-size:20px;width:56px;text-align:center">${m.pct}%</div>
+      <div class="body"><h3>${esc(j.title)}</h3><div class="mute" style="font-size:12.5px">${esc(j.company)} · ${esc(j.loc)} · ${fmtSal(j)}</div><div>${chips(j)}</div></div>
+      <div style="display:flex;flex-direction:column;gap:6px"><button class="btn pri" data-act="save" data-id="${j.id}">☆ ${t().save}</button><button class="btn" data-act="skip" data-id="${j.id}">${t().skip}</button></div></div>`; }).join('')).join('') || `<div class="empty">${t().none}</div>`;
+  const pal = st.palette ? (() => { const r = filtered({scopeMode:'exclusive'}).sort((a,b)=>match(b).pct-match(a).pct); return `
+    <div class="palette-bg" data-act="closepal"><div class="palette" data-stop="1">
+      <input id="q" data-act="q" value="${esc(st.q)}" placeholder="${t().search}">
+      <div class="opts">${scopeSeg()}<span class="mute" style="margin-left:auto">${t().results(r.length)} · Esc</span></div>
+      <div class="res">${r.map(j=>{const m=match(j);return `<div><span class="pct ${pctCls(m.pct)}" style="width:44px">${m.pct}%</span><div style="flex:1"><b>${hl(j.title)}</b> <span class="mute">· ${hl(j.company)} · ${modeLbl(j)}</span><div>${chips(j)}</div></div><button class="btn ${isSaved(j.id)?'on':'pri'}" data-act="save" data-id="${j.id}">${isSaved(j.id)?'★':'☆'}</button></div>`}).join('') || `<div class="empty">${t().none}</div>`}</div>
+    </div></div>`; })() : '';
+  return `<div class="B">${header(`<button class="search-btn" data-act="openpal">🔍 ${t().search}<kbd>/</kbd></button>`)}
+    <main><h2>${t().topToday}</h2><div class="mute" style="margin:-6px 0 10px;font-size:12.5px">${t().topHint}</div>
+      <div class="hero">${top}</div>
+      ${rest.length?`<details class="more" style="margin-top:8px"><summary class="mute">${t().moreQueue(rest.length)}</summary><ol start="4">${rest.map(id=>{const j=byId(id);return `<li>${esc(j.title)} · <span class="mute">${esc(j.company)}</span> <span class="pct ${pctCls(match(j).pct)}">${match(j).pct}%</span> <button class="btn" style="padding:0 6px" data-act="pin" data-id="${id}">📌</button></li>`}).join('')}</ol></details>`:''}
+      <h2 style="display:flex;align-items:center;gap:10px">${t().newForYou}<span class="scope-mini" style="margin-left:auto;text-transform:none;letter-spacing:0">${['all','remote','italy'].map(s=>`<button data-act="scope" data-v="${s}" class="${st.scope===s?'on':''}">${s==='all'?t().global:s==='remote'?t().remote:t().italy}</button>`).join('')}</span></h2>
+      <div class="feed">${feed}</div></main>${pal}</div>`;
+}
+
+// ===================== Variant C: app shell, table + detail =====================
+function VariantC(){
+  const nav = `<nav><div class="logo">jobdash</div>
+    <button data-act="page" data-v="search" class="${st.page==='search'?'on':''}">🔍 ${t().nav.search}</button>
+    <button data-act="page" data-v="queue" class="${st.page==='queue'?'on':''}">✅ ${t().nav.queue}<span class="cnt">${st.saved.length}</span></button>
+    <button disabled title="${t().soon}">📋 ${t().nav.tracker}</button><button disabled title="${t().soon}">📈 ${t().nav.insights}</button><button disabled title="${t().soon}">📄 ${t().nav.cv}</button>
+    <div class="foot">${t().activeCv}<select data-act="cv">${Object.entries(CVS).map(([k,c])=>`<option value="${k}" ${k===st.cv?'selected':''}>${esc(c.name[st.lang])}</option>`).join('')}</select>
+      ${t().lang}<div class="lang" style="margin-top:4px"><button data-act="lang" data-v="en" class="${st.lang==='en'?'on':''}">EN</button><button data-act="lang" data-v="it" class="${st.lang==='it'?'on':''}">IT</button></div></div></nav>`;
+  const sel = byId(st.sel);
+  const detail = sel ? (() => { const m = match(sel), mine = cvSkills(); const li = arr => arr.map(k=>{const h=mine.has(k.s.toLowerCase());return `<div style="padding:3px 0">${h?'<span style="color:var(--ok)">✓</span>':'<span style="color:var(--miss)">✗</span>'} ${esc(k.s)} ${k.imp==='pref'?`<span class="mute" style="font-size:11px">${t().pref}</span>`:''}</div>`}).join('');
+    return `<div class="detail"><h2>${esc(sel.title)}</h2><div class="mute">${esc(sel.company)} · ${esc(sel.loc)} · ${modeLbl(sel)}</div>
+      <div style="margin:10px 0">${fmtSal(sel)} · ${t().ago(sel.days)} · ${t().viaSource(sel.src)}</div>
+      <div style="font-size:28px" class="pct ${pctCls(m.pct)}">${m.pct}% <span style="font-size:13px;font-weight:400" class="mute">${t().match} · ${esc(CVS[st.cv].name[st.lang])}</span></div>
+      <div style="margin:10px 0"><button class="btn ${isSaved(sel.id)?'on':'pri'}" data-act="save" data-id="${sel.id}">${isSaved(sel.id)?'★ '+t().saved:'☆ '+t().save} → ${t().applyNext}</button> <button class="btn">${t().openSrc} ↗</button></div>
+      <h4>${t().reqSk} (${m.reqGot}/${m.reqTot})</h4>${li(sel.skills.filter(k=>k.imp==='req'))}
+      <h4>${t().prefSk}</h4>${li(sel.skills.filter(k=>k.imp!=='req'))}</div>`; })() : `<div class="detail empty">${t().selectJob}</div>`;
+  if (st.page === 'queue'){
+    const items = st.saved.map((id,i)=>{const j=byId(id),m=match(j);return `<li><span class="n">${i+1}</span><div><b>${esc(j.title)}</b><div class="mute" style="font-size:12px">${esc(j.company)} · ${modeLbl(j)} · ${t().why}: ${t().matchesReq(m.reqGot,m.reqTot)}</div></div><span class="pct ${pctCls(m.pct)}">${m.pct}%</span><span><button class="btn" style="padding:1px 7px" data-act="up" data-id="${id}">▲</button><button class="btn" style="padding:1px 7px" data-act="down" data-id="${id}">▼</button></span></li>`}).join('');
+    return `<div class="C">${nav}<div class="wrap"><div class="main"><div class="tools"><h2 style="margin:0">${t().applyNext}</h2><span class="mute">${t().manual}</span><span style="flex:1"></span><button class="btn" data-act="resort">↻ ${t().sortByMatch}</button></div>
+      ${items?`<ul class="queue">${items}</ul>`:`<div class="empty">${t().emptyQ}</div>`}</div>${detail}</div></div>`;
+  }
+  let r = filtered({scopeMode:'toggles'});
+  const key = { match:j=>-match(j).pct, posted:j=>j.days, title:j=>j.title, company:j=>j.company, salary:j=>-(j.sal?.[1]||0), where:j=>j.loc }[st.csort] || (j=>0);
+  r = [...r].sort((a,b)=>{const x=key(a),y=key(b);return x<y?-1:x>y?1:0});
+  const C = t().cols;
+  const th = k => `<th data-act="csort" data-v="${k}">${C[k]}${st.csort===k?' ▾':''}</th>`;
+  const rows = r.map(j=>{const m=match(j);return `<tr data-act="sel" data-id="${j.id}" class="${st.sel===j.id?'sel':''}">
+    <td><b>${hl(j.title)}</b>${j.days===0?`<span class="badge new">${t().newb}</span>`:''}${isSaved(j.id)?' <span title="saved">★</span>':''}<div>${chips(j)}</div></td>
+    <td>${hl(j.company)}</td><td>${esc(j.loc)}<div class="mute">${modeLbl(j)}</div></td><td style="white-space:nowrap">${fmtSal(j)}</td>
+    <td style="white-space:nowrap"><span class="mbar"><i style="width:${m.pct}%"></i></span><span class="pct ${pctCls(m.pct)}">${m.pct}%</span></td><td class="mute" style="white-space:nowrap">${t().ago(j.days)}</td></tr>`}).join('');
+  return `<div class="C">${nav}<div class="wrap"><div class="main">
+    <div class="tools"><input id="q" data-act="q" value="${esc(st.q)}" placeholder="${t().search}">
+      <button class="tog ${st.togRemote?'on':''}" data-act="tog" data-v="togRemote">${st.togRemote?'✓ ':''}${t().remote}</button>
+      <button class="tog ${st.togItaly?'on':''}" data-act="tog" data-v="togItaly">${st.togItaly?'✓ ':''}${t().italy}</button>
+      <span class="mute" style="font-size:12px">${t().both}</span><span style="flex:1"></span><span class="mute">${t().results(r.length)}</span></div>
+    <table><thead><tr>${th('title')}${th('company')}${th('where')}${th('salary')}${th('match')}${th('posted')}</tr></thead><tbody>${rows || `<tr><td colspan="6" class="empty">${t().none}</td></tr>`}</tbody></table>
+    </div>${detail}</div></div>`;
+}
+
+// ===================== render + events =====================
+function render(){
+  const a = document.activeElement, fid = a && a.id, pos = a && a.selectionStart;
+  document.documentElement.lang = st.lang;
+  document.getElementById('app').innerHTML = ({A:VariantA,B:VariantB,C:VariantC})[st.variant]();
+  if (fid){ const el = document.getElementById(fid); if (el){ el.focus(); try{ el.setSelectionRange(pos,pos);}catch{} } }
+  if (st.variant==='B' && st.palette && !fid){ document.getElementById('q')?.focus(); }
+  renderSwitcher();
+}
+function renderSwitcher(){
+  const i = VARIANTS.findIndex(v=>v[0]===st.variant);
+  const s = { variant: st.variant, lang: st.lang, activeCv: st.cv, query: st.q, scope: st.variant==='C' ? {remote:st.togRemote, italy:st.togItaly} : st.scope,
+    applyNext: st.saved.map(id => `${byId(id).title.slice(0,28)} (${match(byId(id)).pct}%)${st.pinned.has(id)?' 📌':''}`) };
+  const open = document.querySelector('#proto details')?.open;
+  document.getElementById('proto').innerHTML = `<button data-sw="-1">◀</button><span>${VARIANTS[i][0]} · ${VARIANTS[i][1]}</span><button data-sw="1">▶</button>
+    <details ${open?'open':''}><summary>state</summary><pre>${esc(JSON.stringify(s,null,2))}</pre></details>`;
+}
+function setVariant(d){ const i = VARIANTS.findIndex(v=>v[0]===st.variant); st.variant = VARIANTS[(i+d+VARIANTS.length)%VARIANTS.length][0]; st.palette=false; const u = new URL(location); u.searchParams.set('variant', st.variant); history.replaceState(null,'',u); render(); }
+
+document.addEventListener('click', e => {
+  const sw = e.target.closest('[data-sw]'); if (sw) return setVariant(+sw.dataset.sw);
+  const el = e.target.closest('[data-act]'); if (!el) return;
+  if (el.dataset.act==='closepal' && e.target.closest('[data-stop]') && !e.target.closest('button')) return;
+  const id = +el.dataset.id, v = el.dataset.v;
+  switch (el.dataset.act){
+    case 'lang': st.lang = v; break;
+    case 'scope': st.scope = v; break;
+    case 'save': toggleSave(id); break;
+    case 'pin': st.pinned.has(id) ? st.pinned.delete(id) : st.pinned.add(id); break;
+    case 'skip': st.skipped.add(id); break;
+    case 'openpal': st.palette = true; break;
+    case 'closepal': if (e.target === el) st.palette = false; else return; break;
+    case 'page': st.page = v; break;
+    case 'tog': st[v] = !st[v]; break;
+    case 'csort': st.csort = v; break;
+    case 'sel': st.sel = id; break;
+    case 'up': case 'down': { const i = st.saved.indexOf(id), j = i + (el.dataset.act==='up'?-1:1); if (j>=0 && j<st.saved.length){ [st.saved[i],st.saved[j]]=[st.saved[j],st.saved[i]]; } break; }
+    case 'resort': st.saved = [...st.saved].sort((a,b)=>match(byId(b)).pct-match(byId(a)).pct); break;
+    default: return;
+  }
+  render();
+});
+document.addEventListener('input', e => { if (e.target.dataset.act==='q'){ st.q = e.target.value; render(); } });
+document.addEventListener('change', e => { const a = e.target.dataset.act; if (a==='cv'){ st.cv = e.target.value; render(); } if (a==='sort'){ st.sort = e.target.value; render(); } });
+document.addEventListener('keydown', e => {
+  const typing = e.target.closest('input,textarea,select,[contenteditable]');
+  if (e.key==='Escape' && st.palette){ st.palette=false; render(); return; }
+  if (typing) return;
+  if (e.key==='ArrowLeft') setVariant(-1);
+  if (e.key==='ArrowRight') setVariant(1);
+  if (st.variant==='B' && (e.key==='/' || (e.key==='k' && (e.ctrlKey||e.metaKey)))){ e.preventDefault(); st.palette=true; render(); }
+});
+// Variant A drag-to-reorder (writes sort_order)
+let dragId = null;
+document.addEventListener('dragstart', e => { const li = e.target.closest('li[data-id]'); if (li) dragId = +li.dataset.id; });
+document.addEventListener('dragover', e => { const li = e.target.closest('.A ol li'); if (li){ e.preventDefault(); document.querySelectorAll('.drag-over').forEach(x=>x.classList.remove('drag-over')); li.classList.add('drag-over'); } });
+document.addEventListener('drop', e => { const li = e.target.closest('.A ol li'); if (!li || dragId==null) return; e.preventDefault(); const to = +li.dataset.id; const arr = st.saved.filter(x=>x!==dragId); arr.splice(arr.indexOf(to) + (st.saved.indexOf(dragId) < st.saved.indexOf(to) ? 1 : 0), 0, dragId); st.saved = arr; dragId=null; render(); });
+render();
+</script>
+</body>
+</html>

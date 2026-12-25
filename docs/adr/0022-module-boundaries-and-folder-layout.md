@@ -1,0 +1,194 @@
+# 0022. Module boundaries and folder layout: feature modules in a shared `core`, a scoped data-access entry, thin apps
+
+- Status: Accepted, pending verification in Phase 0 (extended by [0026](0026-cv-content-schema-cloning-and-active-cv.md): table ownership, `user_pref` in `account`, memoised active CV profile, cross-module statement builders; extended by [0027](0027-ai-feature-catalogue-and-guardrails.md): `core/ai` owns `ai_result`, `Proposal` and `checkGrounding`; per-task prompt constants; amended by [0028](0028-cv-import-pipeline.md): import in two requests, `defineRoute`)
+- Date: 2026-12-23
+- Amends: [0009](0009-monorepo-pnpm-workspaces.md) (adds `packages/core`; `db` narrows to persistence plumbing)
+
+## Context
+
+[0009](0009-monorepo-pnpm-workspaces.md) fixes a pnpm monorepo with two deployables (`web`, `ingest`) and a shared `db` package, and leaves module boundaries to this record. [0010](0010-environments.md) and [0011](0011-ci-cd-github-actions.md) fix environments and CI/CD. Logic used by both Workers includes scoring ([0020](0020-relevancy-and-market-fit-scoring.md)), skill and role match keys ([0017](0017-skill-extraction-and-normalization.md)), the AI ledger ([0007](0007-ai-sdk-gateway-byok-spend-cap.md)) and the data written by ingestion ([0016](0016-daily-ingestion-sync-design.md), [0019](0019-additional-job-sources.md)). [0018](0018-core-data-model.md) puts all user data behind one user-scoped data-access layer. [0021](0021-roles-capabilities-and-invites.md) requires one static capability map, checked authoritatively in every Server Function and data-access entry point, since layouts don't run for Server Function calls and there is no middleware.
+
+[Research 20](../planning/research/20-testing-on-cloudflare.md) shapes the seams:
+- Miniflare D1 enforces the 100-parameter limit and atomic `batch()`; Node SQLite stand-ins don't. R2 also has a faithful local stand-in.
+- MSW 3 + `@msw/cloudflare` intercepts global `fetch` in workerd.
+- Fake timers don't reach SQLite's `CURRENT_TIMESTAMP`.
+- Next.js server code has no workerd unit-test path, so Next.js files must stay thin and logic must live in plain modules.
+
+Code readability is part of the product: a recruiter or an agent should find their way around from the folder names alone. Terms below follow the `codebase-design` vocabulary (module, interface, seam, adapter, depth) and [GLOSSARY.md](../../GLOSSARY.md). Decided in [Decide module boundaries and folder layout](../planning/issues/19-module-boundaries.md).
+
+## Decision
+
+### Workspaces and dependency direction
+
+```
+apps/web ─┐
+          ├──► packages/core ──► packages/db
+apps/ingest┘
+```
+
+- **`packages/db`: persistence plumbing only.** Drizzle schema (including Better Auth's generated tables in `schema/auth.ts`), migrations (including the hand-written `job_fts` SQL), the typed D1 client factory, the 100-parameter chunk/`batch()` helper, the typed FTS raw-SQL helper, the enums mirrored as Zod enums (0018), and taxonomy seed data (`seed/`). No business rules.
+- **`packages/core`: feature modules.** Each module keeps its pure logic **and** its queries together behind one interface (`<module>/index.ts`):
+
+  | Module | Hides |
+  |---|---|
+  | `access` | the capability map (`createAccessControl` from `better-auth/plugins/access`), `can(actor, capability)`, the fresh-session rule |
+  | `invites` | code normalization and SHA-256 hashing, the conditional-UPDATE claim, release, reconcile, derived invite status |
+  | `jobs` | search (FTS + Remote/Italy flags + pagination), job detail, attribution, closed-job visibility for the user's own applications |
+  | `skills` | match keys, alias lookup, autocomplete over EN/IT labels, the review queue, `localized(row, locale)` |
+  | `scoring` | the versioned scoring config, the job-match aggregate, market-fit from `market_stat` |
+  | `cv` | CV CRUD, cloning, snapshots, `cv.content` validation, import (draft + proposed skills) |
+  | `applications` | saved jobs, application states, Apply next ordering |
+  | `insights` | market-stat reads for the insights page |
+  | `ai` | provider choice, rate limit, caps and guest pool, reservation/settle, structured output with retry, batch |
+  | `ingest` | sync/upsert, linked dedup, close detection and reopen, extraction apply, weight writes, market-stat aggregation, pruning, purge source |
+
+- **`apps/web`** and **`apps/ingest`** depend on `core` (and on `db` only for its client factory). Nothing depends on an app; `core` never imports `web` or `ingest`; `db` never imports `core`.
+
+### The entry point: `createCore(deps)`
+
+- `createCore(deps)` builds the core once per request (web) or per Workflow step (ingest). It has exactly two ways in:
+  - **`core.as(actor)`** returns the user-facing facades (`.jobs`, `.cv`, `.applications`, `.insights`, `.scoring`, `.account`, `.ai`, and `.admin.*` for owner surfaces). Every facade method checks `can(actor, …)` and adds the actor's `user_id` to every user-owned query.
+  - **`core.system()`** returns system-only operations (`.ingest.*`, extraction, aggregation). Only the ingest Worker and the scripts use it.
+- An **actor** is a verified session: user ID, role, whether 2FA passed, and sign-in time (for the 15-minute fresh-session rule). `web/src/server/get-actor.ts` builds it from Better Auth's session.
+- Without an actor there is no facade, so a page or Server Function that skips authorization **fails to type-check**. It can't quietly read unscoped data. This is ADR 0021's authoritative data-level check, built into the interface.
+
+### Seams: the `Deps` record
+
+| Dependency | How | In tests |
+|---|---|---|
+| `db`: D1 via Drizzle | real binding, no port | Miniflare D1 with migrations applied |
+| `files`: R2 | real binding, no port | Miniflare R2 |
+| `limiter`: Rate Limiting binding | real binding, no port | Miniflare |
+| `fetch` | **not injected**: global `fetch` | MSW 3 + `@msw/cloudflare` |
+| `models`: `(task, provider) → LanguageModel` | **injected** | `MockLanguageModelV4` |
+| `clock`: `{ now(): number }` | **injected**; always bound into SQL as a parameter, never `CURRENT_TIMESTAMP` | fixed or stepping clock |
+| `ids`: `{ new(): string }` | **injected** | deterministic sequence |
+
+Every injected seam has two adapters (production and test); nothing else gets a port.
+
+### Ingest: a thin orchestrator
+
+- `apps/ingest` contains:
+  - `src/worker.ts`: the cron and fetch handlers;
+  - `src/workflow.ts`: the Workflow class, one `step.do` per `core.system()` call or adapter page;
+  - `src/adapters/<key>/`: one folder per source (ATS adapters are factories per board, e.g. `ashby({ slug })`), with its raw Zod schema, mapper and recorded fixtures;
+  - `src/http.ts`: the central request helper;
+  - `config/companies.ts`: the owner-kept ATS company list (0019).
+- **Adapter interface:**
+  ```ts
+  { key, attribution, limits, requiresPermission?,
+    fetchPage(cursor, http): Promise<{ postings: NormalizedPosting[], invalid: number,
+                                       closures: ExplicitClosure[], next: Cursor | null }> }
+  ```
+  The raw schema and mapper are internal seams, tested through fixtures. `http` owns the generic User-Agent, `Retry-After`, the request-budget counter and saving raw responses to R2, so no adapter can skip them.
+- `NormalizedPosting` and the Workflow payload schema live in `core/ingest`.
+- **`web` starts ingest work through a cross-script Workflow binding** (`script_name` on the `workflows` binding), with a typed payload `{ kind: "run" | "purge" | "backfill", … }`. The manual run, purge source and the LLM backfill always run inside the Workflow. Adapters never enter the `web` bundle. Workflow names are unique per account, so preview `web` binds to a separately named preview ingest Workflow.
+
+### Web: routes thin, features in folders
+
+```
+apps/web/src/
+  app/
+    (public)/      invite, sign-in, sign-up, about
+    (app)/         jobs, apply-next, applications, cvs, insights, sources, account
+    (admin)/admin/ ingest, review-queue, sources, companies, users, invites, ai-settings
+  features/<feature>/   components/, actions.ts   (mirrors the core modules)
+  ui/                   restyled shadcn/Radix primitives
+  server/               auth/ (Better Auth instance), get-deps.ts, get-actor.ts, define-action.ts
+  i18n/
+messages/en.json, messages/it.json
+```
+
+- Route files only compose feature components and read data through `core.as(actor)`. One layout per route group runs ADR 0021's UX-only check (`(admin)` answers 404).
+- **Every Server Function is built with `defineAction`:**
+  ```ts
+  defineAction({ capability, input: zodSchema, fresh?: true }, async (core, input) => …)
+  ```
+  It resolves the actor, answers a generic "not found" without the capability, enforces the fresh session when asked, parses the input, calls the handler with a scoped core, and maps the outcome to an `ActionResult`. A custom ESLint rule fails CI when a `"use server"` file exports anything not built with `defineAction`. The facades check the capability a second time.
+- The Better Auth instance lives in `server/auth/`. Its hooks (`hooks.before`, `databaseHooks.user.create.before/after`) stay thin and call `core/invites` and `core/access`.
+- **CV export** runs client-side (0005): `@react-pdf/renderer` templates in `features/cv/pdf/`, typed by `CvContent` from `@jobdash/core/schemas`. **CV import** ([0028](0028-cv-import-pipeline.md)) is two calls: `core.as(actor).cv.importFile(file)` checks the file, records `cv_import` and saves the original to R2; `cv.readImport(id, …)` extracts the text, calls `ai.generate` and saves the draft. Both are route handlers built with `defineRoute` (the checks of `defineAction` plus a same-origin check), because Server Functions cap bodies at 1 MB and run one at a time per tab. Nothing is saved as a CV until the user confirms.
+
+### The AI module
+
+- One call for user and system tasks:
+  ```ts
+  ai.generate({ task, schema, prompt, actor | "system" })
+    → Result<{ object, usage }, "cap_reached" | "rate_limited" | "invalid_output">
+  ```
+  Steps, in order:
+  1. Rate-limit check.
+  2. Reserve against every cap: per user per day and per 30 days, the guest pool, the global cap.
+  3. Pick the provider: a pinned task beats the user override, which beats the owner default.
+  4. Make the structured call, with one retry on invalid output.
+  5. Settle every attempt, or release the reservation.
+- Batch: `ai.batch.submit(task, items)` and `ai.batch.collect(batchId)` reserve and settle across a Workflow sleep (0017).
+- Prompts and their output schemas live **with their feature** (e.g. `core/skills/extraction-prompt.ts`), each with a version string. Feature code never touches a provider, a price or a cap.
+
+### Conventions
+
+- **Errors:** expected domain failures return a small hand-rolled `Result<T, E extends { code: string }>`. Examples: invite invalid, cap reached, pool too small, validation failed. Bugs and infrastructure failures throw. `defineAction` maps both to an `ActionResult` carrying an i18n message key, never an internal message. No library.
+- **Zod at every boundary:**
+  - **Raw source items:** inside each adapter.
+  - **`NormalizedPosting` and the Workflow payload:** `core/ingest`.
+  - **Enums:** `db/schema`.
+  - **JSON columns:** `db` types them as text, and the owning core module validates on every read and write.
+  - **Server Function inputs:** in each feature's `schemas.ts`, published through the client-safe entry `@jobdash/core/schemas`, so forms reuse them.
+  - **AI outputs:** next to their prompt.
+  - **Environment variables:** one `src/env.ts` per app, parsed at startup. Binding types come from `wrangler types`.
+- **Import rules, enforced three ways:**
+  1. **`package.json` `exports` maps.** `core` exposes only `.` (`createCore` and types), `./schemas` (client-safe) and `./testing` (clock and id fakes, seed helpers). `db` exposes `./client`, `./schema` and `./migrations`. Deep imports don't resolve.
+  2. **ESLint `no-restricted-imports`:**
+     - `apps/*` can't import `drizzle-orm` or `@jobdash/db/schema`;
+     - `"use client"` files and `components/` can import only `@jobdash/core/schemas` and types;
+     - only the Workflow imports the adapters.
+  3. **The `defineAction` rule.**
+
+  `server-only` goes in `web/src/server/` and actions, **not** in `core`, where it would throw inside the ingest Worker.
+- **i18n:**
+  - Messages live in `apps/web/messages/{en,it}.json`, namespaced by feature, with keys typed through next-intl's `AppConfig`.
+  - `pnpm i18n:check` fails CI when the EN and IT key sets differ.
+  - `core` never returns user-facing text, only codes. Catalog labels go through `localized(row, locale)`, falling back to English.
+- **Scripts:**
+  - Root `scripts/`, run as root pnpm scripts: `db:bootstrap-owner`, `db:seed`, `ingest:run`, `sources:validate-board`, `skills:eval`, `i18n:check`.
+  - `db:bootstrap-owner` hashes the password with Better Auth's exported hasher and writes through `wrangler d1 execute` (0021).
+  - The extraction eval set lives in `packages/core/skills/eval/`.
+- **Naming:**
+  - npm scope `@jobdash/*`, kept as the internal name whatever the app ends up being called (2026-12-25).
+  - kebab-case file names.
+  - Named exports only, except where Next.js requires a default export.
+  - Identifiers use GLOSSARY terms exactly (`posting`, `job`, `actor`, `capability`; never `listing` or `permission`).
+  - One feature module = one folder whose `index.ts` is its interface.
+  - Tests sit next to the code they test. Suffixes and tiers are decided in [Decide the testing strategy](../planning/issues/21-testing-strategy.md).
+- **CLAUDE.md:**
+  - One short root CLAUDE.md: commands; the module map and dependency direction; the three import rules; "logic goes in `core`, behind `core.as(actor)` or `core.system()`"; "every Server Function uses `defineAction`"; "use GLOSSARY terms"; "Zod at every boundary; JSON is validated in `core`"; "never `CURRENT_TIMESTAMP`, use `clock`"; pointers to the ADRs, GLOSSARY.md, DESIGN.md and PRODUCT.md.
+  - Each workspace gets a short README describing its interface, for readers browsing GitHub.
+  - No per-package CLAUDE.md files.
+
+## Alternatives considered
+
+- **Everything shared in `db`.** Rejected: a package named `db` holding scoring, invites and AI caps misleads a reader.
+- **`core` for pure logic, `db` for every query (split by layer).** Rejected: each feature would sit in two packages (e.g. the scoring formula in one, its SQL aggregate in the other), which loses locality.
+- **Ingest pipeline logic inside `apps/ingest`, importing `db` directly.** Rejected: it breaks the "apps never import Drizzle" rule. Putting it in `core/ingest` means the guards against mass-closing are tested in workerd through one interface.
+- **Passing the session to every data-access function, or carrying it in AsyncLocalStorage.** Rejected: both rely on discipline; a scoped facade makes a forgotten check a type error.
+- **Ports for D1, R2 and `fetch`.** Rejected: faithful local stand-ins (Miniflare, MSW) exist, so a port would add indirection with no second adapter.
+- **`web` importing adapters to run manual ingests, or calling ingest over a service binding.** Rejected: heavy work belongs in the Workflow, with its retries and logs, and adapters stay out of the `web` bundle.
+- **Layer folders in `web` (`components/`, `actions/`, `hooks/` at the top).** Rejected: a feature's files would scatter. Feature folders mirror the `core` modules.
+- **`neverthrow`, or exceptions everywhere.** Rejected: a library to learn, or expected failures hidden as control flow.
+- **dependency-cruiser.** Not needed: `exports` maps plus ESLint cover the rules.
+- **Per-package CLAUDE.md files.** Rejected for now: one root file is easier to keep true at this size.
+
+## Consequences
+
+- **Extended by [0026](0026-cv-content-schema-cloning-and-active-cv.md):** every user-owned table has one owner module (`cv`: `cv`, `cv_skill`, `cv_snapshot`, `cv_import`; `account`: `user_pref` and `exportData()`, with each module contributing `exportFor(userId)`). `core.as(actor)` holds a lazy, memoised `activeProfile()` that `jobs`, `applications` and `insights` use implicitly; `scoring` takes a `CvProfile` value and never reads CV tables. Atomic writes across modules use internal statement builders (`cv.snapshotStatements`, `account.activeCvStatements`) joined into the caller's `db.batch()`.
+
+- **Amends [0009](0009-monorepo-pnpm-workspaces.md):**
+  - a fourth workspace, `packages/core`;
+  - `db` holds persistence plumbing only;
+  - ADR 0020's "scoring config in the shared `db` package" becomes `core/scoring`;
+  - ADR 0018's "a lint rule or code-review check rejects direct table access from routes" is now the `exports` maps plus `no-restricted-imports`.
+- The ingest Wrangler config gains no binding; the web Wrangler config gains a `workflows` binding with `script_name` pointing at the ingest Worker, per environment.
+- Testing tiers (unit tests of `core` in workerd with Miniflare, adapter fixture tests, Playwright on the built app) build on these seams; the details belong to [Decide the testing strategy](../planning/issues/21-testing-strategy.md).
+- **To verify in Phase 0:**
+  - the cross-script Workflow binding works in local dev with both Workers running (`wrangler dev` with both configs, or two processes);
+  - preview `web` binds to a separately named preview ingest Workflow;
+  - the `defineAction` ESLint rule handles Next.js 16's `"use server"` file shapes.
