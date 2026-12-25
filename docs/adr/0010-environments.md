@@ -19,7 +19,7 @@ Version/preview URLs run against **production bindings by default** and are **pu
 - Migrations applied on every preview deploy, plus a deterministic **seed script** (`pnpm db:seed`, [0024](0024-testing-strategy.md)): the fixture catalog generator (~300 fictional postings/jobs), the owner bootstrap, fake users, and `seedSandbox` for the fake guest ([0023](0023-recruiter-sandbox-and-guest-lifetime.md)).
 - **How previews are served (amended by [0024](0024-testing-strategy.md)):** `web` gets a **Worker Preview** per PR (`wrangler preview --env preview --name pr-<n>`) bound to the preview D1/R2 and the separately named preview ingest Workflow; `ingest` is deployed once to the `preview` Wrangler environment (`wrangler deploy --env preview`). Version URLs are not used (Cloudflare advises against them for PR testing). Verified in Phase 0, so the fallback (`deploy --env preview` for both Workers) isn't used; see Verified below.
 - The preview `ingest` Worker has **no cron**; it is triggered manually when real data is wanted.
-- **Cloudflare Access** (one-time email PIN, allowlist = owner) in front of all preview URLs, plus a **Service Auth** policy for CI's Access service token (Playwright smoke suite, [0024](0024-testing-strategy.md)).
+- **Cloudflare Access** (login with the owner's Cloudflare account; see Verified) in front of all preview URLs, plus a **Service Auth** policy for CI's Access service token (Playwright smoke suite, [0024](0024-testing-strategy.md)).
 - AI calls are real but go through a **separate AI Gateway** with a ~$2/month cap, forced to the cheap tier.
 
 **Production**
@@ -33,6 +33,8 @@ Version/preview URLs run against **production bindings by default** and are **pu
 - **Different from the plan:**
   - Previews are configured by a `previews` block in `apps/web/wrangler.jsonc`, so the command is `wrangler preview --name pr-<n>`, without `--env preview`. Production is the top level of both Wrangler files.
   - A Preview answers only after its Worker has been deployed once, and needs `preview_urls: true`. `preview_urls` also gives each production version its own address, so Access has to cover those too.
+  - Access is switched on from the `jobdash-web` Worker ("Previews only"), which adds a policy for members of the Cloudflare account. This replaces the planned email PIN: the account has one member, the owner. The `CI` policy (Service Auth) lets the `jobdash-ci` token in.
+- **Access covers both kinds of address: yes.** A stranger is sent to the login page on a Preview and on a production version address; the production address itself stays public.
   - Secrets for Previews are set with `wrangler preview base-config secret put` (amends [0013](0013-secrets-per-worker-per-env.md)).
 
 ## Alternatives considered
