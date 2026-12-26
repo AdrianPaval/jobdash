@@ -97,7 +97,14 @@ Source: [research 05](../planning/research/05-skill-extraction-taxonomy.md). Als
   - download ESCO (the form needs an email);
   - curate the seed list;
   - label the eval set.
-- **To verify in Phase 0:**
-  - AI SDK experimental batch works on workerd for Anthropic (and OpenAI Responses);
-  - whether batch calls pass through AI Gateway;
-  - the ledger's reserve/settle flow across a Workflow sleep.
+- **To verify in [#4](https://github.com/AdrianPaval/jobdash/issues/4), still open:** a batch with `claude-haiku-5-5`, the pinned model.
+
+## Verified (2026-12-26)
+
+- **The AI SDK's batch works on workerd for OpenAI, and passes through AI Gateway: yes.** The preview ingest Workflow sent four fictional postings (two English, two Italian) to `gpt-6-luna`. The batch was ready in about 2 minutes, all four answers named the expected skill, and it cost $0.0001. Neither fallback is needed for OpenAI.
+- **It stays as a manual check:** `pnpm check:ai`, or the "AI check" workflow on GitHub. Run it again before changing the pinned `ai` version.
+- **Submitting a batch isn't idempotent.** The step that submits must not retry, or the batch can be paid twice. If its result is unknown, keep the full reservation.
+- **The batch's ID, version and provider are plain JSON,** so they are the step's result and survive the sleep. Usage comes per item: settle on the sum.
+- **A schema mismatch isn't a failed item:** its status is `succeeded` and `outputError` is set.
+- **A reservation made before a sleep is settled correctly after it: yes,** in a deployed throwaway Workflow. Six runs asked for 30 each under a cap of 100: three got in and three were refused. Every step was made to fail once after its write, and the Worker was redeployed during the 90-second sleep. Each reservation settled exactly once: two at the real cost, and one, with an unknown cost, at the reserved amount.
+- **What makes it exact:** a reservation ID fixed by the run, the cap checked inside the `INSERT … SELECT … ON CONFLICT DO NOTHING`, the row read back to tell "refused" from "already reserved", and `UPDATE … WHERE status = 'reserved'`. [#13](https://github.com/AdrianPaval/jobdash/issues/13) builds the real ledger this way.
