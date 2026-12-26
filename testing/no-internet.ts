@@ -14,7 +14,6 @@ network.listen({
     const { request } = frame.data as { request?: Request };
     if (request && LOCAL.includes(new URL(request.url).hostname)) return;
     refusedRequests.push(request?.url ?? "a WebSocket");
-    // eslint-disable-next-line @typescript-eslint/only-throw-error -- MSW turns it into a failed fetch
-    throw Response.error();
+    throw Response.error(); // MSW turns it into a failed fetch
   },
 });

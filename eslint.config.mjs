@@ -28,7 +28,7 @@ export default defineConfig(
   tseslint.configs.stylistic,
   { rules: { "@typescript-eslint/consistent-type-definitions": "off", "no-undef": "off" } },
   {
-    files: ["apps/web/**/*.{ts,tsx}"],
+    files: ["apps/web/src/**/*.{ts,tsx}"],
     extends: [next.configs["core-web-vitals"], reactHooks.configs.flat.recommended],
     settings: { next: { rootDir: "apps/web" } },
   },

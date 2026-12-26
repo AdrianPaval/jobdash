@@ -20,7 +20,7 @@ type TestFixtures = {
   signInAs: (role: Role) => Promise<void>;
   /** The one owner, with a password and no 2FA yet. */
   owner: { email: string; password: string };
-  noSurprises: void;
+  noSurprises: undefined;
 };
 
 export const test = base.extend<TestFixtures, WorkerFixtures>({
@@ -30,7 +30,6 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
       const vars = { APP_ENV: "local" };
       const secrets = { BETTER_AUTH_SECRET: "a-secret-used-only-by-the-journeys-0123456789" };
       const server = createTestHarness({
-        root: "../..",
         workers: [
           { configPath: "apps/web/wrangler.jsonc", vars, secrets },
           { configPath: "apps/ingest/wrangler.jsonc", vars },
@@ -71,7 +70,7 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
     async ({ context }, use) => {
       const violations = await watchCsp(context);
       refusedRequests.length = 0;
-      await use();
+      await use(undefined);
       expect(violations, "blocked by the Content Security Policy").toEqual([]);
       expect(refusedRequests, "requests to the internet, made by a Worker").toEqual([]);
     },

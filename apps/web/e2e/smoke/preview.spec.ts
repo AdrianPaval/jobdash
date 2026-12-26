@@ -3,7 +3,7 @@ import { signInMessages } from "../../src/features/sign-in/messages";
 import { expectAccessible, watchCsp } from "../checks";
 
 /** Read-only checks in a real browser against a deployed Preview, behind Cloudflare Access. */
-const test = base.extend<{ behindAccess: void }>({
+const test = base.extend<{ behindAccess: undefined }>({
   behindAccess: [
     async ({ context, baseURL }, use) => {
       const { CF_ACCESS_CLIENT_ID: id = "", CF_ACCESS_CLIENT_SECRET: secret = "" } = process.env;
@@ -24,7 +24,7 @@ const test = base.extend<{ behindAccess: void }>({
         return route.fulfill({ response });
       });
       const violations = await watchCsp(context);
-      await use();
+      await use(undefined);
       expect(violations, "blocked by the Content Security Policy").toEqual([]);
     },
     { auto: true },
