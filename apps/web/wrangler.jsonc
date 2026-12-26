@@ -33,7 +33,11 @@
     },
   ],
   "previews": {
-    "vars": { "APP_ENV": "preview" },
+    "vars": {
+      "APP_ENV": "preview",
+      // The addresses sign-in accepts. `*` is the pull request's number.
+      "PREVIEW_HOSTS": "pr-*-jobdash-web.jobdash-app.workers.dev",
+    },
     "d1_databases": [
       {
         "binding": "DB",

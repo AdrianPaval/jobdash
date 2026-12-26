@@ -5,7 +5,7 @@ import { getEnv } from "@/env";
 const runIdSchema = z.string().min(1).max(100);
 
 /**
- * Starts the ingest Workflow, or reports on a run with `?id=`. There is no sign-in yet, so this
+ * Starts the ingest Workflow, or reports on a run with `?id=`. It has no owner check yet, so it
  * answers 404 in production; previews are behind Cloudflare Access.
  */
 function getWorkflow() {
