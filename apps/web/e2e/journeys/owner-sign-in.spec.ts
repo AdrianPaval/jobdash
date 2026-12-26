@@ -4,6 +4,7 @@ import { expect, test } from "../fixtures";
 
 test("the owner sets up two-factor authentication, then signs in with a code", async ({
   page,
+  context,
   owner,
   messages,
 }) => {
@@ -40,9 +41,11 @@ test("the owner sets up two-factor authentication, then signs in with a code", a
   await expect(page).toHaveURL("/sign-in");
   await enterPassword(owner.password);
   await expect(page.getByText(messages.codeHelp)).toBeVisible();
-  await page.goto("/jobs");
-  await expect(page, "the password alone opens nothing").toHaveURL("/sign-in");
-  await enterPassword(owner.password);
+  // In a second tab, because a fourth password would meet the sign-in limit.
+  const secondTab = await context.newPage();
+  await secondTab.goto("/jobs");
+  await expect(secondTab, "the password alone opens nothing").toHaveURL("/sign-in");
+  await secondTab.close();
   await page.getByLabel(messages.code).fill(totp(key ?? ""));
   await page.getByRole("button", { name: messages.continue }).click();
   await expect(page).toHaveURL("/jobs");
