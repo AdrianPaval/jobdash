@@ -35,6 +35,7 @@ Version/preview URLs run against **production bindings by default** and are **pu
   - A Preview answers only after its Worker has been deployed once, and needs `preview_urls: true`. `preview_urls` also gives each production version its own address, so Access has to cover those too.
   - Access is switched on from the `jobdash-web` Worker ("Previews only"), which adds a policy for members of the Cloudflare account. This replaces the planned email PIN: the account has one member, the owner. The `CI` policy (Service Auth) lets the `jobdash-ci` token in.
 - **Access covers both kinds of address: yes.** A stranger is sent to the login page on a Preview and on a production version address; the production address itself stays public.
+  - Sign-in accepts a Preview's address through `PREVIEW_HOSTS`, a pattern for `pr-<n>` addresses only (2026-12-26). GitHub's side is in [0006](0006-better-auth.md).
   - Secrets for Previews are set with `wrangler preview base-config secret put` (amends [0013](0013-secrets-per-worker-per-env.md)).
 
 ## Alternatives considered

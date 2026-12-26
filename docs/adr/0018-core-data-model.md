@@ -26,7 +26,7 @@
   - Salaries are stored in the posting's currency, plus derived annual EUR values.
 - **Deletion:**
   - Postings and jobs are soft-closed (`closed_at`) and never deleted.
-  - All user data is **hard-deleted** through `ON DELETE CASCADE` from `user`. R2 objects are purged in Better Auth's `beforeDelete` hook ([0005](0005-private-r2-for-cv-files.md)).
+  - All user data is **hard-deleted** through `ON DELETE CASCADE` from `user`. R2 objects are purged in Better Auth's `databaseHooks.user.delete.before` ([0006](0006-better-auth.md)) ([0005](0005-private-r2-for-cv-files.md)).
 - **Access:** every user-owned table has a `user_id`. Reads and writes go through a data-access layer that requires the session user ID. Shared catalog data (jobs, skills, roles) is read-only to users.
 
 ### Jobs and sources

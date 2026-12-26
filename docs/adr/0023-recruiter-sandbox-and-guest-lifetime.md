@@ -1,6 +1,6 @@
 # 0023. Recruiter sandbox: a seeded demo persona for guests, deleted after 30 days of inactivity
 
-- Status: Accepted, pending verification in Phase 0 (extended by [0026](0026-cv-content-schema-cloning-and-active-cv.md): seed contents for `user_pref`, tags, years and levels; `invite.lang`; extended by [0027](0027-ai-feature-catalogue-and-guardrails.md): fictional sample CV files in `core/sandbox`; by [0028](0028-cv-import-pipeline.md): housekeeping also cleans up imports and abandoned AI reservations; seeded applications replaced by [0029](0029-application-tracker.md); guests can edit the demo CV from P1, per [Decide how a CV gets into P1](../planning/issues/34-p1-cv.md))
+- Status: Accepted (mechanism verified 2026-12-26; extended by [0026](0026-cv-content-schema-cloning-and-active-cv.md): seed contents for `user_pref`, tags, years and levels; `invite.lang`; extended by [0027](0027-ai-feature-catalogue-and-guardrails.md): fictional sample CV files in `core/sandbox`; by [0028](0028-cv-import-pipeline.md): housekeeping also cleans up imports and abandoned AI reservations; seeded applications replaced by [0029](0029-application-tracker.md); guests can edit the demo CV from P1, per [Decide how a CV gets into P1](../planning/issues/34-p1-cv.md))
 - Date: 2026-12-23
 
 ## Context
@@ -50,7 +50,7 @@ Decided in [Decide recruiter sandbox seeding and the guest account lifecycle](..
 ### Mechanism
 - **One fixture module plus one apply function**, `seedSandbox(userId, { lang, now, ids })`, with the clock and ID generator injected so the result is deterministic.
 - It runs in **`databaseHooks.user.create.after`** for `role = 'user'`: the selection query, then **all inserts in one `db.batch()`**.
-- If seeding fails, **signup still succeeds**. The error is logged, and the guest sees the normal empty states plus a **"Load demo data"** action (the Reset action below).
+- If seeding fails, **signup still succeeds**. Verified 2026-12-26: a read plus a `db.batch()` works in `create.after`, but an error that leaves the hook makes sign-up answer 500 although the user exists. So the hook catches it. The error is logged, and the guest sees the normal empty states plus a **"Load demo data"** action (the Reset action below).
 - An account the owner pre-creates (0021's GitHub fallback) is seeded the same way.
 - **New `user` fields** (Better Auth `additionalFields`, expand migration):
   - `last_active_at`: set at creation, then updated at most once a day from the daily session refresh. It also feeds the owner user list's "last active" column (0021).
@@ -69,7 +69,7 @@ Decided in [Decide recruiter sandbox seeding and the guest account lifecycle](..
 - Invite expiry is unrelated: it gates signup only (0021).
 - When the owner switches a member to guest, `last_active_at` is set to now, so nobody is deleted the night of a switch. Seeding doesn't run on a switch. A member turned guest keeps their real data and can use Reset if they want the persona.
 - **Where it runs:** a **housekeeping step** at the end of the ingest Worker's daily Cron→Workflow run ([0004](0004-ingest-worker-cron-workflow.md)), isolated from the ingest steps so it can never affect job sync. It deletes at most **50 accounts per run** and logs only a count.
-- **One deletion path:** the step calls a shared `purgeUser(userId)` (R2 objects first, then the `user` row, then `ON DELETE CASCADE`). Self-delete and owner delete use the same function through Better Auth's `beforeDelete` (0006, 0021).
+- **One deletion path:** the step calls a shared `purgeUser(userId)` (R2 objects first, then the `user` row, then `ON DELETE CASCADE`). Self-delete and owner delete use the same function through `databaseHooks.user.delete.before` (0006, 0021; amended 2026-12-26, because `beforeDelete` doesn't run when the owner deletes someone).
 - On **preview** there's no cron (0010), so housekeeping runs only when ingest is triggered by hand.
 - The **GDPR export** includes seeded rows like any others.
 

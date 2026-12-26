@@ -1,2 +1,4 @@
 # Copy to .dev.vars. Without it, `wrangler dev` behaves like production.
 APP_ENV=local
+# Signs the local sessions. Not a real secret: the other environments have their own.
+BETTER_AUTH_SECRET=local-development-only-not-a-real-secret
