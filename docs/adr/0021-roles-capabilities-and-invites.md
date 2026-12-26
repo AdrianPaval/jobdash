@@ -1,6 +1,6 @@
 # 0021. Roles, capabilities and the invite lifecycle: three roles, a data-level capability check, single-use expiring invites
 
-- Status: Accepted, pending verification in Phase 0 (extended by [0026](0026-cv-content-schema-cloning-and-active-cv.md): CV and import caps, `invite.lang`, the provider override's home in `user_pref`; extended by [0027](0027-ai-feature-catalogue-and-guardrails.md): `ai_default_provider`, the override's UI, the cap and failure copy; members can be invited from P1, per [Decide how a CV gets into P1](../planning/issues/34-p1-cv.md))
+- Status: Accepted (verified and amended 2026-12-26, see Verified below; extended by [0026](0026-cv-content-schema-cloning-and-active-cv.md): CV and import caps, `invite.lang`, the provider override's home in `user_pref`; extended by [0027](0027-ai-feature-catalogue-and-guardrails.md): `ai_default_provider`, the override's UI, the cap and failure copy; members can be invited from P1, per [Decide how a CV gets into P1](../planning/issues/34-p1-cv.md))
 - Date: 2026-12-23
 
 ## Context
@@ -50,7 +50,7 @@ The owner sees their own data only, like everyone else. Nobody reads another use
 | Invites: issue, list, revoke | | | ✓ |
 | Users: list, ban/unban, delete, change role (user ↔ member), generate reset link | | | ✓ |
 
-- **No impersonation.** The admin plugin's impersonation endpoints are disabled. The owner never sees inside a guest's CVs, applications or AI output.
+- **No impersonation.** The admin plugin's impersonation endpoints are disabled, and so are all its other HTTP endpoints: three of them can create an owner, and none checks the second factor. Owner pages call it from the server. The owner never sees inside a guest's CVs, applications or AI output.
 - The **user list** shows email, role, created, last active, AI spend (day / 30 days), and the invite used. It shows no content.
 - **Ban** revokes all the user's sessions at once. **Delete** reuses the self-delete path (0006's `beforeDelete`, R2 purge).
 
@@ -83,8 +83,11 @@ The `ai_usage` ledger checks every limit **before** a call, as a reservation (00
 
 ### Sessions and owner security
 
-- **Owner:** TOTP 2FA (Better Auth `twoFactor` plugin, with backup codes) is **required**. Enrolment is forced at first sign-in. Sessions last **12 hours**.
-- **Guests and members:** 2FA optional. Sessions last **7 days**, sliding, refreshed daily.
+- **Owner:** TOTP 2FA (Better Auth `twoFactor` plugin, with backup codes) is **required**. Enrolment is forced at first sign-in. Sessions last **12 hours**, and activity doesn't extend them.
+  - The owner signs in with password and code only. **GitHub sign-in is refused**, because Better Auth doesn't ask for the code after it.
+  - Each session records whether its sign-in passed the second factor (`session.two_factor_passed`). Better Auth only records that 2FA is set up.
+  - Trusted devices, which skip the code for 30 days, are refused for everyone. The owner can't turn 2FA off.
+- **Guests and members:** 2FA optional. Sessions last **7 days**, sliding, refreshed daily. Pages can't renew a cookie, so the app shell must call `/api/auth/get-session` from the browser for sessions to slide (issue 1.10, when guests exist).
 
 ### Invite issuance (owner only)
 
@@ -109,9 +112,9 @@ The `ai_usage` ledger checks every limit **before** a call, as a reservation (00
 1. **Check the code.** The invite page POSTs the code. If valid, the server sets a signed, httpOnly, `SameSite=Lax` **invite ticket** cookie (invite ID, 30-minute life) and shows sign-up: email + password, or "Continue with GitHub".
 2. **Claim a use.** In `databaseHooks.user.create.before`, read the ticket and claim one use with a single conditional statement: `UPDATE invite SET used_count = used_count + 1 WHERE id = ? AND used_count < max_uses AND revoked_at IS NULL AND expires_at > ?`. Zero rows changed means the invite was used up or expired in the meantime: refuse.
 3. **Record it.** After creation (`create.after`), insert `invite_redemption` and clear the ticket. D1 has no transactions, so if user creation fails after the claim, the use is **released** (decrement). A periodic reconcile (`used_count` = count of redemptions) catches anything a crash leaves behind.
-4. **GitHub path:** the same flow, if Phase 0 confirms the hook can read the cookie during OAuth signup (0006). **Fallback:** the owner pre-creates the account by email from the user list, and GitHub sign-in links to it by verified email (`disableImplicitSignUp` stays on).
+4. **GitHub path:** the same flow, if Phase 0 confirms the hook can read the cookie during OAuth signup (0006). **Fallback:** the owner pre-creates the account by email from the user list, and GitHub sign-in links to it by verified email (`disableImplicitSignUp` stays on). (2026-12-26: the hook can read it, so the fallback isn't used. It would also need the account created with `email_verified` on.)
 5. **Failure messages:** one generic message for unknown, expired, revoked and used-up codes alike: "This invite isn't valid. It may have expired or already been used. Ask for a new one." Once the code is proven valid, specific messages are fine (e.g. email mismatch, weak password).
-6. **Rate limits** on code checks: **5 per IP per 10 minutes, 20 per IP per day**, through Better Auth's database rate-limit rules keyed on `cf-connecting-ip`.
+6. **Rate limits** on code checks: **5 per IP per 10 minutes, 20 per IP per day**, keyed on `cf-connecting-ip`. (2026-12-26: Better Auth applies one rule per path and none to Server Functions, so issue 1.10 needs a limiter of its own for these two.)
 7. **Banned users** signing in get the same generic message as any failed sign-in.
 
 ### Account self-service
@@ -123,7 +126,8 @@ The `ai_usage` ledger checks every limit **before** a call, as a reservation (00
 ### Owner bootstrap
 
 - `pnpm db:bootstrap-owner --env <local|preview|prod>` prompts for email and password, hashes the password locally with Better Auth's own scrypt function, and inserts the `admin` user and its credential account through `wrangler d1 execute`.
-- It **refuses if an admin already exists**.
+- It **refuses if an admin already exists**. A unique index also allows only one `admin` row.
+- The account is created with `email_verified` off, so a GitHub account with the same email can't link itself to it.
 - **Local and preview:** the seed script calls it with fixed fake credentials (preview stays behind Cloudflare Access anyway).
 - **Production:** run once, by hand. 2FA enrolment is forced at first sign-in.
 - There is no bootstrap endpoint and no "first user becomes admin".
@@ -158,4 +162,13 @@ stateDiagram-v2
 - **Extended by [0023](0023-recruiter-sandbox-and-guest-lifetime.md):** `create.after` also seeds a guest's demo persona; the user list gains a "deletes on" column for guests; switching a member to guest sets `last_active_at` to now; guests get a Reset sandbox action.
 - The capability map is one module; the module boundaries design ([Decide module boundaries and folder layout](../planning/issues/19-module-boundaries.md)) places it and the data-access layer that applies it.
 - The user list, invite list and reset-link flow are owner admin pages that need EN/IT copy and DESIGN.md styling; the invite and sign-up pages are public pages that need the same.
-- **To verify in Phase 0:** whether `databaseHooks` can read the invite ticket cookie during GitHub OAuth signup (already listed under 0006); `twoFactor` and the admin plugin's custom role work with the Drizzle adapter on D1; the bootstrap script's locally computed hash verifies in the deployed Worker.
+
+## Verified (2026-12-26)
+
+Details in [0006](0006-better-auth.md).
+
+- **The hook reads the invite ticket cookie during GitHub sign-up: yes,** on a deployed Preview with a real GitHub account.
+- **`twoFactor` and the `member` role work with the Drizzle adapter on D1: yes.**
+- **The bootstrap script's hash verifies in the deployed Worker: yes.**
+- **Banned users** get the same status and message as a wrong password. Better Auth answers 403 by default, so our own session rule runs before the admin plugin's.
+- **Refusing a sign-up** needs a check in `hooks.before` as well as in `user.create.before`. Otherwise an email that has an account gets a different answer.
