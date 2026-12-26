@@ -84,4 +84,4 @@
 
 - Exact `NormalizedPosting` fields and table shapes are set in [Decide the core domain model and glossary](../planning/issues/09-domain-model.md).
 - Jooble coverage depends on the query list. Measure it in the first weeks and tune the list.
-- Remotive's public feed may be small (research saw 13 jobs). Check this in Phase 0.
+- Remotive's public feed may be small (research saw 13 jobs). Checked first in [#6](https://github.com/AdrianPaval/jobdash/issues/6).

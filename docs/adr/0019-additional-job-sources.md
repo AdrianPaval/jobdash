@@ -62,5 +62,5 @@ Market stats already computed stay as aggregate numbers.
 
 - The ATS family is the main Italy on-site/hybrid source; its coverage depends on the company list. Grow it by hand and measure it in the first weeks.
 - None of the ATSs publishes terms for its public board API; crediting the employer is an inference, not a stated permission.
-- Phase 0 adds checks: WWR feeds load with the generic User-Agent, and every P1 seed board passes the validation script.
+- Checked first in the ticket that needs them: WWR feeds load with the generic User-Agent ([#8](https://github.com/AdrianPaval/jobdash/issues/8)), and every P1 seed board passes the validation script ([#9](https://github.com/AdrianPaval/jobdash/issues/9)).
 - `source_run` grows to roughly 100 rows a run with a full company list (about 36k a year), within the 1-year retention.

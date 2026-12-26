@@ -1,6 +1,6 @@
 # 0025. Market insights: a role-first catalogue counted in requisitions, an as-of daily aggregation, capped long-format storage
 
-- Status: Accepted, pending verification in Phase 0 (amended by [Prototype the market insights page](../planning/issues/24-prototype-market-insights-page.md): a fourth count scope, `skill_share`, weekly sums for `new_jobs`, page copy; the shared scope setting's storage settled by [0026](0026-cv-content-schema-cloning-and-active-cv.md))
+- Status: Accepted, pending verification in later build tickets (amended by [Prototype the market insights page](../planning/issues/24-prototype-market-insights-page.md): a fourth count scope, `skill_share`, weekly sums for `new_jobs`, page copy; the shared scope setting's storage settled by [0026](0026-cv-content-schema-cloning-and-active-cv.md))
 - Date: 2026-12-23
 
 ## Context
@@ -87,7 +87,7 @@ Salary uses two salary markets instead (below).
 ### Storage
 
 ```
-market_stat                         -- WITHOUT ROWID if Phase 0 confirms
+market_stat                         -- WITHOUT ROWID if 2.2 (#19) confirms
   metric       TEXT    -- catalogue code above
   scope        TEXT    -- remote | italy | global | remote_italy_ok | italy_based | remote_italy
   role_id      INT     NOT NULL DEFAULT 0   -- 0 = all tech roles
@@ -111,7 +111,7 @@ market_day
   - one skill's trend across days;
   - the aggregator's per-metric × scope `DELETE` for one day.
 - **Text codes** for metric and scope keep the table readable. With the cap and downsampling it held about 1M rows a year (about 80 MB at rowid layout). The fourth scope and `skill_share` bring it to roughly 1.6–1.8M rows (about 140 MB), so integer codes still aren't worth it.
-- **Top-K:** skill rows are kept only for the **top 50 skills by `skill_demand`** per role × scope. Market-fit needs 30. They are picked with `ROW_NUMBER() OVER (PARTITION BY role_id ORDER BY value DESC)` if Phase 0 confirms window functions, otherwise with a correlated `LIMIT 50`.
+- **Top-K:** skill rows are kept only for the **top 50 skills by `skill_demand`** per role × scope. Market-fit needs 30. They are picked with `ROW_NUMBER() OVER (PARTITION BY role_id ORDER BY value DESC)` if [#19](https://github.com/AdrianPaval/jobdash/issues/19) confirms window functions, otherwise with a correlated `LIMIT 50`.
 - **Downsampling:** daily rows are kept for 90 days. After that, only the Monday of each ISO week is kept, forever. A weekly step in the same Workflow does this.
   - Rolling-window and stock metrics (`pool_size`, the skill metrics, `open_jobs`) keep the Monday's own value.
   - The flow metric **`new_jobs`** cannot, because one Monday's count is not the week's. Before the week's daily rows are dropped, the step writes the **ISO week's sum** onto the Monday row with `bucket = 'week'`. The page's weekly columns read those rows, plus the sum of daily rows for recent weeks.
@@ -156,7 +156,7 @@ market_day
 - **Catch-up:** the run also aggregates any day in the last 7 that has no completed `market_day`.
 - **Failure isolation:** an aggregation failure marks the `ingest_run` `partial` and never changes any `source_run` status. The page keeps showing the last completed day.
 - **`version`:** each metric has an integer version in the code config. A bump makes the next run **recompute the last 90 days** through `aggregate(day)`, as far as the underlying rows still exist. Older days keep their old version, and the trend marks the break ("method changed on …").
-- **Percentiles** use window functions in SQL if Phase 0 confirms them. Otherwise the salary values are read (at most a few thousand per role × market) and the percentiles are computed in TypeScript, then written in a chunked `db.batch()`.
+- **Percentiles** use window functions in SQL if [#22](https://github.com/AdrianPaval/jobdash/issues/22) confirms them. Otherwise the salary values are read (at most a few thousand per role × market) and the percentiles are computed in TypeScript, then written in a chunked `db.batch()`.
 
 ### Cold start
 - **Day one writes a full snapshot.** Shares, pool size, salary, seniority and market-fit work at once, labelled "since <launch date>" until 90 days of history exist.
@@ -221,7 +221,7 @@ market_day
   - seniority values;
   - multi-city requisitions;
   - Italy-based jobs.
-- **`pnpm bench:insights`** runs a one-year backfill over the 20k catalog through `aggregate(day)`. It is not a CI gate; it is the Phase 0 remote-D1 check.
+- **`pnpm bench:insights`** runs a one-year backfill over the 20k catalog through `aggregate(day)`. It is not a CI gate; it is [#19](https://github.com/AdrianPaval/jobdash/issues/19)'s remote-D1 check.
 - **An insights journey** comes with the P2 implementation ticket.
 
 **Worked example (a golden fixture).** Role Frontend Developer, scope `remote`, day D:
@@ -273,6 +273,6 @@ market_day
 - **Extends [0024](0024-testing-strategy.md):** the fixture catalog's history, and `pnpm bench:insights`.
 - **New task:** [Ask Himalayas about keeping closed postings for statistics](../planning/issues/25-himalayas-closed-postings-permission.md).
 - **Approximations accepted for as-of recomputes:** reopened jobs lose their earlier close (`closed_at` is cleared), and skills and roles are today's classification. Only each run's own day is fully authoritative.
-- **To verify in Phase 0:**
+- **To verify in [#19](https://github.com/AdrianPaval/jobdash/issues/19)** (percentiles in [#22](https://github.com/AdrianPaval/jobdash/issues/22)):
   - `pnpm bench:insights` on remote D1: the duration of each per-metric × scope batch against the 30 s limit, plus `rows_read` and `rows_written`;
   - `WITHOUT ROWID` and window functions (`ROW_NUMBER() OVER`, used for top-K and percentiles) on D1. Fallbacks: a rowid table, a correlated `LIMIT`, percentiles in TypeScript.

@@ -1,6 +1,6 @@
 # 0028. CV import: extract and redact locally, one AI call while the user waits, and originals kept only as long as they're needed
 
-- Status: Accepted, pending verification in Phase 0 (waiting state and copy added by [Prototype the AI features UI](../planning/issues/31-prototype-ai-features-ui.md); 2026-12-25: owner-only until the targets are met, per [Decide the final phased ticket breakdown](../planning/issues/35-final-phased-breakdown.md))
+- Status: Accepted, pending verification in later build tickets (waiting state and copy added by [Prototype the AI features UI](../planning/issues/31-prototype-ai-features-ui.md); 2026-12-25: owner-only until the targets are met, per [Decide the final phased ticket breakdown](../planning/issues/35-final-phased-breakdown.md))
 - Date: 2026-12-24
 
 ## Context
@@ -262,11 +262,11 @@ Measured by `pnpm ai:eval cv.import` on 0027's fixtures, after `draftToContent`,
 - **No new `core` module.** File checks, extraction and the prompt live in `core/cv/import/`; redaction stays in `core/ai`. New dependencies: `unpdf`, `mammoth`, `fflate`.
 - **The whole-file path sends more personal data than any other feature.** The privacy page's AI section must say so.
 - **Risk:** at a cautious 100 tokens/s, gpt-6-luna couldn't finish the longest CVs within 75 s. P4b measures it, then the time limit or the text limit changes.
-- **To verify in Phase 0:**
+- **To verify in [#34](https://github.com/AdrianPaval/jobdash/issues/34):**
   - `unpdf` and `mammoth` load and extract a small file inside the deployed OpenNext bundle (pass `mammoth` both `arrayBuffer` and `buffer`; fallback: our own reader for the body);
   - a 5 MB multipart upload arrives whole through a route handler on the deployed app.
-  - The inline 5 MB PDF through AI Gateway is already on the map from research 28.
-- **To verify in P4b, before building the feature:**
+  - The inline 5 MB PDF through AI Gateway is checked in [#35](https://github.com/AdrianPaval/jobdash/issues/35).
+- **To verify in [#34](https://github.com/AdrianPaval/jobdash/issues/34) and [#35](https://github.com/AdrianPaval/jobdash/issues/35), before building the feature:**
   - the 200 / 5% / 30 thresholds and column order on real exports from Word, Google Docs, LibreOffice, Canva and Europass;
   - redaction and fill-back on every fixture;
   - memory and CPU for an image-heavy 5 MB PDF, and two at once;

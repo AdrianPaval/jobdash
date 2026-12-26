@@ -188,7 +188,7 @@ messages/en.json, messages/it.json
   - ADR 0018's "a lint rule or code-review check rejects direct table access from routes" is now the `exports` maps plus `no-restricted-imports`.
 - The ingest Wrangler config gains no binding; the web Wrangler config gains a `workflows` binding with `script_name` pointing at the ingest Worker, per environment.
 - Testing tiers (unit tests of `core` in workerd with Miniflare, adapter fixture tests, Playwright on the built app) build on these seams; the details belong to [Decide the testing strategy](../planning/issues/21-testing-strategy.md).
-- **To verify in Phase 0:**
+- **Verified:**
   - ~~the cross-script Workflow binding works in local dev with both Workers running~~ **Yes** (2026-12-25): two processes, with `wrangler dev` for ingest and either `next dev` or `wrangler dev` for web. A run started from web completed in ingest;
   - ~~preview `web` binds to a separately named preview ingest Workflow~~ **Yes** (2026-12-25), see [0010](0010-environments.md);
   - ~~the `defineAction` ESLint rule handles Next.js 16's `"use server"` file shapes~~ **Yes** (2026-12-26). The rule was compared with a real `next build` on every shape:

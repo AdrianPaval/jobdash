@@ -1,6 +1,6 @@
 # 0029. Application tracker: six states with a dated history, one snapshot per sent application, notes and one next step
 
-- Status: Accepted, pending verification in Phase 0
+- Status: Accepted, pending verification in later build tickets
 - Date: 2026-12-24
 - Amends: [0018](0018-core-data-model.md) (`application` finished, new `application_event`, `cv.tailored_for_job_id`), [0019](0019-additional-job-sources.md) and [0025](0025-market-insights-catalogue-and-aggregation.md) (what a purged job leaves behind), [0023](0023-recruiter-sandbox-and-guest-lifetime.md) (seeded applications), [0024](0024-testing-strategy.md) (the "rich" scenario), [0026](0026-cv-content-schema-cloning-and-active-cv.md) (proposed CV, changing the CV sent), [0027](0027-ai-feature-catalogue-and-guardrails.md) (a tailored copy remembers its job)
 
@@ -237,4 +237,4 @@ The delete copy drops "and the copy of the CV you sent" when no CV was recorded.
 - **P1's Apply next** ships its "…" menu with Open posting and Remove; "Mark as sent" joins in P3.
 - The seed's date rules need the injected clock (0022).
 - `/privacy` gains the notes line when the tracker ships (P3).
-- **To verify in Phase 0:** the never-saved "Mark as sent" batch on D1: a refused cap writes no application, snapshot or event, and an accepted one writes all three (it extends 0026's batch checks; fallback: check the cap first and accept a small overshoot on a race).
+- **To verify in [#28](https://github.com/AdrianPaval/jobdash/issues/28):** the never-saved "Mark as sent" batch on D1: a refused cap writes no application, snapshot or event, and an accepted one writes all three (it extends 0026's batch checks; fallback: check the cap first and accept a small overshoot on a race).
