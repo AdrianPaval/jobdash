@@ -14,7 +14,7 @@ Status values: **Accepted**, **Accepted, pending verification in later build tic
 | [0004](0004-ingest-worker-cron-workflow.md) | Separate ingest Worker: daily Cron → Workflow | Accepted |
 | [0005](0005-private-r2-for-cv-files.md) | Private EU R2 bucket for uploaded CVs; PDFs exported client-side | Accepted |
 | [0006](0006-better-auth.md) | Better Auth on D1 | Accepted (verified 2026-12-26) |
-| [0007](0007-ai-sdk-gateway-byok-spend-cap.md) | AI SDK via AI Gateway, BYOK, three-layer spend cap | Accepted, pending verification in Phase 0 (extended by 0027: tiers, `store: false`, no Gateway cache, eval gateway) |
+| [0007](0007-ai-sdk-gateway-byok-spend-cap.md) | AI SDK via AI Gateway, BYOK, three-layer spend cap | Accepted, pending verification in later build tickets (extended by 0027: tiers, `store: false`, no Gateway cache, eval gateway) |
 | [0008](0008-cookie-based-next-intl.md) | next-intl with a locale cookie, no locale URLs | Accepted |
 | [0009](0009-monorepo-pnpm-workspaces.md) | One repo, pnpm workspaces: web, ingest, shared db | Accepted (amended by 0022: adds `core`) |
 | [0010](0010-environments.md) | Three environments: local, preview, production | Accepted (amended by 0024: Worker Previews, seed) |
@@ -24,7 +24,7 @@ Status values: **Accepted**, **Accepted, pending verification in later build tic
 | [0014](0014-observability.md) | Built-in logs, ingest_run table, privacy-safe Gateway logs | Accepted (amended by 0027: metadata-only Gateway logs for user AI calls) |
 | [0015](0015-static-security-headers.md) | Static security headers and CSP via next.config | Accepted |
 | [0016](0016-daily-ingestion-sync-design.md) | Daily ingestion: source adapters, linked dedup, guarded close detection | Accepted (amended by 0025: closed retention, step order, backlog; 2026-12-25: fictional fixture text) |
-| [0017](0017-skill-extraction-and-normalization.md) | Skills: curated taxonomy, dictionary + batch LLM extraction, one EN/IT alias table | Accepted, pending verification in Phase 0 (2026-12-25: rewritten eval set) |
+| [0017](0017-skill-extraction-and-normalization.md) | Skills: curated taxonomy, dictionary + batch LLM extraction, one EN/IT alias table | Accepted, pending verification in later build tickets (2026-12-25: rewritten eval set) |
 | [0018](0018-core-data-model.md) | Core data model: postings grouped into jobs, curated skills and roles, user-owned data behind one access layer | Accepted (amended by 0025: `market_stat` finished; by 0026: CV tables finished, `user_pref`, `invite.lang`; by 0029: `application` finished, `application_event`) |
 | [0019](0019-additional-job-sources.md) | Additional sources: WWR RSS and ATS boards in P1; more ATSs, 4dayweek and Adzuna only once permitted; purge by source | Accepted (2026-12-25: gated adapters outside the phases) |
 | [0020](0020-relevancy-and-market-fit-scoring.md) | Scoring: weighted skill coverage for job match and market-fit, computed live from precomputed weights | Accepted (verified 2026-12-26; amended by 0025: requisition pool; by 0026: no free-text target title, `CvProfile` input) |

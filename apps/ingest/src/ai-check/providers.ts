@@ -1,15 +1,6 @@
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { createOpenAI } from "@ai-sdk/openai";
-import { z } from "zod";
-
-const secretsSchema = z.object({
-  /** A provider without its key fails its own checks only. */
-  ANTHROPIC_API_KEY: z.string().default(""),
-  OPENAI_API_KEY: z.string().default(""),
-  /** `https://gateway.ai.cloudflare.com/v1/<account>/<gateway>` */
-  AI_GATEWAY_URL: z.url({ protocol: /^https$/, hostname: /^gateway\.ai\.cloudflare\.com$/ }),
-  AI_GATEWAY_TOKEN: z.string().min(1),
-});
+import type { AiSecrets } from "../env";
 
 /**
  * Sends the providers' own requests through AI Gateway. It works in `fetch` and not in `baseURL`,
@@ -32,15 +23,13 @@ function viaGateway(gatewayUrl: string, token: string): typeof fetch {
   };
 }
 
-export function createProviders(env: Env, route: "gateway" | "direct") {
-  const secrets = secretsSchema.parse(env);
-  const through =
-    route === "gateway"
-      ? { fetch: viaGateway(secrets.AI_GATEWAY_URL, secrets.AI_GATEWAY_TOKEN) }
-      : {};
+export function createProviders({ ANTHROPIC_API_KEY, OPENAI_API_KEY, gateway }: AiSecrets) {
+  const through = gateway
+    ? { fetch: viaGateway(gateway.AI_GATEWAY_URL, gateway.AI_GATEWAY_TOKEN) }
+    : {};
   return {
-    anthropic: createAnthropic({ apiKey: secrets.ANTHROPIC_API_KEY, ...through }),
-    openai: createOpenAI({ apiKey: secrets.OPENAI_API_KEY, ...through }),
+    anthropic: createAnthropic({ apiKey: ANTHROPIC_API_KEY, ...through }),
+    openai: createOpenAI({ apiKey: OPENAI_API_KEY, ...through }),
   };
 }
 

@@ -10,7 +10,7 @@ import {
   streamText,
 } from "ai";
 import { z } from "zod";
-import { parseEnv } from "../env";
+import { parseAiSecrets, parseEnv } from "../env";
 import { POSTINGS } from "./postings";
 import { createProviders, type Providers } from "./providers";
 
@@ -45,19 +45,27 @@ type Task = (typeof TASKS)[number];
 
 /** USD per token. Both models cost the same; a batch costs half. */
 const PRICE = { input: 0.1e-6, output: 0.5e-6 };
-const POLL_LIMIT = 90;
+/** Both providers give up on a batch after a day. */
+const BATCH_LIFE_MINUTES = 24 * 60 + 30;
 
 type Usage = { inputTokens?: number | undefined; outputTokens?: number | undefined };
 const costOf = (usage: Usage | undefined, share = 1) =>
   share * ((usage?.inputTokens ?? 0) * PRICE.input + (usage?.outputTokens ?? 0) * PRICE.output);
 
-/** Step results end up in public CI logs, so an error keeps only its kind and status code. */
-async function attempt<T extends object>(work: () => Promise<T>) {
+/**
+ * Step results end up in public CI logs, so an error keeps only its kind and status code. `passed`
+ * says whether an answer is also the right one.
+ */
+async function attempt<T extends object>(
+  work: () => Promise<T>,
+  passed: (result: T) => boolean = () => true,
+) {
   try {
-    return { ok: true as const, ...(await work()) };
+    const result = await work();
+    return { ok: passed(result), ...result };
   } catch (error) {
     return {
-      ok: false as const,
+      ok: false,
       error: error instanceof Error ? error.name : "unknown",
       status: APICallError.isInstance(error) ? (error.statusCode ?? null) : null,
     };
@@ -65,49 +73,63 @@ async function attempt<T extends object>(work: () => Promise<T>) {
 }
 
 const isRight = (found: z.infer<typeof extractionSchema>, asksFor: string) =>
-  found.skills.some((skill) => skill.canonical_en.toLowerCase().startsWith(asksFor));
+  found.skills.some((skill) =>
+    skill.canonical_en
+      .toLowerCase()
+      .split(/[^a-z]+/)
+      .includes(asksFor),
+  );
 
-async function normalCalls(providers: Providers, { name, model, providerOptions }: Task) {
+const requestFor = ({ providerOptions }: Task, posting: (typeof POSTINGS)[number]) => ({
+  instructions,
+  prompt: posting.text,
+  maxOutputTokens: 1500,
+  providerOptions,
+});
+
+async function normalCalls(providers: Providers, task: Task) {
+  const { name, model } = task;
   const call = {
+    ...requestFor(task, POSTINGS[0]),
     model: name === "anthropic" ? providers.anthropic(model) : providers.openai(model),
-    instructions,
-    prompt: POSTINGS[0].text,
-    maxOutputTokens: 1500,
-    providerOptions,
+    maxRetries: 0,
   };
-  const text = await attempt(async () => {
-    let failure: unknown;
-    const stream = streamText({ ...call, onError: ({ error }) => void (failure = error) });
-    let chunks = 0;
-    for await (const chunk of stream.textStream) if (chunk) chunks++;
-    if (failure) throw failure;
-    return { chunks, finish: await stream.finishReason, cost: costOf(await stream.usage) };
-  });
-  const object = await attempt(async () => {
-    const result = await generateText({ ...call, output });
-    return { right: isRight(result.output, POSTINGS[0].asksFor), cost: costOf(result.usage) };
-  });
+  const text = await attempt(
+    async () => {
+      let failure: unknown;
+      const stream = streamText({ ...call, onError: ({ error }) => void (failure = error) });
+      let chunks = 0;
+      for await (const chunk of stream.textStream) if (chunk) chunks++;
+      if (failure) throw failure;
+      return { chunks, finish: await stream.finishReason, cost: costOf(await stream.usage) };
+    },
+    ({ chunks, finish }) => chunks > 1 && finish === "stop",
+  );
+  const object = await attempt(
+    async () => {
+      const result = await generateText({ ...call, output });
+      return { right: isRight(result.output, POSTINGS[0].asksFor), cost: costOf(result.usage) };
+    },
+    ({ right }) => right,
+  );
   return { streamText: text, outputObject: object };
 }
 
-async function submit(providers: Providers, { name, model, providerOptions }: Task) {
+async function submit(providers: Providers, task: Task) {
   const { version, id, provider } = await startBatch({
-    provider: providers[name],
+    provider: providers[task.name],
     output,
     requests: POSTINGS.map((posting) => ({
+      ...requestFor(task, posting),
       id: posting.id,
       type: "text" as const,
-      model,
-      instructions,
-      prompt: posting.text,
-      maxOutputTokens: 1500,
-      providerOptions,
+      model: task.model,
     })),
   });
-  return { batch: { version, id, provider } };
+  return { version, id, provider };
 }
 
-type Batch = Awaited<ReturnType<typeof submit>>["batch"];
+type Batch = Awaited<ReturnType<typeof submit>>;
 
 async function collect(providers: Providers, { name }: Task, batch: Batch) {
   let [right, wrong, failed, cost] = [0, 0, 0, 0];
@@ -126,42 +148,51 @@ async function collect(providers: Providers, { name }: Task, batch: Batch) {
 
 /**
  * Proves with real calls that the pinned AI SDK works on Workers: a stream, an object and one batch
- * per provider, all on fictional postings (ADR 0007 and 0017). It costs less than a cent.
+ * per provider, all on fictional postings (ADR 0007 and 0017). It costs less than a cent. The
+ * extraction feature (issue #13) builds the real thing in `core/ai`.
  */
 export async function runAiCheck(
   env: Env,
   step: WorkflowStep,
-  { route, providers }: Extract<IngestPayload, { kind: "ai-check" }>,
+  { route, providers: names }: Extract<IngestPayload, { kind: "ai-check" }>,
 ) {
   if (parseEnv(env).APP_ENV === "production")
     throw new Error("This check never runs in production");
   // A second submit would pay twice, so no step here runs again.
-  const once = { retries: { limit: 0, delay: 0 } };
-  const checks = TASKS.filter(({ name }) => providers.includes(name)).map(async (task) => {
+  const noRetry = { retries: { limit: 0, delay: 0 } };
+  // Built in each step: a step can run after a restart.
+  const providers = () => createProviders(parseAiSecrets(env, route));
+  const checks = TASKS.filter(({ name }) => names.includes(name)).map(async (task) => {
     const { name } = task;
-    const calls = await step.do(`${name}: normal calls`, once, () =>
-      normalCalls(createProviders(env, route), task),
+    const calls = await step.do(`${name}: normal calls`, noRetry, () =>
+      normalCalls(providers(), task),
     );
-    const submitted = await step.do(`${name}: submit the batch`, once, () =>
-      attempt(() => submit(createProviders(env, route), task)),
+    const submitted = await step.do(`${name}: submit the batch`, noRetry, () =>
+      attempt(async () => ({ batch: await submit(providers(), task) })),
     );
-    if (!submitted.ok) return { name, ...calls, batch: submitted };
-    for (let poll = 1; poll <= POLL_LIMIT; poll++) {
-      await step.sleep(`${name}: wait ${poll}`, "1 minute");
-      const state = await step.do(`${name}: poll ${poll}`, once, () =>
-        attempt(async () => {
-          const provider = createProviders(env, route)[name];
-          return { batch: (await getBatchStatus({ provider, batch: submitted.batch })).status };
-        }),
+    if (!("batch" in submitted)) return { name, ...calls, batch: submitted };
+    const { batch } = submitted;
+    let minutes = 0;
+    for (let poll = 1; minutes < BATCH_LIFE_MINUTES; poll++) {
+      const wait = poll <= 30 ? 1 : 15;
+      await step.sleep(`${name}: wait ${poll}`, wait * 60_000);
+      minutes += wait;
+      const state = await step.do(`${name}: poll ${poll}`, noRetry, () =>
+        attempt(async () => ({
+          state: (await getBatchStatus({ provider: providers()[name], batch })).status,
+        })),
       );
-      if (!state.ok) return { name, ...calls, batch: { ...state, during: "poll" } };
-      if (state.batch === "pending") continue;
-      const results = await step.do(`${name}: collect the results`, once, () =>
-        attempt(() => collect(createProviders(env, route), task, submitted.batch)),
+      // A poll that fails says nothing about the batch: ask again.
+      if (!("state" in state) || state.state === "pending") continue;
+      const results = await step.do(`${name}: collect the results`, noRetry, () =>
+        attempt(
+          () => collect(providers(), task, batch),
+          ({ right }) => right === POSTINGS.length,
+        ),
       );
-      return { name, ...calls, batch: { ...results, minutes: poll } };
+      return { name, ...calls, batch: { ...results, minutes } };
     }
-    return { name, ...calls, batch: { ok: false as const, error: "timeout", status: null } };
+    return { name, ...calls, batch: { ok: false, error: "timeout", status: null } };
   });
   return { route, providers: await Promise.all(checks) };
 }

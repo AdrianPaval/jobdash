@@ -82,7 +82,7 @@ Every injected seam has two adapters (production and test); nothing else gets a 
   ```
   The raw schema and mapper are internal seams, tested through fixtures. `http` owns the generic User-Agent, `Retry-After`, the request-budget counter and saving raw responses to R2, so no adapter can skip them.
 - `NormalizedPosting` and the Workflow payload schema live in `core/ingest`.
-- **`web` starts ingest work through a cross-script Workflow binding** (`script_name` on the `workflows` binding), with a typed payload `{ kind: "run" | "purge" | "backfill", … }`. The manual run, purge source and the LLM backfill always run inside the Workflow. Adapters never enter the `web` bundle. Workflow names are unique per account, so preview `web` binds to a separately named preview ingest Workflow.
+- **`web` starts ingest work through a cross-script Workflow binding** (`script_name` on the `workflows` binding), with a typed payload `{ kind: "run" | "purge" | "backfill" | "ai-check", … }`. The manual run, purge source and the LLM backfill always run inside the Workflow. Adapters never enter the `web` bundle. Workflow names are unique per account, so preview `web` binds to a separately named preview ingest Workflow.
 
 ### Web: routes thin, features in folders
 

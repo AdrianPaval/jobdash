@@ -34,10 +34,15 @@ function wrangler(...args: string[]): string {
   return stdout;
 }
 
-const instanceSchema = z.object({ status: z.string(), output: z.unknown() });
+const instanceSchema = z.object({ status: z.string(), output: z.unknown().optional() });
 function describe(id: string) {
   const stdout = wrangler("instances", "describe", WORKFLOW, id, "--json");
-  return instanceSchema.parse(JSON.parse(stdout.slice(stdout.indexOf("{"))));
+  try {
+    return instanceSchema.parse(JSON.parse(stdout.slice(stdout.indexOf("{"))));
+  } catch {
+    // The error would quote Wrangler's output.
+    throw new Error("Wrangler's answer has changed shape");
+  }
 }
 
 const id = options.resume ?? `ai-check-${Date.now()}`;

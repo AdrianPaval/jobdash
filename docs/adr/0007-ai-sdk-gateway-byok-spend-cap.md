@@ -1,6 +1,6 @@
 # 0007. AI SDK via AI Gateway, own provider keys, three-layer spend cap
 
-- Status: Accepted, pending verification in Phase 0 (extended by [0027](0027-ai-feature-catalogue-and-guardrails.md): model tiers and retry model, `store: false`, no Gateway caching on user tasks, inline-only files, an eval gateway; by [0028](0028-cv-import-pipeline.md): our code alone retries `cv.import`)
+- Status: Accepted, pending verification in later build tickets (extended by [0027](0027-ai-feature-catalogue-and-guardrails.md): model tiers and retry model, `store: false`, no Gateway caching on user tasks, inline-only files, an eval gateway; by [0028](0028-cv-import-pipeline.md): our code alone retries `cv.import`)
 - Date: 2026-12-23
 
 ## Context

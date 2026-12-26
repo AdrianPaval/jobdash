@@ -1,6 +1,6 @@
 # 0017. Skills: curated taxonomy, dictionary + batch LLM extraction, one alias table for EN/IT
 
-- Status: Accepted, pending verification in Phase 0 (2026-12-25: the eval set is rewritten text, per [Decide the final phased ticket breakdown](../planning/issues/35-final-phased-breakdown.md))
+- Status: Accepted, pending verification in later build tickets (2026-12-25: the eval set is rewritten text, per [Decide the final phased ticket breakdown](../planning/issues/35-final-phased-breakdown.md))
 - Date: 2026-12-23
 
 ## Context
