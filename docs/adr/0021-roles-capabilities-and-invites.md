@@ -52,7 +52,7 @@ The owner sees their own data only, like everyone else. Nobody reads another use
 
 - **No impersonation.** The admin plugin's impersonation endpoints are disabled, and so are all its other HTTP endpoints: three of them can create an owner, and none checks the second factor. Owner pages call it from the server. The owner never sees inside a guest's CVs, applications or AI output.
 - The **user list** shows email, role, created, last active, AI spend (day / 30 days), and the invite used. It shows no content.
-- **Ban** revokes all the user's sessions at once. **Delete** reuses the self-delete path (0006's `beforeDelete`, R2 purge).
+- **Ban** revokes all the user's sessions at once. **Delete** reuses the self-delete path (0006's delete hook, R2 purge).
 
 ### AI caps
 
@@ -86,6 +86,7 @@ The `ai_usage` ledger checks every limit **before** a call, as a reservation (00
 - **Owner:** TOTP 2FA (Better Auth `twoFactor` plugin, with backup codes) is **required**. Enrolment is forced at first sign-in. Sessions last **12 hours**, and activity doesn't extend them.
   - The owner signs in with password and code only. **GitHub sign-in is refused**, because Better Auth doesn't ask for the code after it.
   - Each session records whether its sign-in passed the second factor (`session.two_factor_passed`). Better Auth only records that 2FA is set up.
+  - Until a session has passed the code, the owner can use it only to set up 2FA or sign out. This also covers Better Auth's own endpoints, which would otherwise accept the password alone.
   - Trusted devices, which skip the code for 30 days, are refused for everyone. The owner can't turn 2FA off.
 - **Guests and members:** 2FA optional. Sessions last **7 days**, sliding, refreshed daily. Pages can't renew a cookie, so the app shell must call `/api/auth/get-session` from the browser for sessions to slide (issue 1.10, when guests exist).
 

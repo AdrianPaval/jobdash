@@ -1,3 +1,4 @@
+import "server-only";
 import type { Db } from "@jobdash/db/client";
 import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
@@ -34,7 +35,7 @@ export function createAuth({ db, secret, baseURL, github }: AuthDeps) {
     baseURL,
     database: drizzleAdapter(db, { provider: "sqlite" }),
     emailAndPassword: { enabled: true },
-    socialProviders: github ? { github } : {},
+    socialProviders: github ? { github: { ...github, disableImplicitSignUp: true } } : {},
     session: {
       expiresIn: 7 * DAY,
       updateAge: DAY,
@@ -45,8 +46,11 @@ export function createAuth({ db, secret, baseURL, github }: AuthDeps) {
     // Our own server code can still call them.
     disabledPaths: [
       ...Object.values(adminPlugin.endpoints).map(({ path }) => path),
-      // Opens with the account page (issue 1.12). It would replace the owner's session without a code.
+      // These open with the account page (issue 1.12). The first would replace the owner's session
+      // without a code; the second needs no password in the first day of a session.
       "/change-password",
+      "/delete-user",
+      "/delete-user/callback",
     ],
     user: { deleteUser: { enabled: true } },
     rateLimit: { enabled: true, storage: "database" },
@@ -67,10 +71,19 @@ export function createAuth({ db, secret, baseURL, github }: AuthDeps) {
         delete: {
           // These rows hold the user's ID only inside `value`, so no foreign key removes them.
           async before(user, ctx) {
-            await ctx?.context.adapter.deleteMany({
+            const adapter = ctx?.context.adapter;
+            const rows = await adapter?.findMany<{ identifier: string }>({
               model: "verification",
               where: [{ field: "value", operator: "contains", value: user.id }],
             });
+            for (const { identifier } of rows ?? []) {
+              // A sign-in waiting for its code also has a row that counts the attempts.
+              for (const value of [identifier, `2fa-attempts-${identifier}`])
+                await adapter?.deleteMany({
+                  model: "verification",
+                  where: [{ field: "identifier", value }],
+                });
+            }
           },
         },
       },

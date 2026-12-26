@@ -1,3 +1,4 @@
+import "server-only";
 import type { BetterAuthPlugin } from "better-auth";
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 
@@ -6,6 +7,11 @@ const OWNER_SESSION_MS = 12 * 60 * 60 * 1000;
 const CODE_PATHS = ["/two-factor/verify-totp", "/two-factor/verify-backup-code"];
 /** Better Auth asks for the code only after a password, so the owner can't sign in another way. */
 const OWNER_SIGN_IN_PATHS = ["/sign-in/email", ...CODE_PATHS];
+
+/** All the owner can do with a session that hasn't passed the code. */
+const BEFORE_CODE_PATHS = ["/get-session", "/sign-out", "/sign-in/email"];
+/** And these, only while 2FA isn't set up yet. */
+const SET_UP_PATHS = ["/two-factor/enable", "/two-factor/verify-totp"];
 
 type StoredUser = { role?: string; banned?: boolean | null; banExpires?: Date | null };
 
@@ -23,7 +29,7 @@ const signInRefused = () =>
 
 /**
  * The session rules of ADR 0021 that Better Auth doesn't have. List this before the admin plugin,
- * which would answer a banned user differently.
+ * which would answer a banned user differently. Times come from the system clock, as in Better Auth.
  */
 export function sessionRules() {
   return {
@@ -62,6 +68,16 @@ export function sessionRules() {
     }),
     hooks: {
       before: [
+        {
+          // Pages check this too, but Better Auth's own endpoints would accept the password alone.
+          matcher: ({ path }) => !BEFORE_CODE_PATHS.includes(path ?? ""),
+          handler: createAuthMiddleware(async (ctx) => {
+            const current = await getSessionFromCtx(ctx);
+            if (!current || !isOwner(current.user) || current.session.twoFactorPassed) return;
+            if (!current.user.twoFactorEnabled && SET_UP_PATHS.includes(ctx.path)) return;
+            throw new APIError("FORBIDDEN", { message: "Sign in with a code first." });
+          }),
+        },
         {
           matcher: ({ path }) => CODE_PATHS.includes(path ?? ""),
           handler: createAuthMiddleware((ctx) => {

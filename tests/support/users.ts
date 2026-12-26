@@ -1,5 +1,9 @@
+import assert from "node:assert/strict";
+import { inspect } from "node:util";
+import type { TestContext } from "node:test";
 import { fakeGitHub } from "./fake-github.ts";
 import type { Browser, TestAuth } from "./test-auth.ts";
+import { totp } from "./totp.ts";
 
 export const PASSWORD = "correct-horse-battery";
 
@@ -45,4 +49,24 @@ export async function signInWithGitHub(visitor: Browser, email: string) {
   } finally {
     restore();
   }
+}
+
+/** Signs in with the password and sets up 2FA. */
+export async function enrol(visitor: Browser, email: string) {
+  await signIn(visitor, email);
+  const { text } = await visitor.post("/two-factor/enable", { password: PASSWORD });
+  const { totpURI, backupCodes } = JSON.parse(text) as { totpURI: string; backupCodes: string[] };
+  assert.equal(
+    (await visitor.post("/two-factor/verify-totp", { code: totp(totpURI) })).status,
+    200,
+  );
+  return { totpURI, backupCodes };
+}
+
+/** Collects everything the code prints, until the test ends. */
+export function captureConsole(t: TestContext) {
+  const lines: string[] = [];
+  for (const method of ["log", "info", "warn", "error"] as const)
+    t.mock.method(console, method, (...args: unknown[]) => lines.push(inspect(args, { depth: 9 })));
+  return lines;
 }

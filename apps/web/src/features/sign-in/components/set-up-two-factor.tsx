@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import type { Messages } from "../messages";
-import { authClient, explain } from "./auth-client";
+import { authClient, errorMessage } from "./auth-client";
 import { AuthForm, field } from "./auth-form";
-import { CodeField } from "./code-field";
+import { CodeField, PasswordField } from "./fields";
 
 type Enrolment = { totpURI: string; backupCodes: string[] };
 
@@ -21,18 +21,13 @@ export function SetUpTwoFactor({ messages }: { messages: Messages }) {
           const { data, error } = await authClient.twoFactor.enable({
             password: field(fields, "password"),
           });
-          if (error) return explain(error, messages, messages.wrongPassword);
+          if (error) return errorMessage(error, messages, messages.wrongPassword);
           if (!("totpURI" in data)) return messages.failed;
           setEnrolment(data);
         }}
       >
         <p>{messages.setUpIntro}</p>
-        <p>
-          <label>
-            {messages.password}{" "}
-            <input name="password" type="password" autoComplete="current-password" required />
-          </label>
-        </p>
+        <PasswordField messages={messages} />
       </AuthForm>
     );
   }
@@ -45,7 +40,7 @@ export function SetUpTwoFactor({ messages }: { messages: Messages }) {
       failedMessage={messages.failed}
       onSubmit={async (fields) => {
         const { error } = await authClient.twoFactor.verifyTotp({ code: field(fields, "code") });
-        if (error) return explain(error, messages, messages.wrongCode);
+        if (error) return errorMessage(error, messages, messages.wrongCode);
         window.location.assign("/jobs");
       }}
     >

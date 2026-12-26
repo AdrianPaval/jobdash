@@ -17,3 +17,14 @@ export function CodeField({ messages }: { messages: Messages }) {
     </p>
   );
 }
+
+export function PasswordField({ messages }: { messages: Messages }) {
+  return (
+    <p>
+      <label>
+        {messages.password}{" "}
+        <input name="password" type="password" autoComplete="current-password" required />
+      </label>
+    </p>
+  );
+}

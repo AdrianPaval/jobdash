@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import type { Messages } from "../messages";
-import { authClient, explain } from "./auth-client";
+import { authClient, errorMessage } from "./auth-client";
 import { AuthForm, field } from "./auth-form";
-import { CodeField } from "./code-field";
+import { CodeField, PasswordField } from "./fields";
 
 type Step = "password" | "code" | "backup-code";
 
@@ -25,7 +25,7 @@ export function SignInForm({ messages }: { messages: Messages }) {
             email: field(fields, "email"),
             password: field(fields, "password"),
           });
-          if (error) return explain(error, messages, messages.wrongPassword);
+          if (error) return errorMessage(error, messages, messages.wrongPassword);
           if ("twoFactorRedirect" in data) setStep("code");
           else enter();
         }}
@@ -35,12 +35,7 @@ export function SignInForm({ messages }: { messages: Messages }) {
             {messages.email} <input name="email" type="email" autoComplete="username" required />
           </label>
         </p>
-        <p>
-          <label>
-            {messages.password}{" "}
-            <input name="password" type="password" autoComplete="current-password" required />
-          </label>
-        </p>
+        <PasswordField messages={messages} />
       </AuthForm>
     );
   }
@@ -57,7 +52,7 @@ export function SignInForm({ messages }: { messages: Messages }) {
           const { error } = withApp
             ? await authClient.twoFactor.verifyTotp({ code })
             : await authClient.twoFactor.verifyBackupCode({ code });
-          if (error) return explain(error, messages, messages.wrongCode);
+          if (error) return errorMessage(error, messages, messages.wrongCode);
           enter();
         }}
       >

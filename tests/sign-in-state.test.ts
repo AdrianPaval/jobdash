@@ -3,7 +3,15 @@ import { after, before, beforeEach, mock, test } from "node:test";
 import { inspect } from "node:util";
 import { hashPassword } from "better-auth/crypto";
 import { browser, startAuth, type Browser, type TestAuth } from "./support/test-auth.ts";
-import { addUser, clearDatabase, PASSWORD, signIn, signInWithGitHub } from "./support/users.ts";
+import {
+  addUser,
+  captureConsole,
+  clearDatabase,
+  enrol,
+  PASSWORD,
+  signIn,
+  signInWithGitHub,
+} from "./support/users.ts";
 import { totp } from "./support/totp.ts";
 
 const { getSignInState } = await import("../apps/web/src/server/auth/sign-in-state.ts");
@@ -21,18 +29,6 @@ beforeEach(() => clearDatabase(app));
 
 const stateOf = (visitor: Browser) => getSignInState(app.auth, visitor.headers());
 const statusOf = async (visitor: Browser) => (await stateOf(visitor)).status;
-
-/** Signs in with the password and sets up 2FA. */
-async function enrol(visitor: Browser, email = OWNER) {
-  await signIn(visitor, email);
-  const { text } = await visitor.post("/two-factor/enable", { password: PASSWORD });
-  const { totpURI, backupCodes } = JSON.parse(text) as { totpURI: string; backupCodes: string[] };
-  assert.equal(
-    (await visitor.post("/two-factor/verify-totp", { code: totp(totpURI) })).status,
-    200,
-  );
-  return { totpURI, backupCodes };
-}
 
 async function signInWithCode(visitor: Browser, totpURI: string) {
   await signIn(visitor, OWNER);
@@ -60,7 +56,7 @@ test("the owner must set up 2FA before being signed in", async () => {
   const owner = browser(app);
   await signIn(owner, OWNER);
   assert.deepEqual(await stateOf(owner), { status: "must-set-up-2fa" });
-  await enrol(owner);
+  await enrol(owner, OWNER);
   assert.deepEqual(await stateOf(owner), {
     status: "signed-in",
     user: { id, name: "Test", role: "admin" },
@@ -69,7 +65,7 @@ test("the owner must set up 2FA before being signed in", async () => {
 
 test("the owner's password alone signs nobody in; a code or a backup code completes it", async () => {
   await addUser(app, hash, OWNER, "admin");
-  const { totpURI, backupCodes } = await enrol(browser(app));
+  const { totpURI, backupCodes } = await enrol(browser(app), OWNER);
 
   const withCode = browser(app);
   await signIn(withCode, OWNER);
@@ -87,8 +83,43 @@ test("a session from before 2FA was set up elsewhere stops counting", async () =
   await addUser(app, hash, OWNER, "admin");
   const early = browser(app);
   await signIn(early, OWNER);
-  await enrol(browser(app));
+  await enrol(browser(app), OWNER);
   assert.equal(await statusOf(early), "signed-out");
+});
+
+for (const enrolled of [false, true]) {
+  test(`the owner's password alone gives no power over the account ${enrolled ? "after" : "before"} 2FA is set up`, async () => {
+    await addUser(app, hash, OWNER, "admin");
+    const early = browser(app);
+    await signIn(early, OWNER);
+    const { backupCodes = [] } = enrolled ? await enrol(browser(app), OWNER) : {};
+    for (const path of [
+      "/two-factor/get-totp-uri",
+      "/two-factor/generate-backup-codes",
+      "/two-factor/disable",
+      "/update-user",
+      "/revoke-sessions",
+      ...(enrolled ? ["/two-factor/enable", "/two-factor/verify-totp"] : []),
+    ]) {
+      const { status } = await early.post(path, { password: PASSWORD, name: "Mallory", code: "1" });
+      assert.equal(status, 403, path);
+    }
+    assert.equal((await early.get("/list-sessions")).status, 403);
+    if (!enrolled) return;
+    const owner = browser(app);
+    await signIn(owner, OWNER);
+    await owner.post("/two-factor/verify-backup-code", { code: backupCodes[0] });
+    assert.equal(await statusOf(owner), "signed-in", "the saved codes still work");
+  });
+}
+
+test("a browser with an outdated session can sign in again with a code", async () => {
+  await addUser(app, hash, OWNER, "admin");
+  const early = browser(app);
+  await signIn(early, OWNER);
+  const { totpURI } = await enrol(browser(app), OWNER);
+  await signInWithCode(early, totpURI);
+  assert.equal(await statusOf(early), "signed-in");
 });
 
 test("a browser can't mark its own session as having passed 2FA", async () => {
@@ -101,7 +132,7 @@ test("a browser can't mark its own session as having passed 2FA", async () => {
 
 test("a device can't be trusted to skip the code", async () => {
   await addUser(app, hash, OWNER, "admin");
-  const { totpURI, backupCodes } = await enrol(browser(app));
+  const { totpURI, backupCodes } = await enrol(browser(app), OWNER);
   const owner = browser(app);
   await signIn(owner, OWNER);
   for (const [path, code] of [
@@ -117,7 +148,7 @@ test("the owner can't turn 2FA off, and a member can", async () => {
   await addUser(app, hash, OWNER, "admin");
   await addUser(app, hash, "member@example.com", "member");
   const [owner, member] = [browser(app), browser(app)];
-  await enrol(owner);
+  await enrol(owner, OWNER);
   await enrol(member, "member@example.com");
   assert.equal((await owner.post("/two-factor/disable", { password: PASSWORD })).status, 403);
   assert.equal((await member.post("/two-factor/disable", { password: PASSWORD })).status, 200);
@@ -125,7 +156,7 @@ test("the owner can't turn 2FA off, and a member can", async () => {
 
 test("the owner can't sign in through GitHub, which would skip the code", async () => {
   const id = await addUser(app, hash, OWNER, "admin");
-  await enrol(browser(app));
+  await enrol(browser(app), OWNER);
   await app.DB.exec(
     `INSERT INTO account (id, account_id, provider_id, user_id, created_at, updated_at) VALUES ('gh', '1', 'github', '${id}', 1, 1)`,
   );
@@ -148,7 +179,7 @@ test("the owner is signed out after 12 hours, however active", async () => {
   const start = Date.now();
   mock.timers.enable({ apis: ["Date"], now: start });
   try {
-    const { totpURI } = await enrol(browser(app));
+    const { totpURI } = await enrol(browser(app), OWNER);
     const owner = browser(app);
     await signInWithCode(owner, totpURI);
     mock.timers.setTime(start + 11.9 * HOUR);
@@ -187,9 +218,7 @@ test("a database error in the check doesn't carry the session token", async (t) 
   await signIn(guest, "guest@example.com");
   const token = await broken.DB.prepare("SELECT token FROM session").first<string>("token");
   await broken.DB.exec("ALTER TABLE session RENAME TO gone");
-  const lines: string[] = [];
-  for (const method of ["log", "info", "warn", "error"] as const)
-    t.mock.method(console, method, (...args: unknown[]) => lines.push(inspect(args, { depth: 9 })));
+  const lines = captureConsole(t);
   const error: unknown = await getSignInState(broken.auth, guest.headers()).catch(
     (e: unknown) => e,
   );

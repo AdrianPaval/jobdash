@@ -34,8 +34,13 @@ function bootstrap(answers: string[], args = ["--env", "local", "--persist-to", 
 const countUsers = () => app.DB.prepare("SELECT count(*) AS n FROM user").first<number>("n");
 
 test("creates the one owner, who can sign in, and refuses a second", async () => {
-  const weak = await bootstrap([EMAIL, "short"]);
-  assert.equal(weak.code, 1, weak.output);
+  for (const refused of [
+    [EMAIL, "short"],
+    ["josé@example.com", PASSWORD], // sign-in would never accept it
+  ]) {
+    const { code, output } = await bootstrap(refused);
+    assert.equal(code, 1, output);
+  }
   assert.equal(await countUsers(), 0);
 
   const first = await bootstrap([EMAIL, PASSWORD]);

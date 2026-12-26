@@ -1,10 +1,16 @@
 import assert from "node:assert/strict";
 import { after, before, beforeEach, test } from "node:test";
-import { inspect } from "node:util";
 import { hashPassword } from "better-auth/crypto";
 import { browser, startAuth, type TestAuth } from "./support/test-auth.ts";
-import { totp } from "./support/totp.ts";
-import { addUser, clearDatabase, PASSWORD, signIn, signInWithGitHub } from "./support/users.ts";
+import {
+  addUser,
+  captureConsole,
+  clearDatabase,
+  enrol,
+  PASSWORD,
+  signIn,
+  signInWithGitHub,
+} from "./support/users.ts";
 
 const INVITE_REQUIRED = {
   code: "INVITE_REQUIRED",
@@ -101,25 +107,26 @@ for (const path of [
 }
 
 test("deleting a user leaves no row behind", async () => {
-  const id = await addUser(app, passwordHash, "leaving@example.com", "member");
+  await addUser(app, passwordHash, "leaving@example.com", "member");
   const member = browser(app);
-  await signIn(member, "leaving@example.com");
-  const { text } = await member.post("/two-factor/enable", { password: PASSWORD });
-  const { totpURI } = JSON.parse(text) as { totpURI: string };
-  await member.post("/two-factor/verify-totp", { code: totp(totpURI) });
+  await enrol(member, "leaving@example.com");
   // A sign-in left waiting for its code, on another device.
   await signIn(browser(app), "leaving@example.com");
 
-  const rowsAbout = async (table: string) => {
-    const { results } = await app.DB.prepare(`SELECT * FROM ${table}`).all();
-    return results.filter((row) => JSON.stringify(row).includes(id)).length;
-  };
   const tables = ["user", "session", "account", "two_factor", "verification"];
-  for (const table of tables) assert.notEqual(await rowsAbout(table), 0, `${table} before`);
+  const countRows = (table: string) =>
+    app.DB.prepare(`SELECT count(*) AS n FROM ${table}`).first<number>("n");
+  for (const table of tables) assert.notEqual(await countRows(table), 0, `${table} before`);
 
-  assert.equal((await member.post("/delete-user", { password: PASSWORD })).status, 200);
-  for (const table of tables) assert.equal(await rowsAbout(table), 0, `${table} after`);
+  await app.auth.api.deleteUser({ headers: member.headers(), body: { password: PASSWORD } });
+  for (const table of tables) assert.equal(await countRows(table), 0, `${table} after`);
 });
+
+for (const path of ["/change-password", "/delete-user", "/delete-user/callback"]) {
+  test(`${path} stays closed until the account page exists`, async () => {
+    assert.equal((await browser(app).post(path)).status, 404);
+  });
+}
 
 test("guessing passwords quickly gets blocked", async () => {
   const visitor = browser(app);
@@ -134,15 +141,9 @@ test("a database error doesn't put the email in the logs", async (t) => {
   const broken = await startAuth();
   t.after(() => broken.stop());
   await broken.DB.exec("ALTER TABLE user RENAME TO gone");
-  const lines: string[] = [];
-  for (const method of ["log", "info", "warn", "error"] as const)
-    t.mock.method(console, method, (...args: unknown[]) => lines.push(inspect(args, { depth: 9 })));
+  const lines = captureConsole(t);
   const answer = await signIn(browser(broken), "private@example.com");
   assert.equal(answer.status, 500);
   assert.notEqual(lines.length, 0, "the failure is logged");
   assert.doesNotMatch(lines.join("\n") + answer.text, /private@example\.com/);
-});
-
-test("the owner's password can't be changed yet", async () => {
-  assert.equal((await browser(app).post("/change-password")).status, 404);
 });

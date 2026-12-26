@@ -13,6 +13,7 @@ import { Writable } from "node:stream";
 import { text } from "node:stream/consumers";
 import { parseArgs } from "node:util";
 import { hashPassword } from "better-auth/crypto";
+import { z } from "zod";
 
 const USAGE = "Usage: pnpm db:bootstrap-owner --env <local|preview|prod>";
 const TARGETS: Record<string, string[]> = {
@@ -33,6 +34,10 @@ const target = TARGETS[options.env ?? ""] ?? stop(USAGE);
 if (options.env === "local")
   target.push("--persist-to", options["persist-to"] ?? ".wrangler/state");
 
+const resultSchema = z.array(
+  z.object({ results: z.array(z.record(z.string(), z.unknown())).optional() }),
+);
+
 /** Runs `wrangler d1 execute` and returns the rows of the last statement. */
 function execute(...args: string[]): Record<string, unknown>[] {
   const { status, stdout } = spawnSync(
@@ -42,10 +47,10 @@ function execute(...args: string[]): Record<string, unknown>[] {
   );
   // Wrangler's own message can hold the account's email or the query, so it isn't repeated.
   if (status !== 0)
-    stop(`The ${options.env} database refused. Is it migrated, and are you logged in to Wrangler?`);
-  const batches = JSON.parse(stdout.slice(stdout.indexOf("["))) as {
-    results?: Record<string, unknown>[];
-  }[];
+    stop(
+      `The ${options.env} database refused. Is it migrated, are you logged in to Wrangler, and is the email still unused?`,
+    );
+  const batches = resultSchema.parse(JSON.parse(stdout.slice(stdout.indexOf("["))));
   return batches.at(-1)?.results ?? [];
 }
 
@@ -86,7 +91,9 @@ if (findOwner()) stop(REFUSED);
 
 const answers = process.stdin.isTTY ? await askInTerminal() : await readInput();
 const email = answers.email.trim().toLowerCase(); // Better Auth looks emails up in lower case
-if (!/^[^\s@']+@[^\s@']+\.[^\s@']+$/.test(email)) stop("That isn't an email address.");
+// The same check as sign-in's. It allows an apostrophe, which would end the SQL text.
+if (!z.email().safeParse(email).success || email.includes("'"))
+  stop("That isn't an email address.");
 if (answers.password.length < 12 || answers.password.length > 128)
   stop("The password needs 12 to 128 characters.");
 
@@ -108,6 +115,7 @@ const folder = mkdtempSync(join(tmpdir(), "jobdash-owner-"));
 process.on("exit", () => {
   rmSync(folder, { recursive: true, force: true });
 });
+for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => process.exit(1));
 const file = join(folder, "owner.sql");
 writeFileSync(file, sql, { mode: 0o600 });
 execute("--yes", "--file", file);

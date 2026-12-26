@@ -1,3 +1,4 @@
+import "server-only";
 import type { Auth } from "./create-auth";
 import { describeError, logSafely } from "./safe-log";
 

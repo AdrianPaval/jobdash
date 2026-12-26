@@ -1,3 +1,5 @@
+import "server-only";
+
 /**
  * Database errors carry the query's values: emails, session tokens, password hashes. Everything
  * Better Auth logs goes through here, so none of them reach the logs.
@@ -12,7 +14,8 @@ export function describeError(error: unknown): string {
 
 type Level = "debug" | "info" | "warn" | "error";
 
-/** Better Auth's logger. It ignores the extra arguments, which hold whole error objects. */
-export function logSafely(level: Level, message: string) {
-  console[level](`Better Auth: ${withoutValues(message)}`);
+/** Better Auth's logger, which sometimes gets an error as the message. It ignores the extra arguments, which hold whole error objects. */
+export function logSafely(level: Level, message: unknown) {
+  const text = typeof message === "string" ? withoutValues(message) : describeError(message);
+  console[level](`Better Auth: ${text}`);
 }

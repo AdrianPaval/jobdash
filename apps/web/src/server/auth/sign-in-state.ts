@@ -1,3 +1,4 @@
+import "server-only";
 import type { Auth } from "./create-auth";
 import { describeError } from "./safe-log";
 import { isOwner } from "./session-rules";

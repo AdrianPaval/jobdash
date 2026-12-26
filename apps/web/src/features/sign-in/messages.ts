@@ -1,3 +1,4 @@
+/** Plain texts for now. They move to the i18n messages with the app shell (issue 1.1). */
 const en = {
   signIn: "Sign in",
   signOut: "Sign out",
@@ -52,7 +53,7 @@ const it: Messages = {
   tooMany: "Troppi tentativi. Aspetta qualche minuto e riprova.",
   failed: "Qualcosa è andato storto. Riprova.",
   signedInAs: "Accesso effettuato come",
-  jobsLater: "Le tue offerte appariranno qui.",
+  jobsLater: "I tuoi annunci appariranno qui.",
 };
 
 export const signInMessages = { en, it };
