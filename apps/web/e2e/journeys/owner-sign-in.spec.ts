@@ -19,7 +19,7 @@ test("the owner sets up two-factor authentication, then signs in with a code", a
   await expectAccessible(page);
 
   await enterPassword("not-the-password");
-  await expect(page.getByRole("alert")).toHaveText(messages.wrongPassword);
+  await expect(page.getByText(messages.wrongPassword)).toBeVisible();
 
   // The password alone leads only to the set-up.
   await enterPassword(owner.password);

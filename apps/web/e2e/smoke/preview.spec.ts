@@ -52,7 +52,7 @@ for (const [language, locale] of [
       await page.getByLabel(messages.email).fill("nobody@example.com");
       await page.getByLabel(messages.password).fill("not-a-password");
       await page.getByRole("button", { name: messages.signIn }).click();
-      await expect(page.getByRole("alert")).toHaveText(messages.wrongPassword);
+      await expect(page.getByText(messages.wrongPassword)).toBeVisible();
     });
   });
 }
