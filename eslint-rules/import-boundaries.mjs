@@ -77,7 +77,9 @@ export const importBoundaries = {
 
     return {
       // Drizzle's query shortcut reaches every table without an import.
-      "MemberExpression[property.name='query'][object.name='db']"(node) {
+      "MemberExpression[property.name='query']:matches([object.name='db'], [object.property.name='db'])"(
+        node,
+      ) {
         const reason = "Use db.select(), so that lint sees which tables a module touches.";
         if (workspace === "packages/core")
           context.report({ node, messageId: "refused", data: { reason } });

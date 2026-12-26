@@ -92,6 +92,12 @@ const OTHER_FORMS: [string, string, string, boolean][] = [
     `export const load = (db) => db.query.cv.findMany();`,
     true,
   ],
+  [
+    "Drizzle's shortcut through deps",
+    JOBS,
+    `export const load = (deps) => deps.db.query.cv.findMany();`,
+    true,
+  ],
   ["a dynamic import of Drizzle", ROUTE, `export const load = () => import("drizzle-orm");`, true],
   ["a re-export of the tables", ROUTE, `export * from "@jobdash/db/schema";`, true],
   ["a named re-export of the tables", ROUTE, `export { a } from "@jobdash/db/schema";`, true],
