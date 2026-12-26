@@ -21,7 +21,11 @@ export function getAuth() {
   return createAuth({ db: createDb(DB), secret: BETTER_AUTH_SECRET, baseURL: getBaseURL() });
 }
 
-export const getCurrentSignInState = cache(async () => getSignInState(getAuth(), await headers()));
+export const getCurrentSignInState = cache(async () => {
+  // First, so that Next doesn't try to build the page ahead of time, without bindings.
+  const requestHeaders = await headers();
+  return getSignInState(getAuth(), requestHeaders);
+});
 
 /** The signed-in user; anyone else goes to the sign-in page. */
 export async function requireSignedIn() {
