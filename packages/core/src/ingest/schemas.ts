@@ -1,6 +1,14 @@
 import { z } from "zod";
 
-/** What `web` sends when it starts the ingest Workflow. More kinds arrive with their features. */
-export const ingestPayloadSchema = z.object({ kind: z.literal("run") });
+/** What starts the ingest Workflow. More kinds arrive with their features. */
+export const ingestPayloadSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("run") }),
+  /** One small real batch per provider, by hand: `pnpm check:ai`. Refused in production. */
+  z.object({
+    kind: z.literal("ai-check"),
+    route: z.enum(["gateway", "direct"]),
+    providers: z.array(z.enum(["anthropic", "openai"])).min(1),
+  }),
+]);
 
 export type IngestPayload = z.infer<typeof ingestPayloadSchema>;
