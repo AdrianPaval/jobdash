@@ -1,10 +1,16 @@
 import { sql } from "drizzle-orm";
 import { check, index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { z } from "zod";
 
 /*
  * Better Auth's tables. Generated with `npx auth@1.7.32 generate`, then edited: the role and
  * account constraints are ours, and the SQL time defaults are gone because Better Auth sends times.
  */
+
+/** `admin` is the owner, `user` a guest (ADR 0021). */
+const ROLES = ["admin", "member", "user"] as const;
+export const roleSchema = z.enum(ROLES);
+export type Role = z.infer<typeof roleSchema>;
 
 const time = (name: string) => integer(name, { mode: "timestamp_ms" });
 
@@ -18,9 +24,7 @@ export const user = sqliteTable(
     image: text("image"),
     createdAt: time("created_at").notNull(),
     updatedAt: time("updated_at").notNull(),
-    role: text("role", { enum: ["admin", "member", "user"] })
-      .default("user")
-      .notNull(),
+    role: text("role", { enum: ROLES }).default("user").notNull(),
     banned: integer("banned", { mode: "boolean" }).default(false),
     banReason: text("ban_reason"),
     banExpires: time("ban_expires"),

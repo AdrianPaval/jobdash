@@ -1,7 +1,6 @@
-import assert from "node:assert/strict";
-import { after, before, beforeEach, test } from "node:test";
 import { hashPassword } from "better-auth/crypto";
-import { browser, startAuth, type TestAuth } from "./support/test-auth.ts";
+import { afterAll, beforeAll, beforeEach, expect, onTestFinished, test } from "vitest";
+import { browser, startAuth, type TestAuth } from "./testing/test-auth";
 import {
   addUser,
   captureConsole,
@@ -10,7 +9,7 @@ import {
   PASSWORD,
   signIn,
   signInWithGitHub,
-} from "./support/users.ts";
+} from "./testing/users";
 
 const INVITE_REQUIRED = {
   code: "INVITE_REQUIRED",
@@ -19,10 +18,10 @@ const INVITE_REQUIRED = {
 
 let app: TestAuth;
 let passwordHash: string;
-before(async () => {
+beforeAll(async () => {
   [app, passwordHash] = await Promise.all([startAuth(), hashPassword(PASSWORD)]);
 });
-after(() => app.stop());
+afterAll(() => app.stop());
 beforeEach(() => clearDatabase(app));
 
 const countUsers = () => app.DB.prepare("SELECT count(*) AS n FROM user").first<number>("n");
@@ -33,9 +32,9 @@ test("sign-up by email is refused", async () => {
     email: "stranger@example.com",
     password: PASSWORD,
   });
-  assert.equal(answer.status, 403);
-  assert.deepEqual(JSON.parse(answer.text), INVITE_REQUIRED);
-  assert.equal(await countUsers(), 0);
+  expect(answer.status).toBe(403);
+  expect(JSON.parse(answer.text)).toEqual(INVITE_REQUIRED);
+  expect(await countUsers()).toBe(0);
 });
 
 test("sign-up doesn't reveal that an email has an account", async () => {
@@ -45,14 +44,14 @@ test("sign-up doesn't reveal that an email has an account", async () => {
     email: "known@example.com",
     password: PASSWORD,
   });
-  assert.equal(answer.status, 403);
-  assert.deepEqual(JSON.parse(answer.text), INVITE_REQUIRED);
+  expect(answer.status).toBe(403);
+  expect(JSON.parse(answer.text)).toEqual(INVITE_REQUIRED);
 });
 
 test("sign-up through GitHub is refused", async () => {
   const answer = await signInWithGitHub(browser(app), "stranger@example.com");
-  assert.match(answer.location ?? "", /^\/refused\?error=INVITE_REQUIRED&/);
-  assert.equal(await countUsers(), 0);
+  expect(answer.location ?? "").toMatch(/^\/refused\?error=INVITE_REQUIRED&/);
+  expect(await countUsers()).toBe(0);
 });
 
 test("a wrong password, an unknown email and a banned user get the same answer", async () => {
@@ -65,11 +64,8 @@ test("a wrong password, an unknown email and a banned user get the same answer",
     await signIn(browser(app), "banned@example.com"),
   ];
   for (const { status, text } of answers) {
-    assert.equal(status, 401);
-    assert.equal(
-      text,
-      '{"message":"Invalid email or password","code":"INVALID_EMAIL_OR_PASSWORD"}',
-    );
+    expect(status).toBe(401);
+    expect(text).toBe('{"message":"Invalid email or password","code":"INVALID_EMAIL_OR_PASSWORD"}');
   }
 });
 
@@ -78,17 +74,16 @@ test("a ban that has run out no longer blocks sign-in", async () => {
   await app.DB.exec(
     "UPDATE user SET banned = 1, ban_expires = 1000 WHERE email = 'back@example.com'",
   );
-  assert.equal((await signIn(browser(app), "back@example.com")).status, 200);
+  expect((await signIn(browser(app), "back@example.com")).status).toBe(200);
 });
 
 test("no request can create an account as owner, even from our own server code", async () => {
-  await assert.rejects(
+  await expect(
     app.auth.api.createUser({
       body: { name: "Second", email: "second@example.com", password: PASSWORD, role: "admin" },
     }),
-    { message: INVITE_REQUIRED.message },
-  );
-  assert.equal(await countUsers(), 0);
+  ).rejects.toMatchObject({ message: INVITE_REQUIRED.message });
+  expect(await countUsers()).toBe(0);
 });
 
 for (const path of [
@@ -102,7 +97,7 @@ for (const path of [
   "/admin/ban-user",
 ]) {
   test(`${path} doesn't exist over HTTP`, async () => {
-    assert.equal((await browser(app).post(path, { userId: "x" })).status, 404);
+    expect((await browser(app).post(path, { userId: "x" })).status).toBe(404);
   });
 }
 
@@ -116,15 +111,15 @@ test("deleting a user leaves no row behind", async () => {
   const tables = ["user", "session", "account", "two_factor", "verification"];
   const countRows = (table: string) =>
     app.DB.prepare(`SELECT count(*) AS n FROM ${table}`).first<number>("n");
-  for (const table of tables) assert.notEqual(await countRows(table), 0, `${table} before`);
+  for (const table of tables) expect(await countRows(table), `${table} before`).not.toBe(0);
 
   await app.auth.api.deleteUser({ headers: member.headers(), body: { password: PASSWORD } });
-  for (const table of tables) assert.equal(await countRows(table), 0, `${table} after`);
+  for (const table of tables) expect(await countRows(table), `${table} after`).toBe(0);
 });
 
 for (const path of ["/change-password", "/delete-user", "/delete-user/callback"]) {
   test(`${path} stays closed until the account page exists`, async () => {
-    assert.equal((await browser(app).post(path)).status, 404);
+    expect((await browser(app).post(path)).status).toBe(404);
   });
 }
 
@@ -133,17 +128,17 @@ test("guessing passwords quickly gets blocked", async () => {
   const statuses = [];
   for (let attempt = 1; attempt <= 4; attempt++)
     statuses.push((await signIn(visitor, "nobody@example.com", "guess")).status);
-  assert.deepEqual(statuses, [401, 401, 401, 429]);
-  assert.equal((await signIn(browser(app), "nobody@example.com", "guess")).status, 401);
+  expect(statuses).toEqual([401, 401, 401, 429]);
+  expect((await signIn(browser(app), "nobody@example.com", "guess")).status).toBe(401);
 });
 
-test("a database error doesn't put the email in the logs", async (t) => {
+test("a database error doesn't put the email in the logs", async () => {
   const broken = await startAuth();
-  t.after(() => broken.stop());
+  onTestFinished(() => broken.stop());
   await broken.DB.exec("ALTER TABLE user RENAME TO gone");
-  const lines = captureConsole(t);
+  const lines = captureConsole();
   const answer = await signIn(browser(broken), "private@example.com");
-  assert.equal(answer.status, 500);
-  assert.notEqual(lines.length, 0, "the failure is logged");
-  assert.doesNotMatch(lines.join("\n") + answer.text, /private@example\.com/);
+  expect(answer.status).toBe(500);
+  expect(lines.length, "the failure is logged").not.toBe(0);
+  expect(lines.join("\n") + answer.text).not.toMatch(/private@example\.com/);
 });

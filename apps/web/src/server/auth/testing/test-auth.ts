@@ -1,21 +1,20 @@
-import "./resolve-ts.ts";
 import { readdirSync, readFileSync } from "node:fs";
+import { createDb } from "@jobdash/db/client";
 import { getPlatformProxy } from "wrangler";
+import { createAuth } from "../create-auth";
+import { handleAuthRequest } from "../handle-auth-request";
 
 const MIGRATIONS = "packages/db/migrations";
 const ORIGIN = "http://localhost:3000";
-
-const { createAuth } = await import("../../apps/web/src/server/auth/create-auth.ts");
-const { handleAuthRequest } = await import("../../apps/web/src/server/auth/handle-auth-request.ts");
-const { createDb } = await import("../../packages/db/src/client.ts");
+const SECRET = "a-secret-used-only-by-the-tests-0123456789";
 
 /** An empty, migrated local D1 and an auth instance on it. In memory, unless given a folder. */
 export async function startAuth(folder?: string) {
-  const proxy = await getPlatformProxy<{ DB: D1Database }>({
+  const proxy = await getPlatformProxy<{ DB: D1Database; FILES: R2Bucket }>({
     configPath: "apps/web/wrangler.jsonc",
     persist: folder ? { path: `${folder}/v3` } : false,
   });
-  const { DB } = proxy.env;
+  const { DB, FILES } = proxy.env;
   for (const file of readdirSync(MIGRATIONS)
     .filter((name) => name.endsWith(".sql"))
     .sort()) {
@@ -27,10 +26,16 @@ export async function startAuth(folder?: string) {
   const auth = createAuth({
     db: createDb(DB),
     baseURL: ORIGIN,
-    secret: "a-secret-used-only-by-the-tests-0123456789",
+    secret: SECRET,
     github: { clientId: "test-client", clientSecret: "test-secret" },
   });
-  return { auth, DB, stop: () => proxy.dispose() };
+  return {
+    auth,
+    DB,
+    /** The bindings and variables of a local Worker, for code that reads them itself. */
+    env: { DB, FILES, APP_ENV: "local", BETTER_AUTH_SECRET: SECRET },
+    stop: () => proxy.dispose(),
+  };
 }
 
 export type TestAuth = Awaited<ReturnType<typeof startAuth>>;

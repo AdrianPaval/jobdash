@@ -1,11 +1,18 @@
 import type { Db } from "@jobdash/db/client";
+import type { Actor } from "./access/index";
+import type { Clock } from "./clock";
+import { createFacades } from "./facades";
 import { checkHealth } from "./health/index";
+import type { Ids } from "./ids";
 
-export type Deps = { db: Db; files: R2Bucket };
+export type Deps = { db: Db; files: R2Bucket; clock: Clock; ids: Ids };
 
 /** Build one per request (web) or per Workflow step (ingest). */
 export function createCore(deps: Deps) {
   return {
+    /** Everything a user does. There is no way in without a verified session. */
+    as: (actor: Actor) => createFacades(deps, actor),
+    /** For the ingest Worker, scripts and `/api/health`, which have no user. */
     system: () => ({
       health: () => checkHealth(deps),
     }),

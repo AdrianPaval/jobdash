@@ -1,10 +1,6 @@
 import "server-only";
 import { createCore } from "@jobdash/core";
-import { createDb } from "@jobdash/db/client";
-import { getEnv } from "@/env";
+import { getDeps } from "./get-deps";
 
 /** Builds the core for the current request. */
-export function getCore() {
-  const { DB, FILES } = getEnv();
-  return createCore({ db: createDb(DB), files: FILES });
-}
+export const getCore = () => createCore(getDeps());

@@ -1,11 +1,11 @@
 import "server-only";
+import { roleOptions } from "@jobdash/core";
 import type { Db } from "@jobdash/db/client";
 import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { admin, twoFactor } from "better-auth/plugins";
 import { APP_NAME } from "../../brand";
-import { roleOptions } from "./roles";
 import { logSafely } from "./safe-log";
 import { sessionRules } from "./session-rules";
 

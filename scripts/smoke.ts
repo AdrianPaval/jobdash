@@ -5,6 +5,8 @@
  * CF_ACCESS_CLIENT_ID and CF_ACCESS_CLIENT_SECRET let it through Cloudflare Access.
  */
 const PATHS = ["/", "/sign-in", "/api/health"];
+/** Exists only in the build the journeys run on. */
+const TEST_ONLY_PATH = "/api/test/sign-in";
 
 /** Every header ADR 0015 requires, with what its value must contain. */
 const REQUIRED_HEADERS: Record<string, RegExp[]> = {
@@ -36,7 +38,10 @@ async function checkPath(base: string, path: string): Promise<string[]> {
   } catch {
     return [`${path}: no answer`];
   }
-  if (response.status !== 200) return [`${path}: expected 200, got ${response.status}`];
+  const expected = path === TEST_ONLY_PATH ? 404 : 200;
+  if (response.status !== expected)
+    return [`${path}: expected ${expected}, got ${response.status}`];
+  if (expected === 404) return [];
   return Object.entries(REQUIRED_HEADERS).flatMap(([name, patterns]) => {
     const value = response.headers.get(name);
     if (value === null) return [`${path}: ${name}: missing`];
@@ -53,7 +58,9 @@ const delay = Number(process.env.SMOKE_DELAY_MS ?? 5_000);
 let failures: string[] = [];
 for (let attempt = 1; attempt <= attempts; attempt++) {
   if (attempt > 1) await new Promise((done) => setTimeout(done, delay));
-  failures = (await Promise.all(PATHS.map((path) => checkPath(base, path)))).flat();
+  failures = (
+    await Promise.all([...PATHS, TEST_ONLY_PATH].map((path) => checkPath(base, path)))
+  ).flat();
   if (failures.length === 0) break;
 }
 

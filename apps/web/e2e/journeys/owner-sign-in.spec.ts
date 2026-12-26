@@ -1,0 +1,49 @@
+import { totp } from "../../src/server/auth/testing/accounts";
+import { expectAccessible } from "../checks";
+import { expect, test } from "../fixtures";
+
+test("the owner sets up two-factor authentication, then signs in with a code", async ({
+  page,
+  owner,
+  messages,
+}) => {
+  const enterPassword = async (password: string) => {
+    await page.getByLabel(messages.email).fill(owner.email);
+    await page.getByLabel(messages.password).fill(password);
+    await page.getByRole("button", { name: messages.signIn }).click();
+  };
+
+  await page.goto("/jobs");
+  await expect(page).toHaveURL("/sign-in");
+  await expect(page.getByRole("heading", { name: messages.signIn })).toBeVisible();
+  await expectAccessible(page);
+
+  await enterPassword("not-the-password");
+  await expect(page.getByRole("alert")).toHaveText(messages.wrongPassword);
+
+  // The password alone leads only to the set-up.
+  await enterPassword(owner.password);
+  await expect(page.getByRole("heading", { name: messages.setUpTitle })).toBeVisible();
+  await expectAccessible(page);
+  await page.getByLabel(messages.password).fill(owner.password);
+  await page.getByRole("button", { name: messages.continue }).click();
+  const key = await page.getByRole("link", { name: messages.openApp }).getAttribute("href");
+  await expectAccessible(page);
+  await page.getByLabel(messages.codesSaved).check();
+  await page.getByLabel(messages.code).fill(totp(key ?? ""));
+  await page.getByRole("button", { name: messages.finish }).click();
+  await expect(page).toHaveURL("/jobs");
+  await expect(page.getByText(messages.signedInAs)).toBeVisible();
+  await expectAccessible(page);
+
+  await page.getByRole("button", { name: messages.signOut }).click();
+  await expect(page).toHaveURL("/sign-in");
+  await enterPassword(owner.password);
+  await expect(page.getByText(messages.codeHelp)).toBeVisible();
+  await page.goto("/jobs");
+  await expect(page, "the password alone opens nothing").toHaveURL("/sign-in");
+  await enterPassword(owner.password);
+  await page.getByLabel(messages.code).fill(totp(key ?? ""));
+  await page.getByRole("button", { name: messages.continue }).click();
+  await expect(page).toHaveURL("/jobs");
+});

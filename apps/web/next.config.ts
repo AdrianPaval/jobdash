@@ -16,6 +16,8 @@ const contentSecurityPolicy = [
 ].join("; ");
 
 const nextConfig: NextConfig = {
+  // `route.e2e.ts` becomes a route only in the build the journeys run on (ADR 0024).
+  pageExtensions: ["tsx", "ts", ...(process.env.E2E === "1" ? ["e2e.ts"] : [])],
   poweredByHeader: false,
   agentRules: false, // the root CLAUDE.md is the only agent file (ADR 0022)
   transpilePackages: ["@jobdash/core", "@jobdash/db"],
