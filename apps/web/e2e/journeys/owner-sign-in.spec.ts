@@ -51,3 +51,20 @@ test("the owner sets up two-factor authentication, then signs in with a code", a
   await page.getByRole("button", { name: messages.continue }).click();
   await expect(page).toHaveURL("/jobs");
 });
+
+test("the form can't be sent before its script runs, which would lose what was typed", async ({
+  page,
+  messages,
+}) => {
+  let release: () => void = () => undefined;
+  const released = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/_next/static/**/*.js", async (route) => {
+    await released;
+    await route.continue();
+  });
+  await page.goto("/sign-in", { waitUntil: "commit" });
+  const button = page.getByRole("button", { name: messages.signIn });
+  await expect(button).toBeDisabled();
+  release();
+  await expect(button).toBeEnabled();
+});

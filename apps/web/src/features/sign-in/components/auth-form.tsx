@@ -1,6 +1,15 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
+
+const never = () => () => undefined;
+/** False in the server's HTML, true once the page's script runs. */
+const useScriptRuns = () =>
+  useSyncExternalStore(
+    never,
+    () => true,
+    () => false,
+  );
 
 type Props = {
   submitLabel: string;
@@ -14,6 +23,7 @@ type Props = {
 export function AuthForm({ submitLabel, onSubmit, failedMessage, children }: Props) {
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState(false);
+  const ready = useScriptRuns();
 
   async function submit(fields: FormData) {
     setPending(true);
@@ -23,7 +33,8 @@ export function AuthForm({ submitLabel, onSubmit, failedMessage, children }: Pro
   }
 
   return (
-    // Without `post`, a click before the script loads would put the password in the address.
+    // The button waits for the script. If the browser still sends the form itself, `post` keeps the
+    // password out of the address.
     <form
       method="post"
       onSubmit={(event) => {
@@ -34,7 +45,7 @@ export function AuthForm({ submitLabel, onSubmit, failedMessage, children }: Pro
       {children}
       {error && <p role="alert">{error}</p>}
       <p>
-        <button type="submit" disabled={pending}>
+        <button type="submit" disabled={pending || !ready}>
           {submitLabel}
         </button>
       </p>
