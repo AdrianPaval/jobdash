@@ -1,15 +1,8 @@
-import assert from "node:assert/strict";
-import { test } from "node:test";
-import { ESLint } from "eslint";
+import { expect, test } from "vitest";
+import { isRefusedBy } from "./testing/lint";
 
-const eslint = new ESLint();
-
-/** Lints code as if it stood in the given file, and says whether the import rule refused it. */
-async function isCodeRefused(file: string, code: string) {
-  const [result] = await eslint.lintText(code, { filePath: file });
-  assert.ok(result && !result.messages.some((message) => message.fatal), "the file must parse");
-  return result.messages.some((message) => message.ruleId === "jobdash/import-boundaries");
-}
+const isCodeRefused = (file: string, code: string) =>
+  isRefusedBy("jobdash/import-boundaries", file, code);
 
 const isRefused = (file: string, specifier: string) =>
   isCodeRefused(file, `import * as target from "${specifier}";\nexport const used = target;\n`);
@@ -19,6 +12,8 @@ const WORKFLOW = "apps/ingest/src/workflow.ts";
 const CORE = "packages/core/src/health/index.ts";
 const DB = "packages/db/src/client.ts";
 const COMPONENT = "apps/web/src/features/jobs/components/job-row.tsx";
+const CV = "packages/core/src/cv/index.ts";
+const JOBS = "packages/core/src/jobs/index.ts";
 
 const REFUSED: [string, string, string][] = [
   ["a deep import into core", ROUTE, "@jobdash/core/src/health/index"],
@@ -36,10 +31,27 @@ const REFUSED: [string, string, string][] = [
   ["core's server entry in a component", COMPONENT, "@jobdash/core"],
   ["the database client in a component", COMPONENT, "@jobdash/db/client"],
   ["a deep import into db from core", CORE, "@jobdash/db/src/schema/ingest"],
+  ["a module's own tables in an app", ROUTE, "@jobdash/db/schema/ingest"],
+  ["every table at once in core", CORE, "@jobdash/db/schema"],
+  ["another module's user data", JOBS, "@jobdash/db/schema/cv"],
+  ["sessions and passwords outside access", JOBS, "@jobdash/db/schema/auth"],
+  ["tables nobody owns yet", JOBS, "@jobdash/db/schema/brand-new"],
+  ["another workspace through @/", ROUTE, "@/../../../packages/db/src/schema/auth"],
+  ["core's test helpers by path", "packages/core/src/create-core.ts", "./testing/index"],
+  ["the app's test helpers", ROUTE, "@/server/auth/testing/accounts"],
+  ["user data outside any module", "packages/core/src/create-core.ts", "@jobdash/db/schema/cv"],
+  [
+    "another module's user data in its test",
+    "packages/core/src/jobs/jobs.test.ts",
+    "@jobdash/db/schema/cv",
+  ],
+  ["the root's test set-up in a route", ROUTE, "../../../../../testing/no-internet"],
+  ["test helpers in a route", ROUTE, "@jobdash/core/testing"],
+  ["test helpers in core", CORE, "@jobdash/core/testing"],
 ];
 for (const [what, file, specifier] of REFUSED) {
   test(`refuses ${what}: "${specifier}" in ${file}`, async () => {
-    assert.equal(await isRefused(file, specifier), true);
+    expect(await isRefused(file, specifier)).toBe(true);
   });
 }
 
@@ -47,19 +59,59 @@ const ALLOWED: [string, string, string][] = [
   ["core in an app", ROUTE, "@jobdash/core"],
   ["core's schemas in an app", WORKFLOW, "@jobdash/core/schemas"],
   ["the database client factory in an app", ROUTE, "@jobdash/db/client"],
-  ["the database tables in core", CORE, "@jobdash/db/schema"],
+  ["the database tables in core", CORE, "@jobdash/db/schema/ingest"],
   ["Drizzle in core", CORE, "drizzle-orm"],
   ["Drizzle in db", DB, "drizzle-orm/d1"],
   ["core's schemas in a component", COMPONENT, "@jobdash/core/schemas"],
+  ["a module's own user data", CV, "@jobdash/db/schema/cv"],
+  ["any table in the factories", "packages/core/src/testing/factories.ts", "@jobdash/db/schema/cv"],
+  [
+    "the root's test set-up in a journey",
+    "apps/web/e2e/jobs.spec.ts",
+    "../../../testing/no-internet",
+  ],
+  [
+    "test helpers in the test-only route",
+    "apps/web/src/app/api/test/sign-in/route.e2e.ts",
+    "@jobdash/core/testing",
+  ],
+  ["test helpers in a test", "apps/web/src/server/jobs.test.ts", "@jobdash/core/testing"],
+  [
+    "test helpers in a component test",
+    "apps/web/src/features/jobs/row.test.tsx",
+    "@jobdash/core/testing",
+  ],
+  ["test helpers in a journey", "apps/web/e2e/jobs.spec.ts", "@jobdash/core/testing"],
   ["a module named like an app, inside the same workspace", CORE, "../ingest/schemas"],
 ];
 for (const [what, file, specifier] of ALLOWED) {
   test(`allows ${what}: "${specifier}" in ${file}`, async () => {
-    assert.equal(await isRefused(file, specifier), false);
+    expect(await isRefused(file, specifier)).toBe(false);
   });
 }
 
 const OTHER_FORMS: [string, string, string, boolean][] = [
+  [
+    "Drizzle's shortcut to every table",
+    JOBS,
+    `export const load = (db) => db.query.cv.findMany();`,
+    true,
+  ],
+  [
+    "Drizzle's shortcut through deps",
+    JOBS,
+    `export const load = (deps) => deps.db.query.cv.findMany();`,
+    true,
+  ],
+  ["Drizzle's shortcut, destructured", JOBS, `export const { query } = deps.db;`, true],
+  [
+    "Drizzle's shortcut, destructured in the parameters",
+    JOBS,
+    `export const load = ({ db: { query } }) => query.cv.findMany();`,
+    true,
+  ],
+  ["a search text named query", JOBS, `export const search = ({ query }) => query.trim();`, false],
+  ["a template as the name", ROUTE, "export const load = () => import(`drizzle-orm`);", true],
   ["a dynamic import of Drizzle", ROUTE, `export const load = () => import("drizzle-orm");`, true],
   ["a re-export of the tables", ROUTE, `export * from "@jobdash/db/schema";`, true],
   ["a named re-export of the tables", ROUTE, `export { a } from "@jobdash/db/schema";`, true],
@@ -78,6 +130,6 @@ const OTHER_FORMS: [string, string, string, boolean][] = [
 ];
 for (const [what, file, code, refused] of OTHER_FORMS) {
   test(`${refused ? "refuses" : "allows"} ${what}`, async () => {
-    assert.equal(await isCodeRefused(file, code), refused);
+    expect(await isCodeRefused(file, code)).toBe(refused);
   });
 }

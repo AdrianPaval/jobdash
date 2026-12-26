@@ -1,4 +1,4 @@
-import { ingestRun } from "@jobdash/db/schema";
+import { ingestRun } from "@jobdash/db/schema/ingest";
 import type { Deps } from "../create-core";
 
 export type Health = { database: "ok"; files: "ok" };

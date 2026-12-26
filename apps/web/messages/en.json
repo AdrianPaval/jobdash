@@ -1,0 +1,8 @@
+{
+  "errors": {
+    "not_found": "Not found.",
+    "sign_in_again": "Sign in again to do this. It needs a sign-in from the last 15 minutes.",
+    "invalid_input": "Some of what you entered isn't valid. Check it and try again.",
+    "unexpected": "Something went wrong. Try again."
+  }
+}

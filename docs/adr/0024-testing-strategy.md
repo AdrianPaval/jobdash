@@ -1,6 +1,6 @@
 # 0024. Testing strategy: three tiers at the core seams, one fixture catalog, hermetic journeys, Workers Previews
 
-- Status: Accepted, pending verification in Phase 0 (fixture catalog history and `bench:insights` added by [0025](0025-market-insights-catalogue-and-aggregation.md); `pnpm ai:eval` and the guardrail unit tests added by [0027](0027-ai-feature-catalogue-and-guardrails.md); P1's CV journeys added by [Decide how a CV gets into P1](../planning/issues/34-p1-cv.md); 2026-12-25: fictional text in fixtures, per [Decide the final phased ticket breakdown](../planning/issues/35-final-phased-breakdown.md))
+- Status: Accepted (verified 2026-12-26; fixture catalog history and `bench:insights` added by [0025](0025-market-insights-catalogue-and-aggregation.md); `pnpm ai:eval` and the guardrail unit tests added by [0027](0027-ai-feature-catalogue-and-guardrails.md); P1's CV journeys added by [Decide how a CV gets into P1](../planning/issues/34-p1-cv.md); 2026-12-25: fictional text in fixtures, per [Decide the final phased ticket breakdown](../planning/issues/35-final-phased-breakdown.md))
 - Date: 2026-12-23
 - Amends: [0010](0010-environments.md) (preview mechanism, seed contents), [0011](0011-ci-cd-github-actions.md) (pipeline)
 
@@ -30,8 +30,8 @@ Decided in [Decide the testing strategy](../planning/issues/21-testing-strategy.
 |---|---|---|---|
 | **Workerd** | `*.test.ts` in `packages/core`, `packages/db`, `apps/ingest` | `@cloudflare/vitest-plugin`, real Miniflare D1/R2/rate limiter | all business rules, including pure ones (scoring, fingerprints, close detection), every facade and `core.system()` operation, adapters, the Workflow |
 | **Component** | `*.test.tsx` in `apps/web/src/features/**`, `apps/web/src/ui/` | Vitest **browser mode** (Chromium, `vitest-browser-react`) | client components and the shared `ui/` primitives, including `axe.run(container)` |
-| **Node (thin web server code)** | `*.test.ts` in `apps/web/src/server/` | Vitest in Node, faked `getCloudflareContext()` | `defineAction`, `get-actor`, the Better Auth hooks' wiring |
-| **Journey** | `apps/web/e2e/*.spec.ts` | Playwright against the built app | pages, auth flows, a11y, i18n, headers/CSP |
+| **Node (thin web server code)** | `*.test.ts` in `apps/web/src/server/`, `scripts/` and `eslint-rules/` (2026-12-26) | Vitest in Node, faked `getCloudflareContext()` and `next/headers` | `defineAction`, `get-actor`, the Better Auth hooks' wiring |
+| **Journey** | `apps/web/e2e/journeys/*.spec.ts`; the preview smoke is in `e2e/smoke/` | Playwright against the built app | pages, auth flows, a11y, i18n, headers/CSP |
 
 - One root `vitest.config.ts` lists the three Vitest projects. Tests sit next to their code. Route files and pages get no unit tests; journeys cover them.
 - **Vitest 5.1.x, pinned exactly**, with Node 24.15+ (CI and `.nvmrc`). Inline snapshots are **banned in the workerd tier by a lint rule** until workers-sdk #17153 is fixed. If #16252 (a CommonJS dependency loaded as ESM) hits, use `deps.optimizer` first and fall back to Vitest 4.1.12 only if that fails.
@@ -55,9 +55,10 @@ Decided in [Decide the testing strategy](../planning/issues/21-testing-strategy.
 ### Authorization tests
 
 1. **The matrix:** a table-driven test of `can(role, capability)` for every role × capability. The expected values come from a **table written out by hand in the test** (ADR 0021's matrix), never derived from `core/access`.
-2. **Isolation:** a spec map typed `satisfies Record<keyof UserFacades, IsolationCase>`, so adding a facade method without an isolation case is a **type error**. Each case creates data as user A, then calls the method as user B (guest, member, owner) and expects not-found or an empty result, never A's rows. A matching map covers owner-only facades: a guest or member gets the "not found" code.
+2. **Isolation:** a spec map typed `satisfies Record<keyof UserFacades, IsolationCase>`, so adding a facade method without an isolation case is a **type error** (2026-12-26: `IsolationMap<UserFacades>` in `packages/core/src/isolation.test.ts`; empty until the first facade, with a sample one proving the rule). Each case creates data as user A, then calls the method as user B (guest, member, owner) and expects not-found or an empty result, never A's rows. A matching map covers owner-only facades: a guest or member gets the "not found" code.
 3. **Edges:**
    - **Node tests of `defineAction`:** no session, banned, missing capability, stale session where `fresh: true` is set, invalid input. Each case gives the generic result.
+     - 2026-12-26: two cases have their own message, because the generic one would leave the owner stuck. A stale session says "sign in again", and is told so only after the capability check passed. Invalid input says so too. No session, a ban and a missing capability all answer the same "not found".
    - **Journeys:** a guest on `/admin/*` gets 404, and the owner without 2FA is redirected.
    - **The `defineAction` ESLint rule** (0022) catches Server Functions that skip the wrapper.
 
@@ -92,7 +93,7 @@ Decided in [Decide the testing strategy](../planning/issues/21-testing-strategy.
 ### Journeys
 
 - **Two places:**
-  - **Full suite, hermetic**, in CI and locally. It runs against the **built** app: `opennextjs-cloudflare preview` for `web` plus `wrangler dev` for `ingest`, on local D1/R2 seeded by `db:seed`, with sources intercepted and mock AI. If Phase 0 shows `createTestHarness()` runs the OpenNext build, it replaces the two `wrangler dev` processes.
+  - **Full suite, hermetic**, in CI and locally. It runs against the **built** app: `opennextjs-cloudflare preview` for `web` plus `wrangler dev` for `ingest`, on local D1/R2 seeded by `db:seed`, with sources intercepted and mock AI. If Phase 0 shows `createTestHarness()` runs the OpenNext build, it replaces the two `wrangler dev` processes. (2026-12-26: it does, so it did.)
   - **Smoke suite (about 5 tests)** against the deployed, Access-gated preview, with an Access service token whose headers are scoped to the preview origin with `page.route`. It covers: UI sign-in as the seeded owner and guest, a search, headers and CSP, and the EN/IT toggle.
 - **P1 journeys,** each run in EN and again in IT as a separate Playwright project:
   1. **Invite → guest first visit:** link with the code in the fragment → sign up → welcome note, "Sandbox · demo CV, real jobs" label and match % appear at once → dismiss, and it stays dismissed after a reload. Also: a used-up code gets the generic message.
@@ -106,6 +107,7 @@ Decided in [Decide the testing strategy](../planning/issues/21-testing-strategy.
   9. **CV form, as a guest:** remove a skill from the demo CV → a job that asks for it shows a lower match % and a ✗ chip → Reset sandbox brings the skill back.
 - Each later-phase implementation ticket (insights, CV builder, tracker, AI) adds its own journey.
 - **Signing in:**
+  - **Changed 2026-12-26:** there is no `setup` project and no `storageState`. Each Playwright worker starts its own harness with its own empty database, so a saved session would belong to another one. A `signInAs(role)` fixture calls the test route instead, and the setup below applies to it.
   - **Hermetic suite:** a Playwright `setup` project creates the guest, member and owner and saves one `storageState` per role. The owner's TOTP codes come from the seeded secret, computed with `otpauth`.
     - The setup project uses Better Auth **`testUtils()`** on a separate, test-only auth instance. It is reached only through a test route compiled in when `E2E=1`, and a test asserts that the production bundle contains no such route.
     - Journeys 1 and 6 still go through the real sign-up and sign-in UI.
@@ -202,8 +204,20 @@ flowchart LR
 - **Extends [0022](0022-module-boundaries-and-folder-layout.md):** `@jobdash/core/testing` gains `testCore`, factories and `buildFixtureCatalog`. The root scripts gain `test`, `e2e`, `e2e:smoke`, `bench:match`, `fixtures:record` and `test:ai-live`. Suffixes and tiers are fixed here.
 - **Extends [0020](0020-relevancy-and-market-fit-scoring.md):** its latency check runs as `pnpm bench:match`.
 - New dev dependencies: `@cloudflare/vitest-plugin`, `@vitest/coverage-istanbul`, `@vitest/browser-playwright`, `vitest-browser-react`, `@playwright/test`, `@axe-core/playwright`, `axe-core`, `msw` + `@msw/cloudflare`, `otpauth`.
-- **To verify in Phase 0** (in addition to research 20's three checks: the test server on the OpenNext build, `wrangler preview` on the OpenNext build, Better Auth in the workerd test pool):
-  - the full hermetic Playwright suite runs green in a GitHub Actions Linux runner against `opennextjs-cloudflare preview` + `wrangler dev` ingest, **with the Worker's outbound fetch intercepted**. `msw/node` patches only the Playwright process. Fallback: point source base URLs at a local fixture server through env vars;
+- **Verified in Phase 0** (in addition to research 20's three checks: the test server on the OpenNext build, `wrangler preview` on the OpenNext build, Better Auth in the workerd test pool):
+  - ~~the full hermetic Playwright suite runs green in a GitHub Actions Linux runner against `opennextjs-cloudflare preview` + `wrangler dev` ingest, **with the Worker's outbound fetch intercepted**. `msw/node` patches only the Playwright process. Fallback: point source base URLs at a local fixture server through env vars~~ **Yes** (2026-12-26), with `createTestHarness()` in place of the two processes, see below;
   - ~~a `wrangler preview` Preview binds to the preview D1/R2 and the named preview ingest Workflow~~ **Yes** (2026-12-25);
-  - the `testUtils()` test route is absent from the production bundle;
-  - `MockLanguageModelV4`, injected through `models`, works inside the OpenNext build when `E2E=1`.
+  - ~~the `testUtils()` test route is absent from the production bundle~~ **Yes** (2026-12-26): `pnpm check:bundle` finds no trace of it in the production build. CI also runs it on the journeys' build, where it must find the route;
+  - ~~`MockLanguageModelV4`, injected through `models`, works inside the OpenNext build when `E2E=1`~~ **Yes** (2026-12-26), in a throwaway route that built the mock itself. `models` doesn't exist yet: the first AI ticket adds it to `Deps` and proves the injection.
+
+## Verified (2026-12-26)
+
+Details and sources: [research for build 0.3](../planning/research/build-0.3-test-harness.md).
+
+- **`createTestHarness()` runs the OpenNext build.** Both Workers run in one process, share one D1, and a run started from web completes in ingest. It starts in about 3 seconds, on a random port, and keeps nothing.
+- **Outbound `fetch` of both Workers goes through the harness's Node process,** so `msw/node` intercepts it there. Neither `wrangler dev` nor `opennextjs-cloudflare preview` can do that. The Vitest Node project uses the same guard, the workerd project refuses every request in its `outboundService`, and Chromium resolves no host but localhost.
+- **MSW 3 renamed `onUnhandledRequest` to `onUnhandledFrame`** and ignores the old name, which Cloudflare's docs still show. Its `"error"` setting lets addresses that look like files (`.json`, `.xml`) through, so ours is a function that refuses everything.
+- **Better Auth's hashing, its Drizzle adapter and `testUtils()` work in the workerd pool.** The auth tests stay in the Node project, next to the code in `apps/web`.
+- **`pageExtensions` keeps the test route out of a normal build:** `route.e2e.ts` is a route only when `E2E=1`. It also answers 404 unless `APP_ENV` is `local`.
+- The journeys meet the real sign-in rate limit. A journey that needs many sign-ins uses `signInAs`; the limit is never loosened for tests.
+- **Not here yet:** `buildFixtureCatalog`, `db:seed`, `@msw/cloudflare` and the first adapter fixtures come with issue 1.2. So does the preview smoke's sign-in as the seeded owner and guest: until then the browser smoke checks the sign-in page, a refused password and the security policy, and `pnpm smoke` checks the headers. The coverage summary is in the CI job summary; the README badge is not built. The matching map for owner-only facades comes with the first of them.

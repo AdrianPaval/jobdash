@@ -1,2 +1,16 @@
+export {
+  can,
+  isFresh,
+  isOwner,
+  roleOptions,
+  roleSchema,
+  type Actor,
+  type Capability,
+  type Role,
+} from "./access/index";
+export { systemClock, type Clock } from "./clock";
 export { createCore, type Core, type Deps } from "./create-core";
+export type { UserFacades } from "./facades";
 export type { Health } from "./health/index";
+export { randomIds, type Ids } from "./ids";
+export { fail, ok, type Result } from "./result";

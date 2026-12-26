@@ -1,4 +1,5 @@
 import "server-only";
+import { isOwner } from "@jobdash/core";
 import type { BetterAuthPlugin } from "better-auth";
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 
@@ -14,8 +15,6 @@ const BEFORE_CODE_PATHS = ["/get-session", "/sign-out", "/sign-in/email"];
 const SET_UP_PATHS = ["/two-factor/enable", "/two-factor/verify-totp"];
 
 type StoredUser = { role?: string; banned?: boolean | null; banExpires?: Date | null };
-
-export const isOwner = (user: object) => "role" in user && user.role === "admin";
 
 const isBanned = ({ banned, banExpires }: StoredUser) =>
   banned === true && (!banExpires || banExpires.getTime() > Date.now());

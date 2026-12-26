@@ -11,6 +11,8 @@ env:
   NEXT_TELEMETRY_DISABLED: 1
   WRANGLER_SEND_METRICS: "false"
 
+# Every job here is a required check. GitHub counts a skipped one as passed, so a job that others need
+# must be required too.
 jobs:
   lint:
     runs-on: ubuntu-latest
@@ -19,7 +21,7 @@ jobs:
       - uses: ./.github/actions/setup
       - run: pnpm lint
       - run: pnpm check:links
-      - run: pnpm test
+      - run: pnpm i18n:check
 
   typecheck:
     runs-on: ubuntu-latest
@@ -28,12 +30,22 @@ jobs:
       - uses: ./.github/actions/setup
       - run: pnpm typecheck
 
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - run: pnpm exec playwright install --with-deps --only-shell chromium
+      - run: pnpm test:coverage
+      - run: node scripts/coverage-summary.ts >> "$GITHUB_STEP_SUMMARY"
+
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
       - run: pnpm build
+      - run: pnpm check:bundle
       # Wrangler needs only the bundled Worker and its assets, not the traced node_modules.
       - run: tar --exclude=node_modules -cf web-build.tar apps/web/.open-next
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -42,8 +54,32 @@ jobs:
           path: web-build.tar
           retention-days: 3
 
+  # The journeys run on their own build: it has the test-only sign-in route, and is never deployed.
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - run: pnpm e2e:build
+      - name: The bundle check finds the test-only route in this build
+        run: |
+          output="$(pnpm check:bundle 2>&1 || true)"
+          echo "$output"
+          if ! grep -q "Test-only code in this build" <<< "$output"; then
+            echo "::error::check:bundle no longer sees the test-only route, so it proves nothing"
+            exit 1
+          fi
+      - run: pnpm exec playwright install --with-deps --only-shell chromium
+      - run: pnpm e2e
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: journey-traces
+          path: test-results
+          retention-days: 3
+
   preview:
-    needs: [lint, typecheck, build]
+    needs: [lint, typecheck, test, build, e2e]
     # Pull requests from forks get no secrets, so no preview.
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
@@ -108,3 +144,10 @@ jobs:
           CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
           SMOKE_ATTEMPTS: 6
         run: pnpm smoke "${{ steps.preview.outputs.url }}"
+      - run: pnpm exec playwright install --with-deps --only-shell chromium
+      - name: Smoke in a browser
+        env:
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+          SMOKE_URL: ${{ steps.preview.outputs.url }}
+        run: pnpm e2e:smoke

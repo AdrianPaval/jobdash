@@ -1,8 +1,7 @@
-import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
 import { createServer, type RequestListener } from "node:http";
 import type { AddressInfo } from "node:net";
-import { test } from "node:test";
+import { expect, test } from "vitest";
+import { runScript } from "./testing/run-script";
 
 // The headers ADR 0015 asks for, written out by hand.
 const GOOD_HEADERS = {
@@ -21,15 +20,7 @@ async function smoke(site: RequestListener, env: Record<string, string> = {}) {
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   try {
-    return await new Promise<{ code: number | null; output: string }>((done) => {
-      const child = spawn(process.execPath, ["scripts/smoke.ts", url], {
-        env: { ...process.env, ...env },
-      });
-      let output = "";
-      child.stdout.on("data", (chunk) => (output += chunk));
-      child.stderr.on("data", (chunk) => (output += chunk));
-      child.on("close", (code) => done({ code, output }));
-    });
+    return await runScript("smoke.ts", [url], { env });
   } finally {
     server.close();
   }
@@ -37,7 +28,8 @@ async function smoke(site: RequestListener, env: Record<string, string> = {}) {
 
 /** A healthy site, with some headers changed or removed. */
 function site(headers: Record<string, string | undefined> = {}): RequestListener {
-  return (_request, response) => {
+  return (request, response) => {
+    if (request.url === "/api/test/sign-in") response.statusCode = 404;
     for (const [name, value] of Object.entries({ ...GOOD_HEADERS, ...headers })) {
       if (value !== undefined) response.setHeader(name, value);
     }
@@ -47,7 +39,7 @@ function site(headers: Record<string, string | undefined> = {}): RequestListener
 
 test("passes on a healthy site", async () => {
   const { code, output } = await smoke(site());
-  assert.equal(code, 0, output);
+  expect(code, output).toBe(0);
 });
 
 for (const status of [404, 500, 302]) {
@@ -58,16 +50,16 @@ for (const status of [404, 500, 302]) {
       if (request.url === "/elsewhere") response.statusCode = 200;
       site()(request, response);
     });
-    assert.equal(code, 1, output);
-    assert.match(output, new RegExp(`/: expected 200, got ${status}`));
+    expect(code, output).toBe(1);
+    expect(output).toMatch(new RegExp(`/: expected 200, got ${status}`));
   });
 }
 
 for (const name of Object.keys(GOOD_HEADERS)) {
   test(`fails when ${name} is missing`, async () => {
     const { code, output } = await smoke(site({ [name]: undefined }));
-    assert.equal(code, 1, output);
-    assert.match(output, new RegExp(`${name}: missing`, "i"));
+    expect(code, output).toBe(1);
+    expect(output).toMatch(new RegExp(`${name}: missing`, "i"));
   });
 }
 
@@ -85,8 +77,8 @@ const WEAKENED: [string, string][] = [
 for (const [name, value] of WEAKENED) {
   test(`fails when ${name} is weakened to "${value}"`, async () => {
     const { code, output } = await smoke(site({ [name]: value }));
-    assert.equal(code, 1, output);
-    assert.match(output, new RegExp(`${name}: unexpected value`, "i"));
+    expect(code, output).toBe(1);
+    expect(output).toMatch(new RegExp(`${name}: unexpected value`, "i"));
   });
 }
 
@@ -95,14 +87,23 @@ test("fails when the health check answers 500, as it does without its database",
     if (request.url === "/api/health") response.statusCode = 500;
     site()(request, response);
   });
-  assert.equal(code, 1, output);
-  assert.match(output, /\/api\/health: expected 200, got 500/);
+  expect(code, output).toBe(1);
+  expect(output).toMatch(/\/api\/health: expected 200, got 500/);
+});
+
+test("fails when the site has the test-only sign-in route", async () => {
+  const { code, output } = await smoke((_request, response) => {
+    for (const [name, value] of Object.entries(GOOD_HEADERS)) response.setHeader(name, value);
+    response.end("ok");
+  });
+  expect(code, output).toBe(1);
+  expect(output).toMatch(/\/api\/test\/sign-in: expected 404, got 200/);
 });
 
 test("fails when the site can't be reached", async () => {
   const { code, output } = await smoke((request) => request.socket.destroy());
-  assert.equal(code, 1, output);
-  assert.match(output, /\/: no answer/);
+  expect(code, output).toBe(1);
+  expect(output).toMatch(/\/: no answer/);
 });
 
 test("passes when a new deploy recovers within the allowed attempts", async () => {
@@ -114,7 +115,7 @@ test("passes when a new deploy recovers within the allowed attempts", async () =
     },
     { SMOKE_ATTEMPTS: "2", SMOKE_DELAY_MS: "10" },
   );
-  assert.equal(code, 0, output);
+  expect(code, output).toBe(0);
 });
 
 test("sends the Access service token when it has one", async () => {
@@ -126,7 +127,7 @@ test("sends the Access service token when it has one", async () => {
     },
     { CF_ACCESS_CLIENT_ID: "test.access", CF_ACCESS_CLIENT_SECRET: "test-secret" },
   );
-  assert.equal(code, 0, output);
+  expect(code, output).toBe(0);
 });
 
 for (const attempts of ["0", "many"]) {
@@ -134,6 +135,6 @@ for (const attempts of ["0", "many"]) {
     const { code, output } = await smoke(site({ "X-Robots-Tag": undefined }), {
       SMOKE_ATTEMPTS: attempts,
     });
-    assert.equal(code, 1, output);
+    expect(code, output).toBe(1);
   });
 }

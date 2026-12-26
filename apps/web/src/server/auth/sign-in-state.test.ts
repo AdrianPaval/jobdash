@@ -1,8 +1,8 @@
-import assert from "node:assert/strict";
-import { after, before, beforeEach, mock, test } from "node:test";
 import { inspect } from "node:util";
 import { hashPassword } from "better-auth/crypto";
-import { browser, startAuth, type Browser, type TestAuth } from "./support/test-auth.ts";
+import { afterAll, beforeAll, beforeEach, expect, onTestFinished, test, vi } from "vitest";
+import { getSignInState } from "./sign-in-state";
+import { browser, startAuth, type Browser, type TestAuth } from "./testing/test-auth";
 import {
   addUser,
   captureConsole,
@@ -11,20 +11,18 @@ import {
   PASSWORD,
   signIn,
   signInWithGitHub,
-} from "./support/users.ts";
-import { totp } from "./support/totp.ts";
-
-const { getSignInState } = await import("../apps/web/src/server/auth/sign-in-state.ts");
+  totp,
+} from "./testing/users";
 
 const HOUR = 3_600_000;
 const OWNER = "owner@example.com";
 
 let app: TestAuth;
 let hash: string;
-before(async () => {
+beforeAll(async () => {
   [app, hash] = await Promise.all([startAuth(), hashPassword(PASSWORD)]);
 });
-after(() => app.stop());
+afterAll(() => app.stop());
 beforeEach(() => clearDatabase(app));
 
 const stateOf = (visitor: Browser) => getSignInState(app.auth, visitor.headers());
@@ -36,7 +34,7 @@ async function signInWithCode(visitor: Browser, totpURI: string) {
 }
 
 test("a visitor is signed out", async () => {
-  assert.deepEqual(await stateOf(browser(app)), { status: "signed-out" });
+  expect(await stateOf(browser(app))).toEqual({ status: "signed-out" });
 });
 
 test("a guest and a member are signed in with their password alone", async () => {
@@ -44,9 +42,10 @@ test("a guest and a member are signed in with their password alone", async () =>
     const id = await addUser(app, hash, `${role}@example.com`, role);
     const visitor = browser(app);
     await signIn(visitor, `${role}@example.com`);
-    assert.deepEqual(await stateOf(visitor), {
+    expect(await stateOf(visitor)).toEqual({
       status: "signed-in",
       user: { id, name: "Test", role },
+      actor: { userId: id, role, twoFactorPassed: false, signedInAt: expect.any(Date) as Date },
     });
   }
 });
@@ -55,11 +54,17 @@ test("the owner must set up 2FA before being signed in", async () => {
   const id = await addUser(app, hash, OWNER, "admin");
   const owner = browser(app);
   await signIn(owner, OWNER);
-  assert.deepEqual(await stateOf(owner), { status: "must-set-up-2fa" });
+  expect(await stateOf(owner)).toEqual({ status: "must-set-up-2fa" });
   await enrol(owner, OWNER);
-  assert.deepEqual(await stateOf(owner), {
+  expect(await stateOf(owner)).toEqual({
     status: "signed-in",
     user: { id, name: "Test", role: "admin" },
+    actor: {
+      userId: id,
+      role: "admin",
+      twoFactorPassed: true,
+      signedInAt: expect.any(Date) as Date,
+    },
   });
 });
 
@@ -69,14 +74,14 @@ test("the owner's password alone signs nobody in; a code or a backup code comple
 
   const withCode = browser(app);
   await signIn(withCode, OWNER);
-  assert.equal(await statusOf(withCode), "signed-out");
+  expect(await statusOf(withCode)).toBe("signed-out");
   await withCode.post("/two-factor/verify-totp", { code: totp(totpURI) });
-  assert.equal(await statusOf(withCode), "signed-in");
+  expect(await statusOf(withCode)).toBe("signed-in");
 
   const withBackupCode = browser(app);
   await signIn(withBackupCode, OWNER);
   await withBackupCode.post("/two-factor/verify-backup-code", { code: backupCodes[0] });
-  assert.equal(await statusOf(withBackupCode), "signed-in");
+  expect(await statusOf(withBackupCode)).toBe("signed-in");
 });
 
 test("a session from before 2FA was set up elsewhere stops counting", async () => {
@@ -84,7 +89,7 @@ test("a session from before 2FA was set up elsewhere stops counting", async () =
   const early = browser(app);
   await signIn(early, OWNER);
   await enrol(browser(app), OWNER);
-  assert.equal(await statusOf(early), "signed-out");
+  expect(await statusOf(early)).toBe("signed-out");
 });
 
 for (const enrolled of [false, true]) {
@@ -102,14 +107,14 @@ for (const enrolled of [false, true]) {
       ...(enrolled ? ["/two-factor/enable", "/two-factor/verify-totp"] : []),
     ]) {
       const { status } = await early.post(path, { password: PASSWORD, name: "Mallory", code: "1" });
-      assert.equal(status, 403, path);
+      expect(status, path).toBe(403);
     }
-    assert.equal((await early.get("/list-sessions")).status, 403);
+    expect((await early.get("/list-sessions")).status).toBe(403);
     if (!enrolled) return;
     const owner = browser(app);
     await signIn(owner, OWNER);
     await owner.post("/two-factor/verify-backup-code", { code: backupCodes[0] });
-    assert.equal(await statusOf(owner), "signed-in", "the saved codes still work");
+    expect(await statusOf(owner), "the saved codes still work").toBe("signed-in");
   });
 }
 
@@ -119,7 +124,7 @@ test("a browser with an outdated session can sign in again with a code", async (
   await signIn(early, OWNER);
   const { totpURI } = await enrol(browser(app), OWNER);
   await signInWithCode(early, totpURI);
-  assert.equal(await statusOf(early), "signed-in");
+  expect(await statusOf(early)).toBe("signed-in");
 });
 
 test("a browser can't mark its own session as having passed 2FA", async () => {
@@ -127,7 +132,7 @@ test("a browser can't mark its own session as having passed 2FA", async () => {
   const owner = browser(app);
   await signIn(owner, OWNER);
   await owner.post("/update-session", { twoFactorPassed: true });
-  assert.equal(await statusOf(owner), "must-set-up-2fa");
+  expect(await statusOf(owner)).toBe("must-set-up-2fa");
 });
 
 test("a device can't be trusted to skip the code", async () => {
@@ -139,9 +144,9 @@ test("a device can't be trusted to skip the code", async () => {
     ["/two-factor/verify-totp", totp(totpURI)],
     ["/two-factor/verify-backup-code", backupCodes[0]],
   ] as const) {
-    assert.equal((await owner.post(path, { code, trustDevice: true })).status, 400);
+    expect((await owner.post(path, { code, trustDevice: true })).status).toBe(400);
   }
-  assert.equal(await statusOf(owner), "signed-out");
+  expect(await statusOf(owner)).toBe("signed-out");
 });
 
 test("the owner can't turn 2FA off, and a member can", async () => {
@@ -150,8 +155,8 @@ test("the owner can't turn 2FA off, and a member can", async () => {
   const [owner, member] = [browser(app), browser(app)];
   await enrol(owner, OWNER);
   await enrol(member, "member@example.com");
-  assert.equal((await owner.post("/two-factor/disable", { password: PASSWORD })).status, 403);
-  assert.equal((await member.post("/two-factor/disable", { password: PASSWORD })).status, 200);
+  expect((await owner.post("/two-factor/disable", { password: PASSWORD })).status).toBe(403);
+  expect((await member.post("/two-factor/disable", { password: PASSWORD })).status).toBe(200);
 });
 
 test("the owner can't sign in through GitHub, which would skip the code", async () => {
@@ -162,8 +167,8 @@ test("the owner can't sign in through GitHub, which would skip the code", async 
   );
   const visitor = browser(app);
   const { location } = await signInWithGitHub(visitor, OWNER);
-  assert.match(location ?? "", /^\/refused\?error=/);
-  assert.equal(await statusOf(visitor), "signed-out");
+  expect(location ?? "").toMatch(/^\/refused\?error=/);
+  expect(await statusOf(visitor)).toBe("signed-out");
 });
 
 test("a ban signs the user out", async () => {
@@ -171,57 +176,57 @@ test("a ban signs the user out", async () => {
   const guest = browser(app);
   await signIn(guest, "guest@example.com");
   await app.DB.exec("UPDATE user SET banned = 1");
-  assert.equal(await statusOf(guest), "signed-out");
+  expect(await statusOf(guest)).toBe("signed-out");
 });
 
 test("the owner is signed out after 12 hours, however active", async () => {
   await addUser(app, hash, OWNER, "admin");
   const start = Date.now();
-  mock.timers.enable({ apis: ["Date"], now: start });
+  vi.useFakeTimers({ toFake: ["Date"], now: start });
   try {
     const { totpURI } = await enrol(browser(app), OWNER);
     const owner = browser(app);
     await signInWithCode(owner, totpURI);
-    mock.timers.setTime(start + 11.9 * HOUR);
+    vi.setSystemTime(start + 11.9 * HOUR);
     await owner.get("/get-session");
-    assert.equal(await statusOf(owner), "signed-in");
-    mock.timers.setTime(start + 12.1 * HOUR);
-    assert.equal(await statusOf(owner), "signed-out");
+    expect(await statusOf(owner)).toBe("signed-in");
+    vi.setSystemTime(start + 12.1 * HOUR);
+    expect(await statusOf(owner)).toBe("signed-out");
   } finally {
-    mock.timers.reset();
+    vi.useRealTimers();
   }
 });
 
 test("a guest stays signed in for 7 days after the last visit", async () => {
   await addUser(app, hash, "guest@example.com");
   const start = Date.now();
-  mock.timers.enable({ apis: ["Date"], now: start });
+  vi.useFakeTimers({ toFake: ["Date"], now: start });
   try {
     const guest = browser(app);
     await signIn(guest, "guest@example.com");
-    mock.timers.setTime(start + 6 * 24 * HOUR);
+    vi.setSystemTime(start + 6 * 24 * HOUR);
     await guest.get("/get-session");
-    mock.timers.setTime(start + 12 * 24 * HOUR);
-    assert.equal(await statusOf(guest), "signed-in");
-    mock.timers.setTime(start + 14 * 24 * HOUR);
-    assert.equal(await statusOf(guest), "signed-out");
+    vi.setSystemTime(start + 12 * 24 * HOUR);
+    expect(await statusOf(guest)).toBe("signed-in");
+    vi.setSystemTime(start + 14 * 24 * HOUR);
+    expect(await statusOf(guest)).toBe("signed-out");
   } finally {
-    mock.timers.reset();
+    vi.useRealTimers();
   }
 });
 
-test("a database error in the check doesn't carry the session token", async (t) => {
+test("a database error in the check doesn't carry the session token", async () => {
   const broken = await startAuth();
-  t.after(() => broken.stop());
+  onTestFinished(() => broken.stop());
   await addUser(broken, hash, "guest@example.com");
   const guest = browser(broken);
   await signIn(guest, "guest@example.com");
   const token = await broken.DB.prepare("SELECT token FROM session").first<string>("token");
   await broken.DB.exec("ALTER TABLE session RENAME TO gone");
-  const lines = captureConsole(t);
+  const lines = captureConsole();
   const error: unknown = await getSignInState(broken.auth, guest.headers()).catch(
     (e: unknown) => e,
   );
-  assert.ok(error instanceof Error);
-  assert.ok(token && !(inspect(error, { depth: 9 }) + lines.join("\n")).includes(token));
+  expect(error instanceof Error).toBeTruthy();
+  expect(token && !(inspect(error, { depth: 9 }) + lines.join("\n")).includes(token)).toBeTruthy();
 });

@@ -1,0 +1,8 @@
+{
+  "errors": {
+    "not_found": "Non trovato.",
+    "sign_in_again": "Accedi di nuovo per farlo. Serve un accesso degli ultimi 15 minuti.",
+    "invalid_input": "Alcuni dati inseriti non sono validi. Controllali e riprova.",
+    "unexpected": "Qualcosa è andato storto. Riprova."
+  }
+}

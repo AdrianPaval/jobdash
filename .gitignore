@@ -23,3 +23,7 @@ next-env.d.ts
 # Local agent tools
 /.claude/
 worker-configuration.d.ts
+
+# Test output
+playwright-report/
+test-results/

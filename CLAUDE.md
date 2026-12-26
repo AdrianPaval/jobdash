@@ -8,9 +8,10 @@ A job-search dashboard on Cloudflare: Next.js 16 through OpenNext (`apps/web`) a
 
 - Logic and queries go in `core`, one folder per feature, behind `core.as(actor)` (users) or `core.system()` (ingest, scripts). Routes and the Workflow stay thin.
 - `db` holds the schema, migrations and client factory only.
-- Apps import `@jobdash/core`, `@jobdash/core/schemas` and `@jobdash/db/client`. Lint enforces it; `tests/import-rules.test.ts` lists the cases.
+- Apps import `@jobdash/core`, `@jobdash/core/schemas` and `@jobdash/db/client`. User-owned tables have one owner module in `core`, and only it imports their schema file. Lint enforces both; `eslint-rules/import-boundaries.test.ts` lists the cases.
 - Web uses `core.system()` for one thing: `/api/health`.
-- `core.as(actor)` and `defineAction` arrive with issue 0.3. From then on, every Server Function is built with `defineAction`.
+- Facades go in `packages/core/src/facades.ts`. Each method checks `can(actor.role, …)`.
+- Every Server Function is `export const name = defineAction({ capability, input, fresh? }, handler)`. Lint refuses any other export.
 
 ## Rules
 
@@ -25,11 +26,20 @@ A job-search dashboard on Cloudflare: Next.js 16 through OpenNext (`apps/web`) a
 
 ## Commands
 
-`pnpm dev`, `pnpm lint`, `pnpm typecheck`, `pnpm test`; one test file: `node --test tests/<name>.test.ts`. After a schema change: `pnpm db:generate --name <what_changed>`, then `pnpm db:migrate:local`. `pnpm db:bootstrap-owner --env local` creates the owner.
+`pnpm dev`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm i18n:check`; one test file: `pnpm test <part of its path>`; one tier: `pnpm test --project workerd|component|node`. Browser tests need `pnpm exec playwright install chromium` once. Journeys: `pnpm e2e:build`, then `pnpm e2e` (Linux or WSL). After a schema change: `pnpm db:generate --name <what_changed>`, then `pnpm db:migrate:local`. `pnpm db:bootstrap-owner --env local` creates the owner.
 
 ## Tests
 
-Confirm a ticket's seams with the owner, then write the test first. Tests sit at the seam and take expected values from ADRs or literals. `tests/` runs on Node's test runner; `tests/support/test-auth.ts` gives a migrated in-memory D1 and a browser with cookies. Issue 0.3 adds the Vitest and Playwright tiers of ADR 0024.
+Confirm a ticket's seams with the owner, then write the test first. Tests sit next to the code, at the seam, and take expected values from ADRs or literals (ADR 0024).
+
+- `packages/*` and `apps/ingest`, `*.test.ts`: workerd with real D1 and R2, through `testCore(env)` from `@jobdash/core/testing`. No inline snapshots.
+- `apps/web/src/{features,ui}`, `*.test.tsx`: components in Chromium.
+- `apps/web/src/server`, `scripts`, `eslint-rules`, `*.test.ts`: Node.
+- `apps/web/e2e/journeys`, `*.spec.ts`: the built app, in English and Italian. Import `test` from `e2e/fixtures.ts`: it fails on a CSP violation or a request to the internet. `signInAs(role)` skips the sign-in pages.
+
+In the workerd tier, create rows with the factories and assert only on those; never `reset()`. Mock only `clock`, `ids`, the AI models, and `fetch` through MSW. Every facade method needs a case in `packages/core/src/isolation.test.ts`, or the type check fails.
+
+`*.e2e.ts` files are routes only in an `E2E=1` build. `pnpm check:bundle` proves that the deployed build has none.
 
 ## Gotchas
 

@@ -1,6 +1,6 @@
 # 0022. Module boundaries and folder layout: feature modules in a shared `core`, a scoped data-access entry, thin apps
 
-- Status: Accepted, pending verification in Phase 0 (extended by [0026](0026-cv-content-schema-cloning-and-active-cv.md): table ownership, `user_pref` in `account`, memoised active CV profile, cross-module statement builders; extended by [0027](0027-ai-feature-catalogue-and-guardrails.md): `core/ai` owns `ai_result`, `Proposal` and `checkGrounding`; per-task prompt constants; amended by [0028](0028-cv-import-pipeline.md): import in two requests, `defineRoute`)
+- Status: Accepted (verified 2026-12-26; extended by [0026](0026-cv-content-schema-cloning-and-active-cv.md): table ownership, `user_pref` in `account`, memoised active CV profile, cross-module statement builders; extended by [0027](0027-ai-feature-catalogue-and-guardrails.md): `core/ai` owns `ai_result`, `Proposal` and `checkGrounding`; per-task prompt constants; amended by [0028](0028-cv-import-pipeline.md): import in two requests, `defineRoute`)
 - Date: 2026-12-23
 - Amends: [0009](0009-monorepo-pnpm-workspaces.md) (adds `packages/core`; `db` narrows to persistence plumbing)
 
@@ -31,7 +31,7 @@ apps/ingest┘
 
   | Module | Hides |
   |---|---|
-  | `access` | the capability map (`createAccessControl` from `better-auth/plugins/access`), `can(actor, capability)`, the fresh-session rule |
+  | `access` | the capability map (`createAccessControl` from `better-auth/plugins/access`), `can(role, capability)`, the fresh-session rule |
   | `invites` | code normalization and SHA-256 hashing, the conditional-UPDATE claim, release, reconcile, derived invite status |
   | `jobs` | search (FTS + Remote/Italy flags + pagination), job detail, attribution, closed-job visibility for the user's own applications |
   | `skills` | match keys, alias lookup, autocomplete over EN/IT labels, the review queue, `localized(row, locale)` |
@@ -47,7 +47,7 @@ apps/ingest┘
 ### The entry point: `createCore(deps)`
 
 - `createCore(deps)` builds the core once per request (web) or per Workflow step (ingest). It has exactly two ways in:
-  - **`core.as(actor)`** returns the user-facing facades (`.jobs`, `.cv`, `.applications`, `.insights`, `.scoring`, `.account`, `.ai`, and `.admin.*` for owner surfaces). Every facade method checks `can(actor, …)` and adds the actor's `user_id` to every user-owned query.
+  - **`core.as(actor)`** returns the user-facing facades (`.jobs`, `.cv`, `.applications`, `.insights`, `.scoring`, `.account`, `.ai`, and `.admin.*` for owner surfaces). Every facade method checks `can(actor.role, …)` and adds the actor's `user_id` to every user-owned query.
   - **`core.system()`** returns system-only operations (`.ingest.*`, extraction, aggregation). Only the ingest Worker and the scripts use it, plus web's `/api/health`, which has no user (2026-12-25).
 - An **actor** is a verified session: user ID, role, whether 2FA passed, and sign-in time (for the 15-minute fresh-session rule). `web/src/server/get-actor.ts` builds it from Better Auth's session.
 - Without an actor there is no facade, so a page or Server Function that skips authorization **fails to type-check**. It can't quietly read unscoped data. This is ADR 0021's authoritative data-level check, built into the interface.
@@ -104,7 +104,7 @@ messages/en.json, messages/it.json
   ```ts
   defineAction({ capability, input: zodSchema, fresh?: true }, async (core, input) => …)
   ```
-  It resolves the actor, answers a generic "not found" without the capability, enforces the fresh session when asked, parses the input, calls the handler with a scoped core, and maps the outcome to an `ActionResult`. A custom ESLint rule fails CI when a `"use server"` file exports anything not built with `defineAction`. The facades check the capability a second time.
+  It resolves the actor, answers a generic "not found" without the capability, enforces the fresh session when asked ("sign in again"), parses the input, calls the handler with a scoped core, and maps the outcome to an `ActionResult`. A custom ESLint rule fails CI when a `"use server"` file exports anything not built with `defineAction`. The facades check the capability a second time.
 - The Better Auth instance lives in `server/auth/`. Its hooks (`hooks.before`, `databaseHooks.user.create.before/after`) stay thin and call `core/invites` and `core/access`.
 - **CV export** runs client-side (0005): `@react-pdf/renderer` templates in `features/cv/pdf/`, typed by `CvContent` from `@jobdash/core/schemas`. **CV import** ([0028](0028-cv-import-pipeline.md)) is two calls: `core.as(actor).cv.importFile(file)` checks the file, records `cv_import` and saves the original to R2; `cv.readImport(id, …)` extracts the text, calls `ai.generate` and saves the draft. Both are route handlers built with `defineRoute` (the checks of `defineAction` plus a same-origin check), because Server Functions cap bodies at 1 MB and run one at a time per tab. Nothing is saved as a CV until the user confirms.
 
@@ -136,7 +136,7 @@ messages/en.json, messages/it.json
   - **AI outputs:** next to their prompt.
   - **Environment variables:** one `src/env.ts` per app, parsed at startup. Binding types come from `wrangler types`.
 - **Import rules, enforced three ways:**
-  1. **`package.json` `exports` maps.** `core` exposes only `.` (`createCore` and types), `./schemas` (client-safe) and `./testing` (clock and id fakes, seed helpers). `db` exposes `./client`, `./schema` and `./migrations`. Deep imports don't resolve.
+  1. **`package.json` `exports` maps.** `core` exposes only `.` (`createCore` and types), `./schemas` (client-safe) and `./testing` (clock and id fakes, seed helpers). `db` exposes `./client` and one entry per schema module, such as `./schema/auth` (2026-12-26: no `./schema` barrel, so the import says whose tables are used). Deep imports don't resolve.
   2. **ESLint `jobdash/import-boundaries`** (2026-12-25: our own small rule, because `no-restricted-imports` misses dynamic imports and relative paths into another workspace):
      - `apps/*` can't import `drizzle-orm` or `@jobdash/db/schema`;
      - `"use client"` files and `components/` can import only `@jobdash/core/schemas` and types;
@@ -191,4 +191,7 @@ messages/en.json, messages/it.json
 - **To verify in Phase 0:**
   - ~~the cross-script Workflow binding works in local dev with both Workers running~~ **Yes** (2026-12-25): two processes, with `wrangler dev` for ingest and either `next dev` or `wrangler dev` for web. A run started from web completed in ingest;
   - ~~preview `web` binds to a separately named preview ingest Workflow~~ **Yes** (2026-12-25), see [0010](0010-environments.md);
-  - the `defineAction` ESLint rule handles Next.js 16's `"use server"` file shapes.
+  - ~~the `defineAction` ESLint rule handles Next.js 16's `"use server"` file shapes~~ **Yes** (2026-12-26). The rule was compared with a real `next build` on every shape:
+    - The build already refuses classes, plain constants, re-exports, `export *` and sync functions.
+    - It accepts function and arrow exports, lists and renames, defaults, destructuring, `export let`, and functions with their own `"use server"`. The rule refuses all of these unless the export is `const name = defineAction(…)`.
+- **Built 2026-12-26:** `Deps` holds `db`, `files`, `clock` and `ids`. `limiter` and `models` join it with the first AI ticket. `core.as(actor)` returns no facades until issue 1.2.
