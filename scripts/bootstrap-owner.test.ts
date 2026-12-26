@@ -1,10 +1,10 @@
-import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { browser, startAuth, type TestAuth } from "../apps/web/src/server/auth/testing/test-auth";
 import { signIn } from "../apps/web/src/server/auth/testing/users";
+import { runScript } from "./testing/run-script";
 
 const EMAIL = "Owner@Example.com";
 const PASSWORD = "a-long-enough-password";
@@ -20,16 +20,8 @@ afterAll(async () => {
 });
 
 /** Runs the real command, answering its questions through stdin. */
-function bootstrap(answers: string[], args = ["--env", "local", "--persist-to", folder]) {
-  return new Promise<{ code: number | null; output: string }>((done) => {
-    const child = spawn(process.execPath, ["scripts/bootstrap-owner.ts", ...args]);
-    let output = "";
-    child.stdout.on("data", (chunk) => (output += chunk));
-    child.stderr.on("data", (chunk) => (output += chunk));
-    child.on("close", (code) => done({ code, output }));
-    child.stdin.end(answers.join("\n") + "\n");
-  });
-}
+const bootstrap = (answers: string[], args = ["--env", "local", "--persist-to", folder]) =>
+  runScript("bootstrap-owner.ts", args, { input: answers.join("\n") + "\n" });
 const countUsers = () => app.DB.prepare("SELECT count(*) AS n FROM user").first<number>("n");
 
 test("creates the one owner, who can sign in, and refuses a second", async () => {

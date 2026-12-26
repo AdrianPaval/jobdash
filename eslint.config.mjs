@@ -33,7 +33,7 @@ export default defineConfig(
     settings: { next: { rootDir: "apps/web" } },
   },
   {
-    files: ["{apps,packages}/**/*.{ts,tsx}"],
+    files: ["{apps,packages}/**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"],
     plugins: {
       jobdash: {
         rules: { "define-action": defineAction, "import-boundaries": importBoundaries },

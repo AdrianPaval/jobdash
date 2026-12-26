@@ -360,7 +360,6 @@ Sources: [protected branches](https://docs.github.com/en/repositories/configurin
 - **Coverage badge (our design, UNVERIFIED):** a job on `main` writes a small SVG and pushes it to a separate `badges` branch with `contents: write`. The README shows it from there. Pushing it to `main` would hit the protection rules.
 
 ## Still to check
-- The harness with the real OpenNext build, on Linux CI and Node 24.
 - That Better Auth accepts the harness origin after `update()`, with cookies from `getCookies()`.
 - Why Turbopack fails on a re-exported import. No matching issue was found. The lint rule avoids it either way.
 - Time and memory of one harness per Playwright worker.

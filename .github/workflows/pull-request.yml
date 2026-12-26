@@ -63,7 +63,9 @@ jobs:
       - run: pnpm e2e:build
       - name: The bundle check finds the test-only route in this build
         run: |
-          if pnpm check:bundle; then
+          output="$(pnpm check:bundle 2>&1 || true)"
+          echo "$output"
+          if ! grep -q "Test-only code in this build" <<< "$output"; then
             echo "::error::check:bundle no longer sees the test-only route, so it proves nothing"
             exit 1
           fi

@@ -1,3 +1,4 @@
+import type { Role } from "@jobdash/core";
 import { TOTP, URI } from "otpauth";
 
 /** The code an authenticator app shows now for an `otpauth://` address. */
@@ -14,7 +15,7 @@ export async function addUser(
   { DB }: { DB: D1Database },
   passwordHash: string,
   email: string,
-  role: "admin" | "member" | "user" = "user",
+  role: Role = "user",
 ) {
   const id = `id-of-${email}`;
   const now = Date.now();

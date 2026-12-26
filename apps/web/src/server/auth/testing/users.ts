@@ -1,5 +1,6 @@
 import { inspect } from "node:util";
 import { expect, onTestFinished, vi } from "vitest";
+import { network } from "../../../../../../testing/no-internet";
 import { PASSWORD, totp } from "./accounts";
 import { fakeGitHub } from "./fake-github";
 import type { Browser, TestAuth } from "./test-auth";
@@ -14,7 +15,7 @@ export const signIn = (visitor: Browser, email: string, password = PASSWORD) =>
 
 /** Goes to GitHub and back, and returns where the browser lands. */
 export async function signInWithGitHub(visitor: Browser, email: string) {
-  const restore = fakeGitHub(email);
+  network.use(...fakeGitHub(email));
   try {
     const start = await visitor.post("/sign-in/social", {
       provider: "github",
@@ -26,7 +27,7 @@ export async function signInWithGitHub(visitor: Browser, email: string) {
     const state = new URL(url).searchParams.get("state") ?? "";
     return await visitor.get(`/callback/github?code=test&state=${encodeURIComponent(state)}`);
   } finally {
-    restore();
+    network.resetHandlers();
   }
 }
 

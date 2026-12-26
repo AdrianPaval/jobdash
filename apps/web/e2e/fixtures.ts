@@ -20,8 +20,13 @@ type TestFixtures = {
   signInAs: (role: Role) => Promise<void>;
   /** The one owner, with a password and no 2FA yet. */
   owner: { email: string; password: string };
+  /** What the Content Security Policy blocked so far. */
+  violations: string[];
   noSurprises: undefined;
 };
+
+/** There is only ever one owner. */
+const removeOwner = ({ DB }: App) => DB.exec("DELETE FROM user WHERE role = 'admin'");
 
 export const test = base.extend<TestFixtures, WorkerFixtures>({
   app: [
@@ -52,8 +57,7 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
 
   signInAs: async ({ page, app }, use) => {
     await use(async (role) => {
-      // There is only ever one owner.
-      if (role === "admin") await app.DB.exec("DELETE FROM user WHERE role = 'admin'");
+      if (role === "admin") await removeOwner(app);
       const answer = await page.request.post("/api/test/sign-in", { data: { role } });
       expect(answer.status()).toBe(204);
     });
@@ -61,14 +65,15 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
 
   owner: async ({ app }, use) => {
     const email = "owner@example.com";
-    await app.DB.exec("DELETE FROM user WHERE role = 'admin'");
+    await removeOwner(app);
     await addUser(app, await hashPassword(PASSWORD), email, "admin");
     await use({ email, password: PASSWORD });
   },
 
+  violations: async ({ context }, use) => use(await watchCsp(context)),
+
   noSurprises: [
-    async ({ context }, use) => {
-      const violations = await watchCsp(context);
+    async ({ violations }, use) => {
       refusedRequests.length = 0;
       await use(undefined);
       expect(violations, "blocked by the Content Security Policy").toEqual([]);

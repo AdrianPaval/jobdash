@@ -32,6 +32,10 @@ const REFUSED: [string, string][] = [
     `"use server";\nimport { defineAction } from "./mine";\nexport const save = ${BUILT};`,
   ],
   [
+    "a defineAction from a folder named like ours",
+    `"use server";\nimport { defineAction } from "./server/define-action";\nexport const save = ${BUILT};`,
+  ],
+  [
     "another import renamed to it",
     `"use server";\nimport { x as defineAction } from "@/server/define-action";\nexport const save = ${BUILT};`,
   ],
@@ -51,6 +55,15 @@ test.each(REFUSED)("refuses %s", async (_what, code) => {
   expect(await refuses(code)).toBe(true);
 });
 
+test.each(["js", "jsx", "mjs", "mts", "tsx"])(
+  "refuses a bare function in actions.%s",
+  async (type) => {
+    const file = `apps/web/src/features/jobs/actions.${type}`;
+    const code = `"use server";\nexport async function save() {}`;
+    expect(await isRefusedBy("jobdash/define-action", file, code)).toBe(true);
+  },
+);
+
 const ALLOWED: [string, string][] = [
   ["a built action", `${FILE}export const save = ${BUILT};`],
   ["built actions in a list", `${FILE}const save = ${BUILT};\nexport { save, save as store };`],
@@ -58,6 +71,10 @@ const ALLOWED: [string, string][] = [
   [
     "defineAction under another name",
     `"use server";\nimport { defineAction as define } from "@/server/define-action";\nexport const save = define({}, handler);`,
+  ],
+  [
+    "defineAction by its relative path",
+    `"use server";\nimport { defineAction } from "../../server/define-action";\nexport const save = ${BUILT};`,
   ],
   [
     "types",

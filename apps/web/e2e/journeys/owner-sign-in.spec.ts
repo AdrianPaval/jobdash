@@ -41,6 +41,7 @@ test("the owner sets up two-factor authentication, then signs in with a code", a
   await expect(page).toHaveURL("/sign-in");
   await enterPassword(owner.password);
   await expect(page.getByText(messages.codeHelp)).toBeVisible();
+  await expectAccessible(page);
   // In a second tab, because a fourth password would meet the sign-in limit.
   const secondTab = await context.newPage();
   await secondTab.goto("/jobs");

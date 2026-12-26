@@ -15,7 +15,7 @@ const bodySchema = z.object({ role: roleSchema });
  */
 export async function POST(request: Request) {
   const { APP_ENV, BETTER_AUTH_SECRET: secret } = getEnv();
-  if (APP_ENV !== "local") throw new Error("jobdash-test-only");
+  if (APP_ENV !== "local") return new Response("jobdash-test-only", { status: 404 });
   const { role } = bodySchema.parse(await request.json());
   const deps = getDeps();
   const { id: userId } = await makeUser(deps, { role });

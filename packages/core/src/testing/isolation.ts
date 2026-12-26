@@ -6,7 +6,12 @@ import type { TestCore } from "./test-core";
  */
 export type IsolationCase = (world: TestCore) => Promise<void>;
 
-/** One case per method of every facade. A missing one is a type error (ADR 0024). */
+/**
+ * One case per method of every facade, however deep, such as `admin.invites.create`. A missing one
+ * is a type error (ADR 0024).
+ */
 export type IsolationMap<Facades> = {
-  [Facade in keyof Facades]: { [Method in keyof Facades[Facade]]: IsolationCase };
+  [Key in keyof Facades]: Facades[Key] extends (...args: never[]) => unknown
+    ? IsolationCase
+    : IsolationMap<Facades[Key]>;
 };

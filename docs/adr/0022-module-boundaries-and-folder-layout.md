@@ -31,7 +31,7 @@ apps/ingest┘
 
   | Module | Hides |
   |---|---|
-  | `access` | the capability map (`createAccessControl` from `better-auth/plugins/access`), `can(actor, capability)`, the fresh-session rule |
+  | `access` | the capability map (`createAccessControl` from `better-auth/plugins/access`), `can(role, capability)`, the fresh-session rule |
   | `invites` | code normalization and SHA-256 hashing, the conditional-UPDATE claim, release, reconcile, derived invite status |
   | `jobs` | search (FTS + Remote/Italy flags + pagination), job detail, attribution, closed-job visibility for the user's own applications |
   | `skills` | match keys, alias lookup, autocomplete over EN/IT labels, the review queue, `localized(row, locale)` |
@@ -47,7 +47,7 @@ apps/ingest┘
 ### The entry point: `createCore(deps)`
 
 - `createCore(deps)` builds the core once per request (web) or per Workflow step (ingest). It has exactly two ways in:
-  - **`core.as(actor)`** returns the user-facing facades (`.jobs`, `.cv`, `.applications`, `.insights`, `.scoring`, `.account`, `.ai`, and `.admin.*` for owner surfaces). Every facade method checks `can(actor, …)` and adds the actor's `user_id` to every user-owned query.
+  - **`core.as(actor)`** returns the user-facing facades (`.jobs`, `.cv`, `.applications`, `.insights`, `.scoring`, `.account`, `.ai`, and `.admin.*` for owner surfaces). Every facade method checks `can(actor.role, …)` and adds the actor's `user_id` to every user-owned query.
   - **`core.system()`** returns system-only operations (`.ingest.*`, extraction, aggregation). Only the ingest Worker and the scripts use it, plus web's `/api/health`, which has no user (2026-12-25).
 - An **actor** is a verified session: user ID, role, whether 2FA passed, and sign-in time (for the 15-minute fresh-session rule). `web/src/server/get-actor.ts` builds it from Better Auth's session.
 - Without an actor there is no facade, so a page or Server Function that skips authorization **fails to type-check**. It can't quietly read unscoped data. This is ADR 0021's authoritative data-level check, built into the interface.

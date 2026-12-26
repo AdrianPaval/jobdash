@@ -1,3 +1,7 @@
+import { dirname, resolve } from "node:path";
+
+const BUILDER = resolve(import.meta.dirname, "../apps/web/src/server/define-action");
+
 const isServerDirective = (node) => node.directive === "use server";
 const TYPES = new Set(["TSTypeAliasDeclaration", "TSInterfaceDeclaration"]);
 
@@ -27,14 +31,13 @@ export const defineAction = {
     };
     if (!program.body.some(isServerDirective)) return inlineChecks;
 
+    const isBuilder = (specifier) =>
+      specifier === "@/server/define-action" ||
+      (specifier.startsWith(".") && resolve(dirname(context.filename), specifier) === BUILDER);
     /** The local names of the real defineAction. */
     const builders = new Set(
       program.body
-        .filter(
-          (node) =>
-            node.type === "ImportDeclaration" &&
-            /(^|\/)server\/define-action$/.test(node.source.value),
-        )
+        .filter((node) => node.type === "ImportDeclaration" && isBuilder(node.source.value))
         .flatMap((node) => node.specifiers)
         .filter((specifier) => specifier.imported?.name === "defineAction")
         .map((specifier) => specifier.local.name),

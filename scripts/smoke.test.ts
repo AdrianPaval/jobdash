@@ -1,7 +1,7 @@
-import { spawn } from "node:child_process";
 import { createServer, type RequestListener } from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, test } from "vitest";
+import { runScript } from "./testing/run-script";
 
 // The headers ADR 0015 asks for, written out by hand.
 const GOOD_HEADERS = {
@@ -20,15 +20,7 @@ async function smoke(site: RequestListener, env: Record<string, string> = {}) {
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   try {
-    return await new Promise<{ code: number | null; output: string }>((done) => {
-      const child = spawn(process.execPath, ["scripts/smoke.ts", url], {
-        env: { ...process.env, ...env },
-      });
-      let output = "";
-      child.stdout.on("data", (chunk) => (output += chunk));
-      child.stderr.on("data", (chunk) => (output += chunk));
-      child.on("close", (code) => done({ code, output }));
-    });
+    return await runScript("smoke.ts", [url], { env });
   } finally {
     server.close();
   }

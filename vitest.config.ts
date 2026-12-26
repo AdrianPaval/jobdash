@@ -1,9 +1,10 @@
+import { resolve } from "node:path";
 import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
 import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vitest/config";
 import { NO_INTERNET_ARGS } from "./testing/no-internet-browser.ts";
 
-const src = (path: string) => new URL(path, import.meta.url).pathname.replace(/^\/(\w:)/, "$1");
+const fromRoot = (path: string) => resolve(import.meta.dirname, path);
 
 /** The three Vitest tiers of ADR 0024. A test's place and suffix decide where it runs. */
 export default defineConfig({
@@ -22,7 +23,9 @@ export default defineConfig({
               compatibilityFlags: ["nodejs_compat"],
               d1Databases: ["DB"],
               r2Buckets: ["FILES"],
-              bindings: { TEST_MIGRATIONS: await readD1Migrations(src("packages/db/migrations")) },
+              bindings: {
+                TEST_MIGRATIONS: await readD1Migrations(fromRoot("packages/db/migrations")),
+              },
               outboundService: ({ url }: { url: string }) => {
                 throw new Error(`A test tried to reach the internet: ${url}`);
               },
@@ -50,7 +53,10 @@ export default defineConfig({
       },
       {
         resolve: {
-          alias: { "@/": src("apps/web/src/"), "server-only": src("testing/server-only.ts") },
+          alias: {
+            "@": fromRoot("apps/web/src"),
+            "server-only": fromRoot("testing/server-only.ts"),
+          },
         },
         test: {
           name: "node",

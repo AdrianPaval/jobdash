@@ -19,10 +19,11 @@ export async function getSignInState(auth: Auth, headers: Headers) {
   const { user, session } = found;
   const role = roleSchema.parse(user.role);
   const twoFactorPassed = session.twoFactorPassed === true;
-  if (role === "admin" && !twoFactorPassed) {
-    // With 2FA set up, a session without it dates from before: they must sign in again.
-    return { status: user.twoFactorEnabled ? "signed-out" : "must-set-up-2fa" } as const;
-  }
-  const actor = { userId: user.id, role, twoFactorPassed, signedInAt: session.createdAt } as Actor;
+  const who = { userId: user.id, signedInAt: session.createdAt };
+  let actor: Actor;
+  if (role !== "admin") actor = { ...who, role, twoFactorPassed };
+  else if (twoFactorPassed) actor = { ...who, role, twoFactorPassed };
+  // With 2FA set up, a session without it dates from before: they must sign in again.
+  else return { status: user.twoFactorEnabled ? "signed-out" : "must-set-up-2fa" } as const;
   return { status: "signed-in", user: { id: user.id, name: user.name, role }, actor } as const;
 }

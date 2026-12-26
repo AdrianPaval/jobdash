@@ -26,6 +26,6 @@ function percent(files: Counts[], kind: (typeof KINDS)[number]) {
 }
 
 console.log(`### Test coverage\n\n| Workspace | ${KINDS.join(" | ")} |\n|---|---|---|---|---|`);
-for (const [name, files] of [...workspaces].sort(([a], [b]) => b.localeCompare(a)).reverse())
+for (const [name, files] of [...workspaces].sort(([a], [b]) => a.localeCompare(b)))
   console.log(`| ${name} | ${KINDS.map((kind) => percent(files, kind)).join(" | ")} |`);
 console.log("\nVitest only: the journeys aren't counted. No threshold gates a merge (ADR 0024).");

@@ -16,11 +16,11 @@ test("a run started from web completes in the ingest Worker", async ({ request }
     .toMatchObject({ status: "complete", output: { environment: "local" } });
 });
 
-test("a Content Security Policy violation fails a journey", async ({ page }) => {
-  test.fail(); // passes only if the check at the end of every journey fails
+test("a Content Security Policy violation fails a journey", async ({ page, violations }) => {
   await page.goto("/");
   await page.evaluate(() => {
     document.body.insertAdjacentHTML("beforeend", '<img src="https://blocked.example/x.png">');
   });
-  await page.waitForTimeout(500);
+  await expect.poll(() => violations).toEqual(["img-src blocked https://blocked.example/x.png"]);
+  test.fail(); // from here on, only the check at the end of every journey can fail
 });

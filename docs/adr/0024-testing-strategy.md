@@ -30,8 +30,8 @@ Decided in [Decide the testing strategy](../planning/issues/21-testing-strategy.
 |---|---|---|---|
 | **Workerd** | `*.test.ts` in `packages/core`, `packages/db`, `apps/ingest` | `@cloudflare/vitest-plugin`, real Miniflare D1/R2/rate limiter | all business rules, including pure ones (scoring, fingerprints, close detection), every facade and `core.system()` operation, adapters, the Workflow |
 | **Component** | `*.test.tsx` in `apps/web/src/features/**`, `apps/web/src/ui/` | Vitest **browser mode** (Chromium, `vitest-browser-react`) | client components and the shared `ui/` primitives, including `axe.run(container)` |
-| **Node (thin web server code)** | `*.test.ts` in `apps/web/src/server/`, `scripts/` and `eslint-rules/` (2026-12-26) | Vitest in Node, faked `getCloudflareContext()` | `defineAction`, `get-actor`, the Better Auth hooks' wiring |
-| **Journey** | `apps/web/e2e/*.spec.ts` | Playwright against the built app | pages, auth flows, a11y, i18n, headers/CSP |
+| **Node (thin web server code)** | `*.test.ts` in `apps/web/src/server/`, `scripts/` and `eslint-rules/` (2026-12-26) | Vitest in Node, faked `getCloudflareContext()` and `next/headers` | `defineAction`, `get-actor`, the Better Auth hooks' wiring |
+| **Journey** | `apps/web/e2e/journeys/*.spec.ts`; the preview smoke is in `e2e/smoke/` | Playwright against the built app | pages, auth flows, a11y, i18n, headers/CSP |
 
 - One root `vitest.config.ts` lists the three Vitest projects. Tests sit next to their code. Route files and pages get no unit tests; journeys cover them.
 - **Vitest 5.1.x, pinned exactly**, with Node 24.15+ (CI and `.nvmrc`). Inline snapshots are **banned in the workerd tier by a lint rule** until workers-sdk #17153 is fixed. If #16252 (a CommonJS dependency loaded as ESM) hits, use `deps.optimizer` first and fall back to Vitest 4.1.12 only if that fails.
@@ -220,4 +220,4 @@ Details and sources: [research for build 0.3](../planning/research/build-0.3-tes
 - **Better Auth's hashing, its Drizzle adapter and `testUtils()` work in the workerd pool.** The auth tests stay in the Node project, next to the code in `apps/web`.
 - **`pageExtensions` keeps the test route out of a normal build:** `route.e2e.ts` is a route only when `E2E=1`. It also answers 404 unless `APP_ENV` is `local`.
 - The journeys meet the real sign-in rate limit. A journey that needs many sign-ins uses `signInAs`; the limit is never loosened for tests.
-- **Not here yet:** `buildFixtureCatalog`, `db:seed`, `@msw/cloudflare` and the first adapter fixtures come with issue 1.2. So does the preview smoke's sign-in as the seeded owner and guest: until then the browser smoke checks the sign-in page, a refused password and the headers. The coverage summary is in the CI job summary; the README badge is not built.
+- **Not here yet:** `buildFixtureCatalog`, `db:seed`, `@msw/cloudflare` and the first adapter fixtures come with issue 1.2. So does the preview smoke's sign-in as the seeded owner and guest: until then the browser smoke checks the sign-in page, a refused password and the security policy, and `pnpm smoke` checks the headers. The coverage summary is in the CI job summary; the README badge is not built. The matching map for owner-only facades comes with the first of them.
