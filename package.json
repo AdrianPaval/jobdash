@@ -17,18 +17,22 @@
     "smoke": "node scripts/smoke.ts",
     "db:generate": "pnpm --filter @jobdash/db generate",
     "db:migrate:local": "wrangler d1 migrations apply DB --local -c apps/web/wrangler.jsonc --persist-to .wrangler/state",
+    "db:bootstrap-owner": "node scripts/bootstrap-owner.ts",
     "feeds:dump": "node scripts/dump-feeds.ts"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "5.20261223.1",
     "@eslint/js": "10.0.1",
     "@next/eslint-plugin-next": "16.5.3",
     "@types/node": "24.19.5",
+    "better-auth": "1.7.32",
     "eslint": "10.17.0",
     "eslint-config-prettier": "10.2.0",
     "eslint-plugin-react-hooks": "7.1.1",
     "prettier": "3.10.3",
     "typescript": "6.0.3",
     "typescript-eslint": "8.77.0",
-    "wrangler": "4.177.0"
+    "wrangler": "4.177.0",
+    "zod": "4.6.7"
   }
 }

@@ -4,7 +4,7 @@
  * SMOKE_ATTEMPTS and SMOKE_DELAY_MS allow for a new deploy that isn't live everywhere yet.
  * CF_ACCESS_CLIENT_ID and CF_ACCESS_CLIENT_SECRET let it through Cloudflare Access.
  */
-const PATHS = ["/", "/api/health"];
+const PATHS = ["/", "/sign-in", "/api/health"];
 
 /** Every header ADR 0015 requires, with what its value must contain. */
 const REQUIRED_HEADERS: Record<string, RegExp[]> = {

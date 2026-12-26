@@ -19,16 +19,17 @@ A job-search dashboard on Cloudflare: Next.js 16 through OpenNext (`apps/web`) a
 - Time comes from the injected `clock`, never SQL's `CURRENT_TIMESTAMP`.
 - Create clients per request: a Worker can't share I/O between requests.
 - Migrations only expand; a drop or rename waits for a later deploy (ADR 0012).
+- Every auth request goes through `handleAuthRequest`, and pages ask `requireSignedIn()` who is signed in. Better Auth's own errors hold emails and tokens: log them only through `safe-log.ts`.
 - The displayed name lives in `apps/web/src/brand.ts`, the public address in `APP_URL` in `apps/web/wrangler.jsonc`.
 - The repo is public, CI logs included. CONTRIBUTING.md lists what never enters it. `wrangler preview --json` prints the account owner's email: pipe it, never print it.
 
 ## Commands
 
-`pnpm dev`, `pnpm lint`, `pnpm typecheck`, `pnpm test`; one test file: `node --test tests/<name>.test.ts`. After a schema change: `pnpm db:generate --name <what_changed>`, then `pnpm db:migrate:local`.
+`pnpm dev`, `pnpm lint`, `pnpm typecheck`, `pnpm test`; one test file: `node --test tests/<name>.test.ts`. After a schema change: `pnpm db:generate --name <what_changed>`, then `pnpm db:migrate:local`. `pnpm db:bootstrap-owner --env local` creates the owner.
 
 ## Tests
 
-Confirm a ticket's seams with the owner, then write the test first. Tests sit at the seam and take expected values from ADRs or literals. `tests/` runs on Node's test runner; issue 0.3 adds the Vitest and Playwright tiers of ADR 0024.
+Confirm a ticket's seams with the owner, then write the test first. Tests sit at the seam and take expected values from ADRs or literals. `tests/` runs on Node's test runner; `tests/support/test-auth.ts` gives a migrated in-memory D1 and a browser with cookies. Issue 0.3 adds the Vitest and Playwright tiers of ADR 0024.
 
 ## Gotchas
 
