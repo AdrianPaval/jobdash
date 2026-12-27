@@ -22,7 +22,8 @@ const OWNERS = new Map([
   ["cv", ["cv"]],
   ["ingest", ["health", "ingest", "jobs", "sources"]],
   ["job-fts", ["jobs"]],
-  ["jobs", ["ingest", "jobs", "sources"]],
+  ["jobs", ["ingest", "jobs", "scoring", "skills", "sources"]],
+  ["skills", ["ingest", "jobs", "scoring", "skills"]],
 ]);
 
 const ONLY_TESTS = "Only tests import this.";
@@ -42,7 +43,7 @@ const REFUSED_EVERYWHERE = [
     "Import from @jobdash/core or @jobdash/core/schemas, never from inside the package.",
   ],
   [
-    /^@jobdash\/db(?!\/(client|schema\/[\w-]+)$)/,
+    /^@jobdash\/db(?!\/(client|seed|schema\/[\w-]+)$)/,
     "Import from @jobdash/db/client or one file of @jobdash/db/schema/, never from inside the package.",
   ],
 ];

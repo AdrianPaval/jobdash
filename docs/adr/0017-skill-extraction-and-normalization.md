@@ -1,6 +1,6 @@
 # 0017. Skills: curated taxonomy, dictionary + batch LLM extraction, one alias table for EN/IT
 
-- Status: Accepted, pending verification in later build tickets (2026-12-25: the eval set is rewritten text, per [Decide the final phased ticket breakdown](../planning/issues/35-final-phased-breakdown.md))
+- Status: Accepted, pending verification in later build tickets (2026-12-27: the LLM step is postponed and the dictionary's result is final until then, see Built; 2026-12-25: the eval set is rewritten text, per [Decide the final phased ticket breakdown](../planning/issues/35-final-phased-breakdown.md))
 - Date: 2026-12-23
 
 ## Context
@@ -23,11 +23,11 @@ Source: [research 05](../planning/research/05-skill-extraction-taxonomy.md). Als
   - a hand-curated tech list.
 - Each skill has `label_en`, `label_it`, an optional `esco_uri` and one **category** from a fixed enum: programming language, framework/library, cloud/platform, database, tool, practice/methodology, domain knowledge, soft skill, spoken language. ESCO's hierarchy is not imported.
 - The taxonomy carries a version, including the ESCO version it was seeded from.
-- The About/privacy page shows the attributions: "This service uses the ESCO classification of the European Commission" (marked as modified) and USDOL/ETA O*NET (CC BY 4.0).
+- The Data sources page shows the attributions (2026-12-27; About doesn't exist yet): "This service uses the ESCO classification of the European Commission" (marked as modified) and USDOL/ETA O*NET (CC BY 4.0).
 
 ### EN/IT synonyms: one alias table
 - `skill_alias`: alias → skill_id, with `lang` (en | it | null) and `origin` (esco | onet | curated | owner).
-- **Match key:** lowercase, diacritics stripped, punctuation and whitespace collapsed ("Node.js", "NodeJS" and "node js" all become `nodejs`).
+- **Match key:** lowercase, diacritics stripped, punctuation and whitespace collapsed ("Node.js", "NodeJS" and "node js" all become `nodejs`). `#`, `++` and the dot of ".NET" stay (2026-12-27): without them C, C# and C++ would be one skill, and .NET the word "net".
 - Italian inflections are covered by plural and variant aliases plus the LLM. No stemmer.
 - **Ambiguous short aliases** (Go, R, C, Swift, SAP, Spring…) are flagged. The dictionary skips them and only the LLM resolves them.
 - Unification happens in two places: ESCO IT labels in the alias table, and English `canonical_en` from the LLM. There is no translation step.
@@ -98,6 +98,20 @@ Source: [research 05](../planning/research/05-skill-extraction-taxonomy.md). Als
   - curate the seed list;
   - label the eval set.
 - **To verify in [#4](https://github.com/AdrianPaval/jobdash/issues/4), still open:** a batch with `claude-haiku-5-5`, the pinned model.
+
+## Built (2026-12-27, [#10](https://github.com/AdrianPaval/jobdash/issues/10))
+
+- **The LLM step is postponed ([#13](https://github.com/AdrianPaval/jobdash/issues/13)), so the dictionary's result is complete by itself.** `dictionary` is a final status and nothing waits for AI. Until [#13](https://github.com/AdrianPaval/jobdash/issues/13):
+  - an ambiguous name alone ("Go", "R") is missed, and only its clear forms count ("Golang", "Spring Boot", "Microsoft Excel");
+  - every skill is `unspecified`: nothing is marked required;
+  - a title that names no known role leaves the role empty.
+- **Room for it:** the CHECK constraints already allow the values of the LLM step, because SQLite can't widen one without rebuilding the table. Nothing writes them. `years`, `extractor_version` and `skills_pending_since` come with [#13](https://github.com/AdrianPaval/jobdash/issues/13).
+- **Words are joined only where a name has a break.** "node js" is Node.js, but "as an a…" isn't Asana. So the lists write a name with all its breaks. A name never crosses a comma, a sentence or a line, and the longest one wins.
+- **A company's own name isn't a skill of its jobs.**
+- **The lists** are `packages/db/seed/skills.ts` and `roles.ts`, one line per entry. `pnpm taxonomy:migrate` writes the migration, and a test compares the database with the lists. An entry that is gone is retired, never deleted. Names with the origin `owner` survive a new version.
+- **A job that closes before its first reading is read once,** and then stays as it is.
+- **The eval set isn't used to write the lists.** Its 100 originals were picked before the lists were written, and a miss in it is no reason to add a name: the scores would only flatter us.
+- **The eval set's labels are skills only.** Importance joins them with [#13](https://github.com/AdrianPaval/jobdash/issues/13).
 
 ## Verified (2026-12-26)
 
