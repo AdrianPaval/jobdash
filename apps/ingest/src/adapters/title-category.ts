@@ -7,7 +7,10 @@ const OTHER_WORK =
 const OTHER_ENGINEERS =
   /\b(mechanical|electrical|civil|structural|chemical|process|manufacturing|field|hvac|hardware|safety|statistical|clinical|building|automotive) (\w+ )?(engineer\w*|programmer|architect)\b/;
 
-/** The first one that fits decides. */
+/** In Italian: those who program machines, or plan what a factory makes. */
+const OTHER_PROGRAMMERS = /\bprogrammat\w+ (cnc|plc|macchine|(di|della) produzione)\b/;
+
+/** The first one that fits decides. The Italian words are for iProgrammatori.it. */
 const RULES: [Category, RegExp][] = [
   [
     "security",
@@ -15,11 +18,11 @@ const RULES: [Category, RegExp][] = [
   ],
   [
     "qa",
-    /\b(qa|sdet|quality assurance|(test|quality) (automation )?engineer|(software|manual) tester|test automation)\b/,
+    /\b(qa|sdet|quality assurance|(test|quality) (automation )?engineer|tester|test (analyst|manager)|test automation)\b/,
   ],
   [
     "devops",
-    /\b(dev(sec)?ops|sre|(site|customer) reliability|(platform|infrastructure|cloud|network|systems?|production|kubernetes|linux) (\w+ )?(engineer\w*|architect|administrator|admin)|sys ?admin)\b/,
+    /\b(dev(sec)?ops|sre|(site|customer) reliability|(platform|infrastructure|cloud|network|systems?|production|kubernetes|linux) (\w+ )?(engineer\w*|architect|administrator|admin)|sys ?admin|sistemist[aei])\b/,
   ],
   [
     "data",
@@ -36,7 +39,7 @@ const RULES: [Category, RegExp][] = [
   ],
   [
     "software",
-    /\b(developer|programmer|(software|web|mobile|application|front ?end|back ?end|full ?stack|java|javascript|typescript|python|ruby|rails|php|golang|go|rust|scala|kotlin|swift|ios|android|react|node|net|embedded|firmware|blockchain|smart contract|api|ux|solutions?|forward deployed|product|founding|principal|staff|senior|lead) (\w+ ){0,2}(engineer\w*|architect)|engineering (manager|lead)|tech lead|(director|head|vp|vice president) of engineering|software development manager)\b/,
+    /\b(developer|programmer|sviluppat(ore|ori|rice|rici)|programmat(ore|ori|rice|rici)|(software|web|mobile|application|front ?end|back ?end|full ?stack|java|javascript|typescript|python|ruby|rails|php|golang|go|rust|scala|kotlin|swift|ios|android|react|node|net|embedded|firmware|blockchain|smart contract|api|ux|solutions?|forward deployed|product|founding|principal|staff|senior|lead) (\w+ ){0,2}(engineer\w*|architect)|engineering (manager|lead)|tech lead|(director|head|vp|vice president) of engineering|software development manager)\b/,
   ],
 ];
 
@@ -49,7 +52,8 @@ export function kindOfTitle(title: string): Category | "other" | null {
       .toLowerCase()
       .replace(/[^\p{L}\p{N}]+/gu, " ")
       .trim();
-    if (OTHER_WORK.test(words) || OTHER_ENGINEERS.test(words)) return "other";
+    if ([OTHER_WORK, OTHER_ENGINEERS, OTHER_PROGRAMMERS].some((other) => other.test(words)))
+      return "other";
     const rule = RULES.find(([, pattern]) => pattern.test(words));
     if (rule) return rule[0];
   }

@@ -10,6 +10,7 @@ import { adapters } from "./adapters/index";
 import page1 from "./adapters/jobicy/fixtures/page-1.json";
 import page2 from "./adapters/jobicy/fixtures/page-2.json";
 import { network } from "./testing/network";
+import { iprogrammatori } from "./adapters/iprogrammatori/index";
 import { jobicy } from "./adapters/jobicy/index";
 import { sourcesIn } from "./run-ingest";
 import worker from "./worker";
@@ -204,6 +205,29 @@ function answerWithBoards({ broken }: { broken?: string } = {}) {
   }
   return asked;
 }
+
+test("iProgrammatori.it's feed closes nothing when it is empty or cut off", async () => {
+  const realRest = iprogrammatori.limits;
+  iprogrammatori.limits = { requestsPerDay: 100 };
+  adapters.splice(0, adapters.length, iprogrammatori);
+  const whole = await iprogrammatori.recorded(new URL("https://feed.example"), Date.now()).text();
+  const answers = [whole, whole.slice(0, -200), "<iprogrammatori></iprogrammatori>", whole];
+  const reports: unknown[] = [];
+  for (const answer of answers) {
+    network.use(msw.get(/^https:\/\/www\.iprogrammatori\.it\//, () => HttpResponse.text(answer)));
+    reports.push(await run(byHand));
+  }
+  iprogrammatori.limits = realRest;
+  const failed = { status: "failed", problem: "unexpected_answer" };
+  const of = (report: object) => ({ sources: { iprogrammatori: report } });
+  expect(reports).toMatchObject([
+    of({ status: "ok", fetched: 16, new: 11, invalid: 0 }),
+    of(failed),
+    of(failed),
+    // Every job is still there: none is new again.
+    of({ status: "ok", fetched: 16, new: 0, updated: 0 }),
+  ]);
+});
 
 test("one broken board fails alone, and the next one of its system waits for it", async () => {
   adapters.splice(0);

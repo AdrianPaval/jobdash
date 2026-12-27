@@ -15,6 +15,7 @@
 | Phase | Source | Gate |
 |---|---|---|
 | P1 | We Work Remotely RSS | none |
+| P1 | iProgrammatori.it, feed for aggregators (added 2026-12-27) | none |
 | P1 | ATS boards: Ashby, Greenhouse, Lever (incl. `api.eu.lever.co`) | none |
 | P2 | ATS boards: Workable, SmartRecruiters, Recruitee, Personio | none |
 | No phase | 4dayweek.io v2 | written permission recorded |
@@ -25,6 +26,13 @@
 - A job whose `country` is filled in is in that country, though its `region` always says "Anywhere in the World" (67 of 662 jobs on 2026-12-27). "Anywhere" is trusted when there is no country.
 - Close on `expires_at`. Absence fallback: **7** consecutive `ok` runs, like Jooble, because a job can be taken down before it expires (2026-12-27: the feeds aren't cut at 100 items, the longest had 273).
 - Attribution: "We Work Remotely", linking to the item's page, as the feed page asks. We use the `guid`, which is that link without the feed's tracking parameters.
+
+### iProgrammatori.it (added 2026-12-27, [#50](https://github.com/AdrianPaval/jobdash/issues/50))
+- **Permission:** its [feed page](https://www.iprogrammatori.it/rss/feedrss.aspx) says that its feeds may be put on other websites, and offers one "per gli Aggregatori/Crawler" on the condition that the source is named. Section 16 of its terms forbids copying its contents "dove non diversamente ed esplicitamente indicato". The owner read both and decided that the feed page is such an indication. The terms don't mention the feed, so it isn't a written permission: if it changes, we stop.
+- **Limits:** only `rss/offerte-lavoro-crawler.xml`, one request a day (four tries at most), never the site's pages. "iProgrammatori.it" is named and linked on every job, without its logo.
+- **Place:** the feed's city is an Italian province, or "Smart Working", which is remote in Italy. A place that isn't a province counts as invalid, because it could be abroad. There is no field for the work mode: it is unknown, unless the title says "ibrido", "in presenza" or "remoto". Some "Smart Working" jobs ask for a few days on site in their text, and are shown as remote all the same.
+- **Title rule:** also "sviluppatore", "programmatore" (but not of machines or of production), "sistemista", "tester", "test analyst" and "test manager", for every source. Functional and business analysts, project managers and SAP consultants stay out. On 2026-12-27 it kept 236 of 330 jobs.
+- **Close detection:** 7 consecutive `ok` runs without it. The feed has only a part of the site's jobs, and no expiry. An empty or cut-off feed fails the page.
 
 ### ATS company boards (one adapter family)
 - One module per ATS behind the shared adapter interface.

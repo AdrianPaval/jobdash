@@ -3,8 +3,8 @@ import { z } from "zod";
 import type { Adapter } from "../adapter";
 import { readItems, type Mapped } from "../read-items";
 import { categoryOfTitle } from "../title-category";
+import { xmlItems } from "../xml-items";
 import { recorded } from "./recorded";
-import { rssItems } from "./rss";
 
 /**
  * https://weworkremotely.com/remote-job-rss-feed: one feed for each category. "Programming" is left
@@ -81,7 +81,10 @@ export const weworkremotely: Adapter = {
   limits: { requestsPerDay: 30, minutesBetweenRuns: 60 },
   async fetchPage(cursor, http) {
     const feed = cursor ?? FEEDS[0];
-    const items = rssItems(await http.getXml(`https://weworkremotely.com/categories/${feed}.rss`));
+    const items = xmlItems(await http.getXml(`https://weworkremotely.com/categories/${feed}.rss`), {
+      root: "rss",
+      item: "item",
+    });
     // No category is ever without jobs, and one empty feed would hide behind the five others.
     if (!items?.length) throw new Error("unexpected_answer");
     const next = FEEDS[FEEDS.findIndex((name) => name === feed) + 1] ?? null;
