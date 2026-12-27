@@ -4,10 +4,10 @@
  */
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { registerHooks } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
+import "./bundler-imports.ts";
 
 const TARGETS: Record<string, string[]> = {
   local: ["--local", "-c", "apps/web/wrangler.jsonc"],
@@ -24,17 +24,6 @@ if (!target) {
 if (options.env === "local")
   target.push("--persist-to", options["persist-to"] ?? ".wrangler/state");
 
-// The packages are written for a bundler, so their imports have no file extension.
-registerHooks({
-  resolve(specifier, context, next) {
-    try {
-      return next(specifier, context);
-    } catch (error) {
-      if (!specifier.startsWith(".")) throw error;
-      return next(`${specifier}.ts`, context);
-    }
-  },
-});
 const { buildFixtureCatalog, catalogSql } = await import("../packages/core/src/testing/catalog.ts");
 const { createDb } = await import("../packages/db/src/client.ts");
 

@@ -3,14 +3,19 @@ import { env } from "cloudflare:workers";
 import { http as msw, HttpResponse } from "msw";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { EVERY_JOB, makeActor, testCore } from "@jobdash/core/testing";
+import { companies } from "../config/companies";
+import { fictionalCompanies } from "../config/fictional-companies";
+import { boardsOf } from "./adapters/boards";
 import { adapters } from "./adapters/index";
 import page1 from "./adapters/jobicy/fixtures/page-1.json";
 import page2 from "./adapters/jobicy/fixtures/page-2.json";
 import { network } from "./testing/network";
 import { jobicy } from "./adapters/jobicy/index";
+import { sourcesIn } from "./run-ingest";
 import worker from "./worker";
 
 const allSources = [...adapters];
+const realCompanies = [...companies];
 const realLimits = jobicy.limits;
 const FEED = "https://jobicy.com/api/jobs";
 
@@ -35,12 +40,14 @@ const answerWithFixture = () => {
 beforeEach(() => {
   jobicy.limits = { requestsPerDay: 100 }; // these runs follow each other within seconds
   adapters.splice(0, adapters.length, jobicy);
+  companies.splice(0);
   // Every posting that Jobicy is asked about is still open, unless a test says otherwise.
   network.use(msw.get(`${FEED}/status`, ({ request }) => jobicy.recorded(new URL(request.url), 0)));
 });
 afterEach(() => {
   jobicy.limits = realLimits;
   adapters.splice(0, adapters.length, ...allSources);
+  companies.splice(0, companies.length, ...realCompanies);
 });
 
 test("a run reads every page and stores the jobs, and a second one adds none", async () => {
@@ -177,4 +184,89 @@ test("an answer that won't change is asked for once, and its code is kept", asyn
     sources: { jobicy: { status: "failed", problem: "http_404" } },
   });
   expect(requests).toBe(1);
+});
+
+/** What the fictional companies' boards answer, and which were asked, in order. */
+function answerWithBoards({ broken }: { broken?: string } = {}) {
+  const asked: string[] = [];
+  const now = Date.now();
+  for (const board of boardsOf(fictionalCompanies)) {
+    const slug = board.key.split(":")[1] ?? "";
+    network.use(
+      msw.get(new RegExp(`^https://.+/${slug}(/jobs)?$`), ({ request }) => {
+        const { hostname } = new URL(request.url);
+        asked.push(`${hostname} ${slug}`);
+        return slug === broken
+          ? new HttpResponse(null, { status: 503 })
+          : board.recorded(new URL(request.url), now);
+      }),
+    );
+  }
+  return asked;
+}
+
+test("one broken board fails alone, and the next one of its system waits for it", async () => {
+  adapters.splice(0);
+  companies.push(...fictionalCompanies);
+  const asked = answerWithBoards({ broken: "velaria" });
+  expect(await run(byHand)).toEqual({
+    status: "partial",
+    sources: {
+      "ashby:velaria": {
+        status: "failed",
+        problem: "http_503",
+        fetched: 0,
+        new: 0,
+        updated: 0,
+        invalid: 0,
+      },
+      "ashby:mosaico": { status: "ok", fetched: 2, new: 1, updated: 0, invalid: 0 },
+      "greenhouse:fiordo": { status: "ok", fetched: 5, new: 2, updated: 0, invalid: 0 },
+      "lever:cantiere-nove": { status: "ok", fetched: 5, new: 3, updated: 0, invalid: 0 },
+    },
+  });
+  const asksOf = (host: string) => asked.filter((ask) => ask.startsWith(host));
+  expect(asksOf("api.ashbyhq.com"), "one try and three more, and only then the other").toEqual([
+    ...Array.from({ length: 4 }, () => "api.ashbyhq.com velaria"),
+    "api.ashbyhq.com mosaico",
+  ]);
+  expect(asksOf("boards-api.greenhouse.io")).toEqual(["boards-api.greenhouse.io fiordo"]);
+  expect(asksOf("api.eu.lever.co")).toEqual(["api.eu.lever.co cantiere-nove"]);
+  // A second run on the same day leaves the companies alone.
+  expect(await run(byHand)).toMatchObject({ status: "nothing_read" });
+  expect(asked).toHaveLength(7);
+});
+
+test("a list that can't be read costs the boards one run, and no job", async () => {
+  adapters.splice(0);
+  const world = testCore(env);
+  const actor = await makeActor(world);
+  const openJobs = async () => {
+    const list = await world.core.as(actor).jobs.search(EVERY_JOB);
+    return list.ok && list.value.total;
+  };
+  const before = await openJobs();
+  const [company] = fictionalCompanies;
+  companies.push({ ...company, slug: "not a slug" } as (typeof companies)[number]);
+  expect(await run(byHand)).toMatchObject({ status: "nothing_read", sources: {} });
+  companies.splice(0);
+  expect(await run(byHand)).toMatchObject({ status: "nothing_read", sources: {} });
+  expect(await openJobs()).toBe(before);
+});
+
+test("both company lists can be read, and no company is on both", () => {
+  expect(boardsOf(realCompanies)).toHaveLength(realCompanies.length);
+  expect(boardsOf(fictionalCompanies)).toHaveLength(fictionalCompanies.length);
+  const names = new Set(realCompanies.map(({ name }) => name));
+  expect(fictionalCompanies.filter(({ name }) => names.has(name))).toEqual([]);
+});
+
+test("outside production a run reads the companies that don't exist", () => {
+  companies.push(...realCompanies);
+  const keys = (appEnv: "production" | "preview" | "local") =>
+    sourcesIn(appEnv).flatMap(({ key, board }) => (board ? [key] : []));
+  const fictional = ["ashby:velaria", "ashby:mosaico", "greenhouse:fiordo", "lever:cantiere-nove"];
+  expect(keys("preview")).toEqual(fictional);
+  expect(keys("local")).toEqual(fictional);
+  expect(keys("production")).toEqual(realCompanies.map(({ ats, slug }) => `${ats}:${slug}`));
 });

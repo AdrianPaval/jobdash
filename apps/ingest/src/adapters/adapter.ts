@@ -14,6 +14,8 @@ export type Page = {
 /** The code for one source. What differs between sources is in here and nowhere else. */
 export type Adapter = {
   key: string;
+  /** For a company's own board. The boards of one system are read one after another. */
+  board?: { system: string; company: string };
   limits: {
     requestsPerDay: number;
     /** From the start of one pass to the next. */

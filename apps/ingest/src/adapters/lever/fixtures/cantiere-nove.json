@@ -1,0 +1,144 @@
+[
+  {
+    "additionalPlain": "Cantiere Nove answers every letter.",
+    "additional": "<div>Cantiere Nove answers every letter.</div>",
+    "categories": {
+      "commitment": "Full time",
+      "department": "Engineering",
+      "location": "Milano",
+      "team": "Engineering",
+      "allLocations": ["Milano", "London"]
+    },
+    "createdAt": 1781424000000,
+    "descriptionPlain": "Cantiere Nove mends boats. This job is made up.",
+    "description": "<div>Cantiere Nove mends boats. This job is made up.</div>",
+    "id": "00000000-0000-4000-9000-000000003001",
+    "lists": [
+      {
+        "text": "What you will do",
+        "content": "<li>Paint hull 1.</li><li>Write down the tides.</li>"
+      }
+    ],
+    "text": "Breakwater Software Engineer",
+    "country": "IT",
+    "workplaceType": "remote",
+    "hostedUrl": "https://jobs.eu.lever.example/cantiere-nove/00000000-0000-4000-9000-000000003001",
+    "applyUrl": "https://jobs.eu.lever.example/cantiere-nove/00000000-0000-4000-9000-000000003001/apply",
+    "salaryRange": {
+      "min": 40000,
+      "max": 55000,
+      "currency": "EUR",
+      "interval": "per-year-salary"
+    }
+  },
+  {
+    "additionalPlain": "Cantiere Nove answers every letter.",
+    "additional": "<div>Cantiere Nove answers every letter.</div>",
+    "categories": {
+      "commitment": "Full time",
+      "department": "Engineering",
+      "location": "Roma",
+      "team": "Engineering",
+      "allLocations": ["Roma"]
+    },
+    "createdAt": 1781424000000,
+    "descriptionPlain": "Cantiere Nove mends boats. This job is made up.",
+    "description": "<div>Cantiere Nove mends boats. This job is made up.</div>",
+    "id": "00000000-0000-4000-9000-000000003002",
+    "lists": [
+      {
+        "text": "What you will do",
+        "content": "<li>Paint hull 2.</li><li>Write down the tides.</li>"
+      }
+    ],
+    "text": "Breakwater Machine Learning Engineer",
+    "country": "IT",
+    "workplaceType": "hybrid",
+    "hostedUrl": "https://jobs.eu.lever.example/cantiere-nove/00000000-0000-4000-9000-000000003002",
+    "applyUrl": "https://jobs.eu.lever.example/cantiere-nove/00000000-0000-4000-9000-000000003002/apply"
+  },
+  {
+    "additionalPlain": "Cantiere Nove answers every letter.",
+    "additional": "<div>Cantiere Nove answers every letter.</div>",
+    "categories": {
+      "commitment": "Full time",
+      "department": "Operations",
+      "location": "Torino",
+      "team": "IT",
+      "allLocations": ["Torino"]
+    },
+    "createdAt": 1781337600000,
+    "descriptionPlain": "Cantiere Nove mends boats. This job is made up.",
+    "description": "<div>Cantiere Nove mends boats. This job is made up.</div>",
+    "id": "00000000-0000-4000-9000-000000003003",
+    "lists": [
+      {
+        "text": "What you will do",
+        "content": "<li>Paint hull 3.</li><li>Write down the tides.</li>"
+      }
+    ],
+    "text": "Slipway IT Support Specialist",
+    "country": "IT",
+    "workplaceType": "onsite",
+    "hostedUrl": "https://jobs.eu.lever.example/cantiere-nove/00000000-0000-4000-9000-000000003003",
+    "applyUrl": "https://jobs.eu.lever.example/cantiere-nove/00000000-0000-4000-9000-000000003003/apply",
+    "salaryRange": {
+      "min": 1800,
+      "max": 2200,
+      "currency": "EUR",
+      "interval": "per-month-salary"
+    }
+  },
+  {
+    "additionalPlain": "Cantiere Nove answers every letter.",
+    "additional": "<div>Cantiere Nove answers every letter.</div>",
+    "categories": {
+      "commitment": "Full time",
+      "department": "Product",
+      "location": "Madrid",
+      "team": "Product",
+      "allLocations": ["Madrid"]
+    },
+    "createdAt": 1781251200000,
+    "descriptionPlain": "Cantiere Nove mends boats. This job is made up.",
+    "description": "<div>Cantiere Nove mends boats. This job is made up.</div>",
+    "id": "00000000-0000-4000-9000-000000003004",
+    "lists": [
+      {
+        "text": "What you will do",
+        "content": "<li>Paint hull 4.</li><li>Write down the tides.</li>"
+      }
+    ],
+    "text": "Slipway Product Manager",
+    "country": "ES",
+    "workplaceType": "remote",
+    "hostedUrl": "https://jobs.eu.lever.example/cantiere-nove/00000000-0000-4000-9000-000000003004",
+    "applyUrl": "https://jobs.eu.lever.example/cantiere-nove/00000000-0000-4000-9000-000000003004/apply"
+  },
+  {
+    "additionalPlain": "Cantiere Nove answers every letter.",
+    "additional": "<div>Cantiere Nove answers every letter.</div>",
+    "categories": {
+      "commitment": "Full time",
+      "department": "Claims",
+      "location": "Milano",
+      "team": "Claims",
+      "allLocations": ["Milano"]
+    },
+    "createdAt": 1781164800000,
+    "descriptionPlain": "Cantiere Nove mends boats. This job is made up.",
+    "description": "<div>Cantiere Nove mends boats. This job is made up.</div>",
+    "id": "00000000-0000-4000-9000-000000003005",
+    "lists": [
+      {
+        "text": "What you will do",
+        "content": "<li>Paint hull 5.</li><li>Write down the tides.</li>"
+      }
+    ],
+    "text": "Slipway Claims Handler",
+    "country": "IT",
+    "workplaceType": "hybrid",
+    "hostedUrl": "https://jobs.eu.lever.example/cantiere-nove/00000000-0000-4000-9000-000000003005",
+    "applyUrl": "https://jobs.eu.lever.example/cantiere-nove/00000000-0000-4000-9000-000000003005/apply"
+  }
+]

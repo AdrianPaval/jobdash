@@ -11,7 +11,7 @@ const LONGEST_WAIT_MS = 15 * 60 * 1000;
  * Workflow keeps only the message of a failed step.
  */
 const PROBLEM =
-  /^(?:NonRetryableError: )?(http_\d{3}|budget_spent|no_answer|not_json|unexpected_answer)\b/;
+  /^(?:NonRetryableError: )?(http_\d{3}|budget_spent|no_answer|not_json|unexpected_answer|wrong_company)\b/;
 
 /** The code to record for a failed source. Other errors may hold data, so they stay in the logs. */
 export const problemOf = (error: unknown) =>
