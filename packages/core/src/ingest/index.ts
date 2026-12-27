@@ -1,7 +1,9 @@
 import type { Deps } from "../create-core";
-import { finishRun, finishSource, startRun, takeRequest } from "./runs";
+import { finishSource, unseenPostings } from "./finish-source";
+import { finishRun, startRun, takeRequest } from "./runs";
 import { savePostings } from "./save-postings";
 
+export type { CloseReason } from "./lifecycle";
 export { eligibleCountriesIn } from "./location";
 export {
   normalizedPostingSchema,
@@ -16,6 +18,7 @@ export const createIngest = (deps: Deps) => ({
   startRun: (input: Input<typeof startRun>) => startRun(deps, input),
   takeRequest: (input: Input<typeof takeRequest>) => takeRequest(deps, input),
   savePostings: (input: Input<typeof savePostings>) => savePostings(deps, input),
+  unseenPostings: (input: Input<typeof unseenPostings>) => unseenPostings(deps, input),
   finishSource: (input: Input<typeof finishSource>) => finishSource(deps, input),
   finishRun: (runId: number) => finishRun(deps, runId),
 });

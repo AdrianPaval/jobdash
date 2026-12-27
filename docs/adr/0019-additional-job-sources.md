@@ -21,9 +21,10 @@
 | No phase | Adzuna `it` | written permission recorded |
 
 ### We Work Remotely (RSS)
-- One adapter, **7 category feeds** a run: full-stack, back-end, front-end and general programming, DevOps/sysadmin, design, product (`https://weworkremotely.com/categories/<name>.rss`). Customer support stays off (not IT support).
-- Close on `expires_at`. Absence fallback: **7** consecutive `ok` runs, like Jooble, because each feed holds only the latest 100 items.
-- Attribution: "We Work Remotely", linking to the item `link`, as the feed page asks.
+- One adapter, **6 category feeds** a run: full-stack, back-end and front-end programming, DevOps/sysadmin, design, product (`https://weworkremotely.com/categories/<name>.rss`). Customer support stays off (not IT support). General programming is left out: its 25 jobs were all in the other feeds, there with an expiry (2026-12-27, was 7 feeds). An empty or cut-off feed fails the page.
+- A job whose `country` is filled in is in that country, though its `region` always says "Anywhere in the World" (67 of 662 jobs on 2026-12-27). "Anywhere" is trusted when there is no country.
+- Close on `expires_at`. Absence fallback: **7** consecutive `ok` runs, like Jooble, because a job can be taken down before it expires (2026-12-27: the feeds aren't cut at 100 items, the longest had 273).
+- Attribution: "We Work Remotely", linking to the item's page, as the feed page asks. We use the `guid`, which is that link without the feed's tracking parameters.
 
 ### ATS company boards (one adapter family)
 - One module per ATS behind the shared adapter interface.
@@ -34,7 +35,7 @@
 - **Close detection:** absence from **2** consecutive `ok` runs of the board (each response is the full board). Explicit extras: skip Ashby `isListed=false`; Recruitee `close_at` maps to `expires_at`; SmartRecruiters `active=false` closes.
 - **Empty-board guard:** a board that returns **0 jobs while it has ≥3 open postings** is marked `degraded`, so a renamed slug cannot mass-close. A real freeze still closes through the 60-day safety net or by removing the board.
 - **Per-ATS fetching:** Ashby `?includeCompensation=true`; Greenhouse `?content=true`; Lever `?mode=json` with `skip`/`limit`; Workable via the documented `www.workable.com/api/accounts/{x}?details=true` URL following its redirect; SmartRecruiters list plus one single-posting call per **new** job only; Personio XML.
-- **Attribution:** "**<Company> · via <ATS>**", linking to the employer's hosted job page; Apply uses the ATS apply URL. No dofollow, no logo. The About page's "Job data from…" section lists the ATSs. In dedup the ATS posting usually becomes the representative posting (full description, structured location), with no change to ADR 0016.
+- **Attribution:** "**<Company> · via <ATS>**", linking to the employer's hosted job page; Apply uses the ATS apply URL. No dofollow, no logo. The Data sources page lists the ATSs. In dedup the ATS posting usually becomes the representative posting (full description, structured location), with no change to ADR 0016.
 
 ### Permission-gated sources
 - The adapter registry marks Adzuna and 4dayweek `requiresPermission: true` and points to `docs/source-permissions/<source>.md` (date, who, what was granted). Until that record exists the ingest Worker refuses to enable the source: `source.enabled` stays 0 and the admin toggle is disabled. **Each adapter is built only once its record exists** (2026-12-25; this record first had both built in P2 regardless). One that can't run can't be tested on real responses and may never be used. Each has its own ticket outside the phases.

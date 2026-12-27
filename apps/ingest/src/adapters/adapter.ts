@@ -1,4 +1,4 @@
-import type { NormalizedPosting } from "@jobdash/core";
+import type { CloseReason, NormalizedPosting } from "@jobdash/core";
 import type { Http } from "../http";
 
 export type Page = {
@@ -20,6 +20,18 @@ export type Adapter = {
     minutesBetweenRuns?: number;
   };
   fetchPage: (cursor: string | null, http: Http) => Promise<Page>;
+  /**
+   * How many `ok` runs in a row a posting may be missing from before it counts as closed. Null when
+   * the source drops open postings from its feed too (ADR 0016).
+   */
+  closeAfterMissedRuns: number | null;
+  /** For a source that says whether a posting is still open. Asked about those the feed left out. */
+  checkOpen?: {
+    idsPerRequest: number;
+    closeReason: CloseReason;
+    /** One request. An id the source knows nothing about is in neither list. */
+    ask: (sourceIds: string[], http: Http) => Promise<{ closed: string[]; open: string[] }>;
+  };
   /** What the source answers outside production, where no run may reach a live one. */
-  recorded: (url: URL, now: number) => unknown;
+  recorded: (url: URL, now: number) => Response;
 };

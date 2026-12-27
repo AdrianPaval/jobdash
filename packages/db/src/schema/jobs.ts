@@ -45,6 +45,8 @@ export const job = sqliteTable(
     id: integer("id").primaryKey({ autoIncrement: true }),
     /** Company + title. Insights count these, so one opening in five cities counts once. */
     requisitionKey: text("requisition_key").notNull(),
+    /** Company, title and place: other sources' postings are matched on it. Null when the place isn't known. */
+    fingerprint: text("fingerprint"),
     companyId: integer("company_id")
       .notNull()
       .references(() => company.id),
@@ -64,6 +66,7 @@ export const job = sqliteTable(
   },
   (table) => [
     index("job_requisition_key_idx").on(table.requisitionKey),
+    index("job_fingerprint_first_seen_at_idx").on(table.fingerprint, table.firstSeenAt),
     index("job_first_seen_at_idx").on(table.firstSeenAt),
     index("job_open_posted_at_idx")
       .on(table.postedAt, table.id)

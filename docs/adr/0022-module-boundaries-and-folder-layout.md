@@ -78,7 +78,8 @@ Every injected seam has two adapters (production and test); nothing else gets a 
   ```ts
   { key, limits, requiresPermission?, recorded,
     fetchPage(cursor, http): Promise<{ postings: NormalizedPosting[], invalid: number, skipped: number,
-                                       closures: ExplicitClosure[], next: Cursor | null }> }
+                                       next: Cursor | null }>,
+    closeAfterMissedRuns, checkOpen? }
   ```
   The raw schema and mapper are internal seams, tested through fixtures. `http` owns the generic User-Agent, `Retry-After`, the request-budget counter and saving raw responses to R2, so no adapter can skip them.
 - `NormalizedPosting` and the Workflow payload schema live in `core/ingest`.
@@ -195,5 +196,6 @@ messages/en.json, messages/it.json
     - The build already refuses classes, plain constants, re-exports, `export *` and sync functions.
     - It accepts function and arrow exports, lists and renames, defaults, destructuring, `export let`, and functions with their own `"use server"`. The rule refuses all of these unless the export is `const name = defineAction(…)`.
 - **Built 2026-12-26:** `Deps` holds `db`, `files`, `clock` and `ids`. `limiter` and `models` join it with the first AI ticket. `core.as(actor)` returns no facades until issue 1.2.
-- **Built 2026-12-27:** `core.as(actor).jobs.list()` and `core.system().ingest`. A source's attribution (name, link, `rel`) lives in `core/jobs/attribution.ts` and not with its adapter, because `web` displays it and adapters never enter the `web` bundle. An adapter also has `recorded(url)`: what its source answers outside production. `closures` joins the interface with closing (1.4).
+- **Built 2026-12-27:** `core.as(actor).jobs.list()` and `core.system().ingest`. A source's attribution (name, link, `rel`) lives in `core/jobs/attribution.ts` and not with its adapter, because `web` displays it and adapters never enter the `web` bundle. An adapter also has `recorded(url)`: what its source answers outside production. `closures` was to join the interface with closing; `checkOpen` came instead ([#8](https://github.com/AdrianPaval/jobdash/issues/8)).
 - **Built 2026-12-27** ([#7](https://github.com/AdrianPaval/jobdash/issues/7)): `jobs.search()` replaces `jobs.list()`, with `jobs.detail()`, `account.scope()` and `account.saveScope()`. `job_fts` is described in `db/schema/job-fts.ts`, outside `schema/index.ts`, or Drizzle would generate a plain table for it. `core/jobs` owns it, and `core/ingest` calls its statement builders. `core/jobs` also reads `source`, for the stale notice.
+- **Built 2026-12-27** ([#8](https://github.com/AdrianPaval/jobdash/issues/8)): `core/sources` with `sources.list()` (for everybody) and `sources.runs()` (`source:manage`). It reads the `ingest` and `jobs` tables and never writes them. An adapter also has `closeAfterMissedRuns` and, when its source can say whether a posting is still open, `checkOpen`, which is asked about the postings that the feed left out. `scripts/record-fixtures.ts` uses We Work Remotely's RSS reader: the one import from an app outside it. `http` has `getXml` beside `getJson`, and `recorded(url, now)` answers with a `Response`.

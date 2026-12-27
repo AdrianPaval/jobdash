@@ -2,7 +2,7 @@ import { buildFixtureCatalog, catalogSql } from "@jobdash/core/testing";
 import { createDb } from "@jobdash/db/client";
 import type { Page } from "@playwright/test";
 import { expectAccessible, expectBigTargets, expectNothingCutOff } from "../checks";
-import { expect, test } from "../fixtures";
+import { expect, removeJobs, test } from "../fixtures";
 import type { Messages } from "../messages";
 
 const QUALITY = "Responsabile qualità dell’app";
@@ -11,8 +11,17 @@ const QUALITY = "Responsabile qualità dell’app";
 function catalogUntilNow() {
   const [first, ...others] = buildFixtureCatalog({ count: 40, seed: 1, now: new Date() });
   if (!first) throw new Error("The catalog is empty");
-  const job = { ...first.job, title: QUALITY, isRemote: true, italyEligible: true };
-  return [{ ...first, job: { ...job, workMode: "remote" as const } }, ...others];
+  // A job takes what it shows from its posting.
+  const posting = {
+    ...first.posting,
+    title: QUALITY,
+    workMode: "remote" as const,
+    eligibleCountries: "[]",
+    locationText: "Anywhere",
+    city: null,
+    country: null,
+  };
+  return [{ ...first, posting, otherPosting: null }, ...others];
 }
 
 /** The page's parts, by what they say. */
@@ -28,10 +37,7 @@ const partsOf = (page: Page, { jobs }: Messages) => ({
 
 test.beforeEach(async ({ app, signInAs }) => {
   await app.DB.exec("DELETE FROM user_pref");
-  // A journey before this one may have run an ingest. The catalog's own ids start at a million.
-  await app.DB.exec("UPDATE job SET representative_posting_id = NULL WHERE id < 1000000");
-  await app.DB.exec("DELETE FROM posting WHERE id < 1000000");
-  await app.DB.exec("DELETE FROM job WHERE id < 1000000");
+  await removeJobs(app);
   await app.DB.exec(catalogSql(createDb(app.DB), catalogUntilNow()));
   await signInAs("user");
 });
@@ -295,7 +301,7 @@ test("a search without results, a job that is gone and late data each say so", a
   await expect(page.getByRole("searchbox")).toHaveValue("");
 
   const twoDaysAndMore = Date.now() - 49 * 60 * 60 * 1000;
-  await app.DB.exec(`UPDATE source SET last_ok_run_at = ${twoDaysAndMore}`);
+  await app.DB.exec(`UPDATE source SET last_ok_run_at = ${twoDaysAndMore} WHERE key = 'jobicy'`);
   await page.goto("/jobs");
   await expect(page.getByText(jobs.stale.replace("{sources}", "Jobicy"))).toBeVisible();
   await expectAccessible(page);

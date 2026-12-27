@@ -45,7 +45,7 @@ type Options = {
   /** Named in the User-Agent, so a source can see who is asking. */
   appUrl: string;
   files: R2Bucket;
-  /** Where the raw answer is kept. The bucket deletes `raw/` after 14 days. */
+  /** Where the raw answer is kept, without its extension. The bucket deletes `raw/` after 14 days. */
   rawKey: string;
   /** Counts a request, or refuses it when the day's budget is spent. */
   takeRequest: () => Promise<boolean>;
@@ -54,14 +54,15 @@ type Options = {
 };
 
 /** The only way an adapter reaches its source, so none can skip these rules (ADR 0022). */
-export const createHttp = ({ clock, appUrl, files, rawKey, takeRequest, send }: Options) => ({
-  async getJson(url: string): Promise<unknown> {
+export function createHttp({ clock, appUrl, files, rawKey, takeRequest, send }: Options) {
+  /** One answer as text, with a copy kept. */
+  async function get(url: string, { accept, extension }: { accept: string; extension: string }) {
     if (!(await takeRequest())) throw new NonRetryableError("budget_spent");
     let response: Response;
     let body: string;
     try {
       response = await send(url, {
-        headers: { Accept: "application/json", "User-Agent": `JobDashboard/1.0 (+${appUrl})` },
+        headers: { Accept: accept, "User-Agent": `JobDashboard/1.0 (+${appUrl})` },
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
       body = await response.text();
@@ -71,13 +72,21 @@ export const createHttp = ({ clock, appUrl, files, rawKey, takeRequest, send }: 
     if (!response.ok) throw failureOf(response, clock.now());
     const compressed = new Response(body).body?.pipeThrough(new CompressionStream("gzip"));
     // R2 needs to know the size up front, and a compressed stream doesn't.
-    await files.put(rawKey, await new Response(compressed).arrayBuffer());
-    try {
-      return JSON.parse(body);
-    } catch {
-      throw new Error("not_json");
-    }
-  },
-});
+    await files.put(`${rawKey}.${extension}.gz`, await new Response(compressed).arrayBuffer());
+    return body;
+  }
+
+  return {
+    async getJson(url: string): Promise<unknown> {
+      const body = await get(url, { accept: "application/json", extension: "json" });
+      try {
+        return JSON.parse(body);
+      } catch {
+        throw new Error("not_json");
+      }
+    },
+    getXml: (url: string) => get(url, { accept: "application/rss+xml", extension: "xml" }),
+  };
+}
 
 export type Http = ReturnType<typeof createHttp>;

@@ -202,7 +202,14 @@ test("a source that asks for an hour between passes rests until it is over", asy
     const counts = { fetched: 0, new: 0, updated: 0, invalid: 0 };
     // A pass that failed was a pass too.
     for (const sourceKey of sourceKeys)
-      await ingest.finishSource({ runId, sourceKey, counts, problem: "http_503" });
+      await ingest.finishSource({
+        runId,
+        sourceKey,
+        counts,
+        problem: "http_503",
+        closeAfterMissedRuns: null,
+        checked: null,
+      });
     await ingest.finishRun(runId);
   };
   const first = await start("rest-1");

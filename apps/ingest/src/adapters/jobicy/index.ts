@@ -36,6 +36,14 @@ const INDUSTRIES = new Map<string, Category | null>([
   ["SEO", null],
 ]);
 
+/** https://jobicy.com/jobs-rss-feed: whether postings are still open, up to 100 at a time. */
+const STATUS = "https://jobicy.com/api/jobs/status";
+const statusSchema = z.object({
+  jobs: z.array(
+    z.object({ id: z.number().int(), status: z.enum(["active", "closed", "unknown"]) }),
+  ),
+});
+
 const PERIODS = new Map([
   ["yearly", "year"],
   ["monthly", "month"],
@@ -120,13 +128,29 @@ function mapItem(raw: unknown): Mapped {
 
 export const jobicy: Adapter = {
   key: "jobicy",
-  // A week of jobs is 10 to 20 pages. This leaves room for a few runs by hand.
-  limits: { requestsPerDay: 100, minutesBetweenRuns: 60 },
+  // A week of jobs is 10 to 20 pages, and a month of open ones up to 30 questions about them. This
+  // leaves room for a few runs by hand.
+  limits: { requestsPerDay: 200, minutesBetweenRuns: 60 },
   async fetchPage(cursor, http) {
     const url = cursor ? `${FEED}&cursor=${encodeURIComponent(cursor)}` : FEED;
     const answer = answerSchema.safeParse(await http.getJson(url));
     if (!answer.success) throw new Error("unexpected_answer");
     return { ...readItems(answer.data.jobs, mapItem), next: answer.data.nextCursor };
+  },
+  // The feed is one week long, so an open posting leaves it too.
+  closeAfterMissedRuns: null,
+  checkOpen: {
+    idsPerRequest: 100,
+    closeReason: "status_closed",
+    async ask(sourceIds, http) {
+      const answer = statusSchema.safeParse(
+        await http.getJson(`${STATUS}?ids=${sourceIds.join()}`),
+      );
+      if (!answer.success) throw new Error("unexpected_answer");
+      const withStatus = (wanted: string) =>
+        answer.data.jobs.filter(({ status }) => status === wanted).map(({ id }) => String(id));
+      return { open: withStatus("active"), closed: withStatus("closed") };
+    },
   },
   recorded,
 };

@@ -36,6 +36,13 @@
       "when": 1798372819228,
       "tag": "0004_add_user_pref",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1798381411196,
+      "tag": "0005_add_job_fingerprint",
+      "breakpoints": true
     }
   ]
 }

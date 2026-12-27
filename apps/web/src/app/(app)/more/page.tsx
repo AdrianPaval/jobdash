@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { ThemeControl } from "@/features/display/components/theme-control";
-import { LaterItems } from "@/features/shell/components/nav-items";
+import { MoreItems } from "@/features/shell/components/nav-items";
 import { PageHeader } from "@/features/shell/components/page-header";
 import { SignOutButton } from "@/features/sign-in/components/sign-out-button";
 import { requireSignedIn } from "@/server/auth/get-auth";
@@ -23,7 +23,7 @@ export default async function MorePage() {
       <PageHeader title={t("more")} />
       <div className="flex max-w-[720px] flex-col items-start gap-5">
         <div className="w-full">
-          <LaterItems />
+          <MoreItems />
         </div>
         <div>
           <p aria-hidden className="mb-1 text-label font-semibold text-mute">

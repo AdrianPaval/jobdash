@@ -1,5 +1,13 @@
 const LOCALES: Record<string, string> = { en: "en-GB", it: "it-IT" };
 
+/** A moment such as "23 Dec 2026, 04:17". In Rome's time too. */
+export const formatTime = (date: Date, language: string) =>
+  new Intl.DateTimeFormat(LOCALES[language], {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Europe/Rome",
+  }).format(date);
+
 /** A day such as "23 Dec 2026" or "23 dic 2026". In Rome's time, because Workers run in UTC. */
 export const formatDate = (date: Date, language: string) =>
   new Intl.DateTimeFormat(LOCALES[language], {

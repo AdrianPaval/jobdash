@@ -69,7 +69,7 @@ Decided in [Decide the testing strategy](../planning/issues/21-testing-strategy.
   - CI never calls a live source. The daily production run plus the admin health page is the live canary.
 - **`core/ingest` (workerd, real D1):**
   - dedup;
-  - close after 2 ok runs (7 for Jooble), and reopen;
+  - close after 2 ok runs (7 for RemoteOK, We Work Remotely and Jooble), and reopen;
   - the empty-board guard;
   - **one test per bulk writer with more than 100 rows** (proves chunking);
   - pruning, purge source, `purgeUser`;

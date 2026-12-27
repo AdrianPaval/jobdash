@@ -1,16 +1,19 @@
 import type { Db } from "@jobdash/db/client";
 import { source } from "@jobdash/db/schema/ingest";
 import { company, job, posting, postingDescription } from "@jobdash/db/schema/jobs";
-import { and, getTableColumns, gte, lt, sql } from "drizzle-orm";
+import { getTableColumns, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { SQLiteSyncDialect, type SQLiteTable } from "drizzle-orm/sqlite-core";
 import { plainText, sanitizeDescription } from "../ingest/description";
-import { scopesOf } from "../ingest/location";
+import { fingerprintOf } from "../ingest/fingerprint";
 import { companyKey, requisitionKeyOf } from "../ingest/matchable";
-import { indexJobs } from "../jobs/search-index";
+import { refreshJobs } from "../ingest/refresh-jobs";
 
 /** Fixed ids, so writing the catalog again updates it. Rows that a run adds later come after them. */
 const FIRST_ID = 1_000_000;
+/** Every so many jobs, a second source has the job too. Its postings' ids start here. */
+const ALSO_ON_EVERY = 6;
+const FIRST_OTHER_ID = 1_500_000;
 const HOUR = 60 * 60 * 1000;
 
 const COMPANIES = [
@@ -104,7 +107,7 @@ function randomFrom(seed: number) {
 type Options = { count: number; seed: number; now: Date };
 
 /**
- * Fictional jobs, each with one posting, published over the 30 days before `now`. It stands in for a
+ * Fictional jobs, some of them on two sources, published over the 30 days before `now`. It stands in for a
  * month of runs in local databases, previews and journeys (ADR 0024).
  */
 export function buildFixtureCatalog({ count, seed, now }: Options) {
@@ -123,35 +126,60 @@ export function buildFixtureCatalog({ count, seed, now }: Options) {
     const url = `https://jobicy.example/jobs/${id}`;
     const contentHash = `catalog-${id}`;
     const html = descriptionOf(companyName);
+    const listed = {
+      jobId: id,
+      sourceId: `catalog-${id}`,
+      title,
+      category,
+      contentHash,
+      hasFullDescription: true,
+      ...place,
+      postedAt,
+      isBacklog: false,
+      lastSeenRunId: 0,
+      ...seen,
+    };
+    const otherUrl = `https://remoteok.example/jobs/${id}`;
     return {
       company: { name: companyName, nameKey, createdAt: now },
       job: {
         id,
         requisitionKey: requisitionKeyOf(nameKey, title),
+        fingerprint: fingerprintOf({
+          companyName,
+          title,
+          workMode: place.workMode,
+          eligibleCountries,
+          locationText: place.locationText ?? null,
+          city: place.city ?? null,
+          country: place.country ?? null,
+        }),
         title,
         workMode: place.workMode,
         postedAt,
-        ...scopesOf({ ...place, eligibleCountries }),
+        isRemote: false, // the last statement works these two out
+        italyEligible: false,
         ...seen,
       },
       posting: {
+        ...listed,
         id,
-        jobId: id,
         sourceKey: "jobicy",
-        sourceId: `catalog-${id}`,
-        title,
-        category,
         url,
         applyUrl: `${url}/apply`,
-        contentHash,
-        hasFullDescription: true,
-        ...place,
-        postedAt,
         expiresAt: new Date(postedAt.getTime() + 60 * 24 * HOUR),
-        isBacklog: false,
-        lastSeenRunId: 0,
-        ...seen,
       },
+      otherPosting:
+        n % ALSO_ON_EVERY === 0
+          ? {
+              ...listed,
+              id: FIRST_OTHER_ID + n,
+              sourceKey: "remoteok",
+              url: otherUrl,
+              applyUrl: otherUrl,
+              expiresAt: null,
+            }
+          : null,
       description: {
         postingId: id,
         htmlSanitized: html,
@@ -189,7 +217,7 @@ export function catalogStatements(db: Db, catalog: FixtureCatalog): Statements {
   return [
     db
       .insert(source)
-      .values({ key: "jobicy", adapter: "jobicy", lastOkRunAt })
+      .values(["jobicy", "remoteok"].map((key) => ({ key, adapter: key, lastOkRunAt })))
       .onConflictDoUpdate({ target: source.key, set: { lastOkRunAt } }),
     ...chunksOf(companies).map((rows) => db.insert(company).values(rows).onConflictDoNothing()),
     ...chunksOf(catalog).flatMap((rows) => [
@@ -204,6 +232,16 @@ export function catalogStatements(db: Db, catalog: FixtureCatalog): Statements {
         .insert(posting)
         .values(rows.map((row) => ({ ...row.posting, companyId: companyIdOf(row) })))
         .onConflictDoUpdate({ target: posting.id, set: replaceAllBut(posting, ["id"]) }),
+      ...rows.flatMap((row) =>
+        row.otherPosting
+          ? [
+              db
+                .insert(posting)
+                .values({ ...row.otherPosting, companyId: companyIdOf(row) })
+                .onConflictDoUpdate({ target: posting.id, set: replaceAllBut(posting, ["id"]) }),
+            ]
+          : [],
+      ),
       db
         .insert(postingDescription)
         .values(rows.map((row) => row.description))
@@ -212,22 +250,22 @@ export function catalogStatements(db: Db, catalog: FixtureCatalog): Statements {
           set: replaceAllBut(postingDescription, ["postingId"]),
         }),
     ]),
-    // Each posting has its job's id.
-    db
-      .update(job)
-      .set({ representativePostingId: sql`${job.id}` })
-      .where(and(gte(job.id, FIRST_ID), lt(job.id, FIRST_ID + catalog.length))),
-    ...indexJobs(db, sql`(select ${job.id} from ${job} where ${job.id} >= ${FIRST_ID})`),
+    ...refreshJobs(
+      db,
+      sql`(select ${job.id} from ${job} where ${job.id} >= ${FIRST_ID} and ${job.id} < ${FIRST_ID + catalog.length})`,
+      lastOkRunAt,
+    ),
   ];
 }
 
-/** The same as one SQL text, for `wrangler d1 execute`. */
+/** The same as one SQL text with a statement per line, for `wrangler d1 execute` and `D1Database.exec`. */
 export function catalogSql(db: Db, catalog: FixtureCatalog) {
   const dialect = new SQLiteSyncDialect();
   return catalogStatements(db, catalog)
     .map((statement) => {
       const { getSQL } = statement as unknown as { getSQL: () => ReturnType<typeof sql> };
-      return `${dialect.sqlToQuery(getSQL.call(statement).inlineParams()).sql};`;
+      const { sql: text } = dialect.sqlToQuery(getSQL.call(statement).inlineParams());
+      return `${text.replace(/\s*\n\s*/g, " ")};`;
     })
     .join("\n");
 }

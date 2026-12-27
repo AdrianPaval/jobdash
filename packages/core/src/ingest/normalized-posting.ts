@@ -4,6 +4,9 @@ import { z } from "zod";
 const text = z.string().trim().min(1);
 const webAddress = z.url({ protocol: /^https?$/ });
 
+/** ISO country codes. Empty is worldwide, null is not known. */
+export const eligibleCountriesSchema = z.array(z.string().length(2)).nullable();
+
 /** One job opening as every adapter hands it over, whatever its source calls the fields. */
 export const normalizedPostingSchema = z.object({
   sourceId: text,
@@ -17,8 +20,7 @@ export const normalizedPostingSchema = z.object({
   descriptionHtml: z.string(),
   hasFullDescription: z.boolean(),
   workMode: z.enum(WORK_MODES),
-  /** ISO country codes. Empty is worldwide, null is not known. */
-  eligibleCountries: z.array(z.string().length(2)).nullable(),
+  eligibleCountries: eligibleCountriesSchema,
   locationText: z.string().nullable(),
   city: z.string().nullable(),
   country: z.string().length(2).nullable(),

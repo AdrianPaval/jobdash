@@ -6,14 +6,22 @@ let sources = 0;
 /** A source of the test's own, so that no other test's runs count. */
 export const newSource = () => `source-${++sources}`;
 
-type Outcome = { invalid?: number; skipped?: number; problem?: string };
+type Outcome = {
+  invalid?: number;
+  skipped?: number;
+  problem?: string;
+  closeAfterMissedRuns?: number;
+  /** What the source answered when it was asked about postings we have open, by their ids there. */
+  closed?: string[];
+  open?: string[];
+};
 
 /** One whole run of one source, the way the Workflow does it. */
 export async function runSource(
   { core, ids, clock }: TestCore,
   sourceKey: string,
   postings: NormalizedPosting[],
-  { invalid = 0, skipped = 0, problem }: Outcome = {},
+  { invalid = 0, skipped = 0, problem, closeAfterMissedRuns, closed = [], open = [] }: Outcome = {},
 ) {
   const { ingest } = core.system();
   const started = await ingest.startRun({
@@ -31,6 +39,8 @@ export async function runSource(
     sourceKey,
     counts: { ...saved, invalid, fetched },
     problem: problem ?? null,
+    closeAfterMissedRuns: closeAfterMissedRuns ?? null,
+    checked: { closed, open, closeReason: "status_closed" },
   });
   return { runId, saved, source, run: await ingest.finishRun(runId) };
 }

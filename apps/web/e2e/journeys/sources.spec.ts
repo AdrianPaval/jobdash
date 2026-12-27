@@ -1,0 +1,97 @@
+import { buildFixtureCatalog, catalogSql } from "@jobdash/core/testing";
+import { createDb } from "@jobdash/db/client";
+import { expectAccessible, expectBigTargets, expectNothingCutOff } from "../checks";
+import { expect, removeJobs, test } from "../fixtures";
+
+const NOW = new Date("2026-06-15T10:00:00Z");
+
+test.beforeEach(async ({ app }) => {
+  await removeJobs(app);
+  const catalog = buildFixtureCatalog({ count: 40, seed: 1, now: NOW });
+  await app.DB.exec(catalogSql(createDb(app.DB), catalog));
+});
+
+test("a job on two sources is one row that links both, in the list and in its panel", async ({
+  page,
+  signInAs,
+  messages,
+}) => {
+  await signInAs("user");
+  await page.goto("/jobs?scope=global");
+  const row = page.getByRole("row").filter({ hasText: messages.jobs.alsoOn }).first();
+  const jobicy = row.getByRole("link", { name: /^Jobicy/ });
+  const remoteOk = row.getByRole("link", { name: /^Remote OK/ });
+  // One of them asks for a link that search engines follow.
+  await expect(jobicy).toHaveAttribute("rel", "nofollow noopener");
+  await expect(remoteOk).toHaveAttribute("rel", "noopener");
+  await jobicy.focus();
+  await expect(remoteOk).toHaveAttribute("tabindex", "0"); // the row is the current one now
+  await page.keyboard.press("Tab");
+  await expect(remoteOk).toBeFocused();
+
+  await row.getByRole("link").first().click();
+  const panel = page.getByRole("complementary", { name: messages.jobs.detail });
+  await expect(panel).toContainText(messages.jobs.alsoOn);
+  await expect(panel.getByRole("link", { name: /^Remote OK/ })).toHaveAttribute(
+    "href",
+    /^https:\/\/remoteok\.example\/jobs\//,
+  );
+  await expectAccessible(page);
+  await expectNothingCutOff(page);
+});
+
+test("everybody can see where the jobs come from, from the rail and on a phone", async ({
+  page,
+  signInAs,
+  messages,
+}) => {
+  await signInAs("user");
+  await page.goto("/jobs?scope=global");
+  await page
+    .getByRole("navigation")
+    .getByRole("link", { name: messages.shell.sources })
+    .press("Enter");
+  await expect(page).toHaveURL("/sources");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(messages.shell.sources);
+  const remoteOk = page.getByRole("link", { name: /^Remote OK/ });
+  await expect(remoteOk).toHaveAttribute("href", "https://remoteok.com");
+  await expect(remoteOk).toHaveAttribute("rel", "noopener");
+  await expect(page.getByRole("link", { name: /^We Work Remotely/ })).toBeVisible();
+  await expectAccessible(page);
+  await expectNothingCutOff(page);
+  await expectBigTargets(page.getByRole("main"));
+
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto("/more");
+  await page.getByRole("main").getByRole("link", { name: messages.shell.sources }).click();
+  await expect(page).toHaveURL("/sources");
+});
+
+test("the owner sees how each source did in the last runs", async ({
+  page,
+  app,
+  signInAs,
+  messages,
+}) => {
+  await app.DB.exec(
+    [
+      "INSERT OR IGNORE INTO ingest_run (id, trigger, status, started_at) VALUES (900, 'cron', 'partial', 1781493420000);",
+      "INSERT OR IGNORE INTO source_run (ingest_run_id, source_key, status, fetched, new, updated, closed, reopened, invalid, problem, duration_ms) VALUES (900, 'jobicy', 'ok', 1594, 35, 4, 12, 1, 0, NULL, 60000);",
+      "INSERT OR IGNORE INTO source_run (ingest_run_id, source_key, status, fetched, new, updated, invalid, problem, duration_ms) VALUES (900, 'remoteok', 'failed', 0, 0, 0, 0, 'http_503', 60000);",
+    ].join("\n"),
+  );
+  await signInAs("admin");
+  await page.goto("/admin");
+  const failed = page
+    .getByRole("table", { name: "Remote OK" })
+    .getByRole("row")
+    .filter({ hasText: "http_503" });
+  await expect(failed).toContainText(messages.runs.status.failed);
+  await expect(page.getByRole("table", { name: "Jobicy" })).toContainText(/1[.,]?594/);
+  await expectAccessible(page);
+  await expectNothingCutOff(page);
+
+  await signInAs("member");
+  await page.goto("/admin");
+  expect(await page.content()).not.toContain(messages.runs.about);
+});

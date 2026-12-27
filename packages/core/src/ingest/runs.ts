@@ -1,14 +1,16 @@
 import { ingestRun, source, sourceRun } from "@jobdash/db/schema/ingest";
-import { and, eq, gte, inArray, lt, max, ne, or, sql } from "drizzle-orm";
+import { posting } from "@jobdash/db/schema/jobs";
+import { and, eq, gte, inArray, isNull, lt, lte, max, ne, notInArray, or, sql } from "drizzle-orm";
 import type { Deps } from "../create-core";
 import { insertIf } from "../insert-capped";
 import { repairIndex } from "../jobs/search-index";
 import { fail, ok, type Result } from "../result";
+import { closePostings, LIFECYCLE } from "./close-postings";
+import { inList } from "./in-list";
+import { STALE_AFTER_MS } from "./lifecycle";
 
 /** Longer than any run takes, waits included. One that is still going by then has died. */
 const RUN_ENDS_WITHIN_MS = 6 * 60 * 60 * 1000;
-/** Above this share of invalid items, the source has probably changed (ADR 0016). */
-const MAX_INVALID_SHARE = 0.2;
 
 type StartRun = {
   /** The Workflow instance: asking again for the same one gives the same run. */
@@ -102,59 +104,35 @@ export async function takeRequest(
   return meta.changes === 1;
 }
 
-type FinishSource = {
-  runId: number;
-  sourceKey: string;
-  counts: { fetched: number; new: number; updated: number; invalid: number };
-  /** Why the source stopped early, as a short code. */
-  problem: string | null;
-};
-
-/** Records how one source did, and gives its status. */
-export async function finishSource(
-  { db, clock }: Deps,
-  { runId, sourceKey, counts, problem }: FinishSource,
-) {
-  const [run] = await db
-    .select({ startedAt: ingestRun.startedAt })
-    .from(ingestRun)
-    .where(eq(ingestRun.id, runId));
-  if (!run) throw new Error("There is no such run");
-  const isDoubtful = counts.invalid > counts.fetched * MAX_INVALID_SHARE;
-  const status = problem ? "failed" : isDoubtful ? "degraded" : "ok";
-  await db.batch([
-    db
-      .insert(sourceRun)
-      .values({
-        ingestRunId: runId,
-        sourceKey,
-        status,
-        ...counts,
-        problem: problem ?? (isDoubtful ? "too_many_invalid" : null),
-        durationMs: clock.now() - run.startedAt.getTime(),
-      })
-      .onConflictDoNothing(),
-    ...(status === "ok"
-      ? [
-          db
-            .update(source)
-            .set({ lastOkRunAt: new Date(clock.now()) })
-            .where(eq(source.key, sourceKey)),
-        ]
-      : []),
-  ]);
-  return status;
-}
-
 /**
  * Closes the run: `ok` when every source was, `failed` when none stored a usable result. It also
- * leaves the search index as it should be, whatever happened before.
+ * leaves the search index as it should be, whatever happened before, and closes what has expired or
+ * gone stale at the sources that weren't part of the run, such as one that is switched off.
  */
 export async function finishRun({ db, clock }: Deps, runId: number) {
   const parts = await db
-    .select({ status: sourceRun.status })
+    .select({ sourceKey: sourceRun.sourceKey, status: sourceRun.status })
     .from(sourceRun)
     .where(eq(sourceRun.ingestRunId, runId));
+  const now = clock.now();
+  const unread = await db
+    .select(LIFECYCLE)
+    .from(posting)
+    .where(
+      and(
+        isNull(posting.closedAt),
+        notInArray(posting.sourceKey, inList(parts.map((part) => part.sourceKey))),
+        or(
+          lte(posting.expiresAt, new Date(now)),
+          lte(posting.lastSeenAt, new Date(now - STALE_AFTER_MS)),
+        ),
+      ),
+    );
+  const { statements } = closePostings(db, unread, () => ({ isSeen: false, saidClosed: null }), {
+    now,
+    isOk: false,
+    closeAfterMissedRuns: null,
+  });
   const status = parts.every((part) => part.status === "ok")
     ? "ok"
     : parts.every((part) => part.status === "failed")
@@ -163,8 +141,9 @@ export async function finishRun({ db, clock }: Deps, runId: number) {
   await db.batch([
     db
       .update(ingestRun)
-      .set({ status, finishedAt: new Date(clock.now()) })
+      .set({ status, finishedAt: new Date(now) })
       .where(and(eq(ingestRun.id, runId), eq(ingestRun.status, "running"))),
+    ...statements,
     ...repairIndex(db),
   ]);
   return status;
