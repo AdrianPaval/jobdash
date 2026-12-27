@@ -1,4 +1,6 @@
 import { company, job, posting } from "@jobdash/db/schema/jobs";
+import { sql } from "drizzle-orm";
+import { z } from "zod";
 import { attributionFor, type Attribution } from "./attribution";
 
 export type JobRow = {
@@ -14,8 +16,23 @@ export type JobRow = {
   applyUrl: string;
   /** Which source to name, and its page about this job (ADR 0016). */
   attribution: Attribution;
+  /** The other sources that list it now. They are credited too. */
+  alsoOn: Attribution[];
 };
 const NEW_FOR_MS = 24 * 60 * 60 * 1000;
+
+const otherPostings = sql<string>`(
+  select json_group_array(json_object('sourceKey', other.source_key, 'url', other.url) order by other.id)
+  from ${posting} as other
+  where other.job_id = ${job.id} and other.closed_at is null and other.id <> ${job.representativePostingId}
+)`;
+const otherPostingsSchema = z.array(z.object({ sourceKey: z.string(), url: z.string() }));
+
+/** A job is backlog when its earliest posting is, whichever it is shown from (ADR 0025). */
+const isBacklog = sql<number>`(
+  select min(first.is_backlog) from ${posting} as first
+  where first.job_id = ${job.id} and first.first_seen_at = ${job.firstSeenAt}
+)`;
 
 /** The columns behind a `JobRow`, for `select`. */
 export const JOB_ROW = {
@@ -26,24 +43,29 @@ export const JOB_ROW = {
   location: posting.locationText,
   postedAt: job.postedAt,
   firstSeenAt: job.firstSeenAt,
-  isBacklog: posting.isBacklog,
+  isBacklog,
   applyUrl: posting.applyUrl,
   url: posting.url,
   sourceKey: posting.sourceKey,
+  otherPostings,
 };
 
-type Stored = Omit<JobRow, "isNew" | "attribution"> & {
+type Stored = Omit<JobRow, "isNew" | "attribution" | "alsoOn"> & {
   firstSeenAt: Date;
-  isBacklog: boolean;
+  isBacklog: number;
   url: string;
   sourceKey: string;
+  otherPostings: string;
 };
 
 export const toJobRow = (
-  { firstSeenAt, isBacklog, url, sourceKey, ...row }: Stored,
+  { firstSeenAt, isBacklog, url, sourceKey, otherPostings: others, ...row }: Stored,
   now: number,
 ): JobRow => ({
   ...row,
   isNew: !isBacklog && now - firstSeenAt.getTime() < NEW_FOR_MS,
   attribution: attributionFor(sourceKey, url),
+  alsoOn: otherPostingsSchema
+    .parse(JSON.parse(others))
+    .map((other) => attributionFor(other.sourceKey, other.url)),
 });

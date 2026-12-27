@@ -58,6 +58,22 @@ const CASES: IsolationMap<UserFacades> = {
       expect(JSON.stringify(forGuest)).not.toContain(member.userId);
     },
   },
+  sources: {
+    // Sources belong to nobody either.
+    list: async (world) => {
+      const [guest, member] = [await makeActor(world), await makeActor(world, "member")];
+      const forGuest = await world.core.as(guest).sources.list();
+      expect(forGuest).toMatchObject({ ok: true });
+      expect(forGuest).toEqual(await world.core.as(member).sources.list());
+    },
+    runs: async (world) => {
+      await runSource(world, newSource(), [makePosting()]);
+      for (const role of ["user", "member"] as const) {
+        const answer = await world.core.as(await makeActor(world, role)).sources.runs();
+        expect(answer).toEqual({ ok: false, error: { code: "not_found" } });
+      }
+    },
+  },
 };
 
 type Cases = { [name: string]: IsolationCase | Cases };

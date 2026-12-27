@@ -1,21 +1,22 @@
 import type { Db } from "@jobdash/db/client";
 import { ingestRun, source } from "@jobdash/db/schema/ingest";
 import { company, job, posting, postingDescription } from "@jobdash/db/schema/jobs";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, notExists, sql, type SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { Deps } from "../create-core";
-import { indexJobs } from "../jobs/search-index";
+import { insertIf } from "../insert-capped";
 import { hashOf, plainText, sanitizeDescription } from "./description";
-import { scopesOf } from "./location";
+import { fingerprintOf } from "./fingerprint";
+import { inList } from "./in-list";
 import { companyKey, requisitionKeyOf } from "./matchable";
-import type { NormalizedPosting } from "./normalized-posting";
+import { eligibleCountriesSchema, type NormalizedPosting } from "./normalized-posting";
+import { refreshJobs } from "./refresh-jobs";
+
+/** Later than this, the same company, title and place are another opening (ADR 0016). */
+const SAME_JOB_WITHIN_MS = 30 * 24 * 60 * 60 * 1000;
 
 /** Descriptions are long, so a batch holds a megabyte at most. */
 const POSTINGS_PER_BATCH = 25;
-
-/** A list as one parameter, because a statement takes at most 100. */
-const inList = (values: (string | number)[]) =>
-  sql`(select value from json_each(${JSON.stringify(values)}))`;
 
 const NEW_ROW = sql<number>`last_insert_rowid()`;
 
@@ -32,9 +33,9 @@ async function prepare(item: NormalizedPosting) {
     },
     job: {
       requisitionKey: requisitionKeyOf(nameKey, item.title),
+      fingerprint: fingerprintOf(item),
       title: item.title,
       workMode: item.workMode,
-      ...scopesOf(item),
     },
     html,
   };
@@ -48,7 +49,8 @@ type Save = { runId: number; sourceKey: string; postings: NormalizedPosting[] };
 
 /**
  * Stores what a source sent: new postings with their job, changes to known ones, and when each was
- * last seen. Saving the same postings again changes nothing, so a repeated step is safe.
+ * last seen. Saving the same postings again changes nothing, so a repeated step is safe. One that has
+ * already expired isn't stored: some feeds go on sending those.
  */
 export async function savePostings({ db, clock }: Deps, { runId, sourceKey, postings }: Save) {
   const [context] = await db
@@ -91,23 +93,28 @@ async function saveBatch(db: Db, run: Run, items: Prepared[]) {
       ),
     );
   const knownById = new Map(known.map((row) => [row.posting.sourceId, row]));
-  const added = items.filter((item) => !knownById.has(item.posting.sourceId));
+  const added = items.filter(
+    ({ posting: { sourceId, expiresAt } }) =>
+      !knownById.has(sourceId) && (!expiresAt || expiresAt > run.now),
+  );
   const changed = items.flatMap((item) => {
     const row = knownById.get(item.posting.sourceId);
-    if (!row) return [];
+    // A feed can hold one posting twice, not quite the same. The first one in a run counts.
+    if (!row || row.posting.lastSeenRunId === run.id) return [];
     const same = (Object.keys(item.posting) as (keyof Prepared["posting"])[]).every((key) =>
       isSame(item.posting[key], row.posting[key]),
     );
-    return same && item.company.nameKey === row.nameKey ? [] : [{ item, known: row.posting }];
+    return same && item.company.nameKey === row.nameKey ? [] : [{ item, known: row }];
   });
 
   const touched = [...added, ...changed.map(({ item }) => item)].map(
     (item) => item.posting.sourceId,
   );
+  const previousJobs = changed.map((change) => change.known.posting.jobId);
   const touchedJobs = sql`(select ${posting.jobId} from ${posting} where ${and(
     eq(posting.sourceKey, run.sourceKey),
     inArray(posting.sourceId, inList(touched)),
-  )})`;
+  )} union select value from json_each(${JSON.stringify(previousJobs)}))`;
   await db.batch([
     db
       .insert(company)
@@ -123,7 +130,7 @@ async function saveBatch(db: Db, run: Run, items: Prepared[]) {
       .update(job)
       .set({ lastSeenAt: run.seenAt })
       .where(inArray(job.id, inList(known.map((row) => row.posting.jobId)))),
-    ...(touched.length > 0 ? indexJobs(db, touchedJobs) : []),
+    ...(touched.length > 0 ? refreshJobs(db, touchedJobs, run.now) : []),
   ]);
   return { new: added.length, updated: changed.length };
 }
@@ -131,24 +138,70 @@ async function saveBatch(db: Db, run: Run, items: Prepared[]) {
 const companyIdOf = (item: Prepared) =>
   sql<number>`(select ${company.id} from ${company} where ${company.nameKey} = ${item.company.nameKey})`;
 
-/** In this order: each insert takes the id of the one before it. */
+/** What a job starts with. The rest comes from its postings, at the end of the batch. */
+const newJob = (run: Run, item: Prepared, firstSeenAt: Date) => ({
+  ...item.job,
+  companyId: companyIdOf(item),
+  isRemote: false,
+  italyEligible: false,
+  postedAt: item.posting.postedAt ?? firstSeenAt,
+  firstSeenAt,
+  lastSeenAt: run.seenAt,
+  updatedAt: run.now,
+});
+
+/**
+ * The jobs a new posting could belong to. Never one that its source lists already: two postings of
+ * one source are two openings, however alike they look.
+ */
+const matchingJobs = (db: Db, run: Run, fingerprint: string) =>
+  db
+    .select({ id: job.id })
+    .from(job)
+    .where(
+      and(
+        eq(job.fingerprint, fingerprint),
+        gte(job.firstSeenAt, new Date(run.seenAt.getTime() - SAME_JOB_WITHIN_MS)),
+        notExists(
+          db
+            .select({ id: posting.id })
+            .from(posting)
+            .where(and(eq(posting.jobId, job.id), eq(posting.sourceKey, run.sourceKey))),
+        ),
+      ),
+    );
+
+/**
+ * Joins the one job that matches, or starts a new one when none does or more than one. The statements
+ * look for it themselves, because another source may be saving at this moment. In this order: an
+ * insert takes the id of the one before it.
+ */
 function insertPosting(db: Db, run: Run, item: Prepared): BatchItem<"sqlite">[] {
-  const seen = { firstSeenAt: run.seenAt, lastSeenAt: run.seenAt, updatedAt: run.now };
+  const { fingerprint } = item.job;
+  const matching = fingerprint ? matchingJobs(db, run, fingerprint) : null;
+  // A job without a representative is the one that this batch has just started.
+  const joined: SQL = matching
+    ? sql`(${matching.orderBy(sql`${job.representativePostingId} is not null`).limit(1)})`
+    : NEW_ROW;
   return [
-    db.insert(job).values({
-      ...item.job,
-      ...seen,
-      companyId: companyIdOf(item),
-      postedAt: item.posting.postedAt ?? run.seenAt,
-    }),
+    insertIf(
+      db,
+      job,
+      newJob(run, item, run.seenAt),
+      fingerprint
+        ? sql`(select count(*) from (${matchingJobs(db, run, fingerprint)})) <> 1`
+        : sql`true`,
+    ),
     db.insert(posting).values({
       ...item.posting,
-      ...seen,
       sourceKey: run.sourceKey,
-      jobId: NEW_ROW,
+      jobId: joined,
       companyId: companyIdOf(item),
       isBacklog: run.isBacklog,
+      firstSeenAt: run.seenAt,
+      lastSeenAt: run.seenAt,
       lastSeenRunId: run.id,
+      updatedAt: run.now,
     }),
     db.insert(postingDescription).values({
       postingId: NEW_ROW,
@@ -159,23 +212,23 @@ function insertPosting(db: Db, run: Run, item: Prepared): BatchItem<"sqlite">[] 
     // The description's key is the posting's id.
     db
       .update(job)
-      .set({ representativePostingId: NEW_ROW })
+      .set({ representativePostingId: sql`coalesce(${job.representativePostingId}, ${NEW_ROW})` })
       .where(
         eq(job.id, sql`(select ${posting.jobId} from ${posting} where ${posting.id} = ${NEW_ROW})`),
       ),
   ];
 }
 
-type Change = { item: Prepared; known: typeof posting.$inferSelect };
+type Change = { item: Prepared; known: { posting: typeof posting.$inferSelect; nameKey: string } };
 
-/** A job has one posting until postings are linked (1.4), so its fields follow that posting. */
 function updatePosting(db: Db, run: Run, { item, known }: Change): BatchItem<"sqlite">[] {
-  const companyId = companyIdOf(item);
+  const { id } = known.posting;
   return [
+    ...(isSameOpening(item, known) ? [] : leaveJob(db, run, { item, known })),
     db
       .update(posting)
-      .set({ ...item.posting, companyId, updatedAt: run.now })
-      .where(eq(posting.id, known.id)),
+      .set({ ...item.posting, companyId: companyIdOf(item), updatedAt: run.now })
+      .where(eq(posting.id, id)),
     db
       .update(postingDescription)
       .set({
@@ -183,15 +236,38 @@ function updatePosting(db: Db, run: Run, { item, known }: Change): BatchItem<"sq
         textPlain: plainText(item.html),
         contentHash: item.posting.contentHash,
       })
-      .where(eq(postingDescription.postingId, known.id)),
+      .where(eq(postingDescription.postingId, id)),
+  ];
+}
+
+function isSameOpening({ job: next }: Prepared, { posting: before, nameKey }: Change["known"]) {
+  const eligibleCountries = eligibleCountriesSchema.parse(
+    JSON.parse(before.eligibleCountries ?? "null"),
+  );
+  return (
+    next.requisitionKey === requisitionKeyOf(nameKey, before.title) &&
+    next.fingerprint === fingerprintOf({ ...before, companyName: nameKey, eligibleCountries })
+  );
+}
+
+/**
+ * A posting whose company, title or place has changed is another opening than its job's other
+ * postings, so it starts a job of its own. If it is alone, the job changes with it.
+ */
+function leaveJob(db: Db, run: Run, { item, known }: Change): BatchItem<"sqlite">[] {
+  const { id, jobId, firstSeenAt } = known.posting;
+  const hasOthers = sql`exists (select 1 from ${posting} as other where other.job_id = ${jobId} and other.id <> ${id})`;
+  return [
+    insertIf(db, job, newJob(run, item, firstSeenAt), hasOthers),
+    db
+      .update(posting)
+      .set({ jobId: sql`case when ${hasOthers} then ${NEW_ROW} else ${posting.jobId} end` })
+      .where(eq(posting.id, id)),
     db
       .update(job)
-      .set({
-        ...item.job,
-        companyId,
-        updatedAt: run.now,
-        ...(item.posting.postedAt && { postedAt: item.posting.postedAt }),
-      })
-      .where(eq(job.id, known.jobId)),
+      .set({ requisitionKey: item.job.requisitionKey, fingerprint: item.job.fingerprint })
+      .where(
+        eq(job.id, sql`(select ${posting.jobId} from ${posting} where ${posting.id} = ${id})`),
+      ),
   ];
 }

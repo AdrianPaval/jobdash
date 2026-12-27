@@ -1,5 +1,5 @@
 import type { Db } from "@jobdash/db/client";
-import { getTableColumns, sql, type InferSelectModel, type SQL } from "drizzle-orm";
+import { getTableColumns, is, SQL, sql, type InferSelectModel } from "drizzle-orm";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import { fail, ok, type Result } from "./result";
 
@@ -15,9 +15,11 @@ export const childRows = <T extends SQLiteTable>(
 
 /** `INSERT … SELECT … WHERE`: the statement that writes also checks the condition. */
 export function insertIf(db: Db, table: SQLiteTable, row: Record<string, unknown>, condition: SQL) {
-  const values = Object.entries(getTableColumns(table)).map(([key, column]) =>
-    row[key] == null ? sql`null` : sql.param(row[key], column),
-  );
+  const values = Object.entries(getTableColumns(table)).map(([key, column]) => {
+    const value = row[key];
+    if (value == null) return sql`null`;
+    return is(value, SQL) ? value : sql.param(value, column);
+  });
   return db.insert(table).select(sql`select ${sql.join(values, sql`, `)} where ${condition}`);
 }
 

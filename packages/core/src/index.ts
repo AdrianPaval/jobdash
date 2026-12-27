@@ -18,7 +18,10 @@ export {
   eligibleCountriesIn,
   normalizedPostingSchema,
   type Category,
+  type CloseReason,
   type NormalizedPosting,
 } from "./ingest/index";
+export type { Attribution } from "./jobs/attribution";
 export type { JobDetail, JobList, JobRow, JobSearch } from "./jobs/index";
 export { fail, ok, type Result } from "./result";
+export type { SourceRuns, SourceSummary } from "./sources/index";

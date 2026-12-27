@@ -13,7 +13,8 @@ const CORE = "packages/core/src/health/index.ts";
 const DB = "packages/db/src/client.ts";
 const COMPONENT = "apps/web/src/features/jobs/components/job-row.tsx";
 const CV = "packages/core/src/cv/index.ts";
-const JOBS = "packages/core/src/jobs/index.ts";
+const JOBS = "packages/core/src/jobs/search.ts";
+const SOURCES = "packages/core/src/sources/index.ts";
 const INGEST = "packages/core/src/ingest/runs.ts";
 
 const REFUSED: [string, string, string][] = [
@@ -65,6 +66,8 @@ const ALLOWED: [string, string, string][] = [
   ["the shared jobs in ingest", INGEST, "@jobdash/db/schema/jobs"],
   ["the search index in the jobs module", JOBS, "@jobdash/db/schema/job-fts"],
   ["the sources in the jobs module", JOBS, "@jobdash/db/schema/ingest"],
+  ["the runs in the sources module", SOURCES, "@jobdash/db/schema/ingest"],
+  ["the shared jobs in the sources module", SOURCES, "@jobdash/db/schema/jobs"],
   ["core in an app", ROUTE, "@jobdash/core"],
   ["core's schemas in an app", WORKFLOW, "@jobdash/core/schemas"],
   ["the database client factory in an app", ROUTE, "@jobdash/db/client"],
