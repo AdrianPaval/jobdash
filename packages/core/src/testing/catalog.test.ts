@@ -26,8 +26,8 @@ test("the catalog fills the job list, and writing it again changes nothing", asy
   expect(times, "newest first").toEqual([...times].sort((a, b) => b - a));
   expect(Math.max(...times)).toBeLessThanOrEqual(NOW.getTime());
   expect(new Set(jobs.map(({ workMode }) => workMode)).size, "every kind of place").toBe(4);
-  for (const { credit, applyUrl } of jobs)
-    expect([new URL(credit.url).host, new URL(applyUrl).host]).toEqual([
+  for (const { attribution, applyUrl } of jobs)
+    expect([new URL(attribution.url).host, new URL(applyUrl).host]).toEqual([
       "jobicy.example",
       "jobicy.example",
     ]);

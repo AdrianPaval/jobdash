@@ -49,7 +49,7 @@ function JobTable({ jobs }: { jobs: JobRow[] }) {
         </thead>
         <tbody className="divide-y divide-line-soft">
           {jobs.map((job) => (
-            <tr key={job.id}>
+            <tr key={job.id} className="hover:bg-hover">
               <td className={CELL}>
                 <JobTitle job={job} hasColumns />
               </td>
@@ -75,7 +75,7 @@ function JobTable({ jobs }: { jobs: JobRow[] }) {
 function JobTitle({ job, hasColumns }: { job: JobRow; hasColumns?: boolean }) {
   const t = useTranslations("jobs");
   const where = usePlace(job);
-  const { source, url, rel } = job.credit;
+  const { source, url, rel } = job.attribution;
   return (
     <>
       <p className="text-row-title font-bold break-words">{job.title}</p>
@@ -119,7 +119,7 @@ function PostedOn({ date }: { date: Date }) {
 function ApplyLink({ job }: { job: JobRow }) {
   const t = useTranslations("jobs");
   return (
-    <ButtonLink href={job.applyUrl} rel={job.credit.rel} target="_blank" size="small">
+    <ButtonLink href={job.applyUrl} rel={job.attribution.rel} target="_blank" size="small">
       {t("apply")}
       <span className="sr-only">
         : {job.title} ({t("newTab")})

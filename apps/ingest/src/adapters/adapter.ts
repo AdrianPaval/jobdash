@@ -21,5 +21,5 @@ export type Adapter = {
   };
   fetchPage: (cursor: string | null, http: Http) => Promise<Page>;
   /** What the source answers outside production, where no run may reach a live one. */
-  recorded: (url: URL) => unknown;
+  recorded: (url: URL, now: number) => unknown;
 };

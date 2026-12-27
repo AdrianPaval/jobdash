@@ -9,7 +9,7 @@ Columns: **Term** · **Definition** · **Code** (table, column or type) · **IT 
 | Term | Definition | Code | IT UI label | Avoid |
 |---|---|---|---|---|
 | Source | An official API or feed we ingest from. Its behaviour is defined in code; only its runtime state is stored. | `source`, `source_key` | Fonte | provider, board (except in "ATS board"), feed (for the entity) |
-| Adapter | The code module for one source: raw schema, mapper to `NormalizedPosting`, limits, attribution. Its interface is one `fetchPage(cursor, http)` call (ADR 0022). | `apps/ingest/src/adapters/<key>` | | connector, scraper |
+| Adapter | The code module for one source: raw schema, mapper to `NormalizedPosting`, limits. Its interface is one `fetchPage(cursor, http)` call (ADR 0022). | `apps/ingest/src/adapters/<key>` | | connector, scraper |
 | Ingest run | One execution of the daily ingestion Workflow, by cron or by hand. | `ingest_run` | | sync job, crawl |
 | Source run | One source's part of an ingest run, with status `ok`, `degraded` or `failed`. | `source_run` | | |
 | Posting | One source's record of a job opening, unique on (source, source id). Internal only. | `posting` | | listing, ad, vacancy |
@@ -23,7 +23,7 @@ Columns: **Term** · **Definition** · **Code** (table, column or type) · **IT 
 | Closed | A posting the source no longer offers, or a job whose postings are all closed. Kept for insights, hidden from search. | `closed_at`, `close_reason` | Chiuso | expired (except as a close reason), deleted |
 | Reopened | A closed posting that reappeared in its source. | `reopened_count` | | |
 | Pruning | Removing a description 90 days after its posting closed. | `posting_description` | | archiving |
-| Attribution | The credit and link to a job's sources, computed when displayed. | adapter config | Fonte: … | |
+| Attribution | The credit and link to a job's sources, computed when displayed. | `core/jobs/attribution.ts` | Fonte: … | |
 | ATS board | One employer's public job board on an applicant tracking system (Ashby, Greenhouse, Lever, …). Each board is its own source, keyed `<ats>:<slug>`. ADR 0019. | `source.key`, `source.adapter` | | company feed, career scraper |
 | Company list | The owner-maintained, versioned config of ATS boards to ingest. | config file | | target list, watchlist |
 | Permission record | The provider's written permission, committed to the repo; a source flagged `requiresPermission` can't be enabled without it. | `docs/source-permissions/<source>.md` | | licence (unless a formal licence) |

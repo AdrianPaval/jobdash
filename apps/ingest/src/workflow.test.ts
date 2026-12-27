@@ -117,6 +117,24 @@ test("Jobicy is read at most once an hour, whoever starts the run", async () => 
   );
   await run(byHand); // the tests before this one may have read it already
   requests = 0;
-  expect(await run(byHand)).toMatchObject({ sources: { jobicy: { status: "resting" } } });
+  expect(await run(byHand)).toMatchObject({
+    status: "nothing_read",
+    sources: { jobicy: { status: "resting" } },
+  });
   expect(requests).toBe(0);
+});
+
+test("an answer that won't change is asked for once, and its code is kept", async () => {
+  let requests = 0;
+  network.use(
+    msw.get(FEED, () => {
+      requests++;
+      return new HttpResponse(null, { status: 404 });
+    }),
+  );
+  expect(await run(byHand)).toMatchObject({
+    status: "failed",
+    sources: { jobicy: { status: "failed", problem: "http_404" } },
+  });
+  expect(requests).toBe(1);
 });

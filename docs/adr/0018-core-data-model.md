@@ -33,7 +33,7 @@
 
 The vocabulary: a **posting** is one source's record. A **job** is the canonical group of postings that users search, save and apply to. Users only ever see jobs.
 
-**`source`**: runtime state only. Schemas, attribution and limits live in the code's adapter registry.
+**`source`**: runtime state only. Schemas and limits live in the code's adapter registry, attribution in `core/jobs`.
 | column | notes |
 |---|---|
 | `key` TEXT PK | `himalayas`, `jobicy`, `remotive`, `remoteok`, `jooble`, … |
@@ -97,7 +97,7 @@ Rules:
   - `italy_eligible` = any posting is located in Italy, or is remote with `eligible_countries` empty, an EU group, or containing `IT`.
   - Global shows all open jobs; `unknown` work mode appears only there.
 - **Closing:** a job is closed when all of its postings are closed (`closed_at` = when the last one closed). It reopens when any posting reopens.
-- **Attribution** is computed when displayed, from the job's postings plus the adapter config. Nothing is stored for it.
+- **Attribution** is computed when displayed, from the job's postings plus `core/jobs/attribution.ts`. Nothing is stored for it.
 
 **`job_fts`**: an FTS5 virtual table, `rowid = job.id`, columns `title`, `company`, `role_labels` (EN + IT), `skill_labels` (EN + IT). It holds **open jobs only**. The ingest Workflow upserts rows after extraction and deletes them on close. Descriptions are left out. Drizzle doesn't model virtual tables, so it is created in a hand-written SQL migration and queried through a typed raw-SQL helper.
 

@@ -198,9 +198,9 @@ test("two runs never go on at once, and a dead one doesn't block for ever", asyn
   const first = await start("instance-1");
   expect(await start("instance-1"), "the same step, repeated").toEqual(first);
   expect(await start("instance-2")).toEqual({ ok: false, error: { code: "already_running" } });
-  world.clock.advance(HOUR + 1);
+  world.clock.advance(6 * HOUR + 1);
   expect(await start("instance-3")).toMatchObject({ ok: true });
-  world.clock.advance(HOUR + 1); // so that no later test in this file finds it running
+  world.clock.advance(6 * HOUR + 1); // so that no later test in this file finds it running
 });
 
 test("the request budget starts again each day (UTC)", async () => {

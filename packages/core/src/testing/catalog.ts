@@ -4,9 +4,10 @@ import { company, job, posting, postingDescription } from "@jobdash/db/schema/jo
 import { and, getTableColumns, gte, lt, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { SQLiteSyncDialect, type SQLiteTable } from "drizzle-orm/sqlite-core";
-import { companyKey, matchable } from "../ingest/matchable";
+import { scopesOf } from "../ingest/location";
+import { companyKey, requisitionKeyOf } from "../ingest/matchable";
 
-/** Far above what a run creates, so the catalog can be written again beside real rows. */
+/** Fixed ids, so writing the catalog again updates it. Rows that a run adds later come after them. */
 const FIRST_ID = 1_000_000;
 const HOUR = 60 * 60 * 1000;
 
@@ -94,9 +95,7 @@ export function buildFixtureCatalog({ count, seed, now }: Options) {
     const place = pick(PLACES);
     const postedAt = new Date(now.getTime() - Math.floor(random() * 30 * 24) * HOUR);
     const nameKey = companyKey(companyName);
-    const isRemote = place.workMode === "remote";
-    const countries = JSON.parse(place.eligibleCountries ?? "null") as string[] | null;
-    const isOpenToItaly = countries !== null && (!countries.length || countries.includes("IT"));
+    const eligibleCountries = JSON.parse(place.eligibleCountries ?? "null") as string[] | null;
     const seen = { firstSeenAt: postedAt, lastSeenAt: now, updatedAt: postedAt };
     const url = `https://jobicy.example/jobs/${id}`;
     const contentHash = `catalog-${id}`;
@@ -105,12 +104,11 @@ export function buildFixtureCatalog({ count, seed, now }: Options) {
       company: { name: companyName, nameKey, createdAt: now },
       job: {
         id,
-        requisitionKey: `${nameKey}|${matchable(title)}`,
+        requisitionKey: requisitionKeyOf(nameKey, title),
         title,
         workMode: place.workMode,
         postedAt,
-        isRemote,
-        italyEligible: place.country === "IT" || (isRemote && isOpenToItaly),
+        ...scopesOf({ ...place, eligibleCountries }),
         ...seen,
       },
       posting: {

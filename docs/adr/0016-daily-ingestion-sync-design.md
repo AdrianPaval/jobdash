@@ -15,7 +15,7 @@
   - a Zod schema for the raw item;
   - a mapper to `NormalizedPosting`;
   - its rate limits and paging;
-  - its attribution config (label, link field, `rel`).
+  - its attribution (label, link field, `rel`), kept in `core/jobs/attribution.ts` so that `web` can show it ([0022](0022-module-boundaries-and-folder-layout.md), 2026-12-27).
 - **Category allowlist** (config): software, data, DevOps, QA, design, product, IT support, security. Each source's own category field is mapped to it. Items outside the list are dropped before they are stored.
 
 ### Schedule and steps
@@ -84,7 +84,7 @@
 
 - **Built 2026-12-27** ([#6](https://github.com/AdrianPaval/jobdash/issues/6)):
   - Only production reads a live source. Every other environment reads the recorded fixtures.
-  - One run at a time. A run still open after an hour counts as dead.
+  - One run at a time. A run still open after six hours counts as dead.
   - Reading a page and saving it are one step, because a step's result is limited to 1 MB.
   - Of Jobicy's "Product & Operations", only titles containing "product" are kept: the rest is outside the allowlist.
   - `eligible_countries` is null when the source doesn't say, which never counts as open to Italy. `[]` still means worldwide.

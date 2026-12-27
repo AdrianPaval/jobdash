@@ -44,10 +44,8 @@ test("keeps a gzipped copy of the raw answer", async () => {
 
 test("waits as long as Retry-After asks, in seconds or until a date", async () => {
   expect((await waitAfter(429, { "Retry-After": "120" })).wait).toBe(120_000);
-  const inTwoMinutes = new Date(Date.now() + 120_000).toUTCString();
-  const { wait } = await waitAfter(503, { "Retry-After": inTwoMinutes });
-  expect(wait).toBeGreaterThan(110_000);
-  expect(wait).toBeLessThanOrEqual(120_000);
+  const inTwoMinutes = "Mon, 15 Jun 2026 10:02:00 GMT";
+  expect((await waitAfter(503, { "Retry-After": inTwoMinutes })).wait).toBe(120_000);
 });
 
 test("waits longer each time when there is no Retry-After", async () => {

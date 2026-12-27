@@ -47,7 +47,8 @@ export async function runIngest(
   const status = await step.do("finish run", () => ingestIn(env).finishRun(runId));
   const resting = restingKeys.map((key) => [key, { status: "resting" }] as const);
   return {
-    status,
+    // So that a run which asked nobody can't pass for one that worked.
+    status: sourceKeys.length > 0 ? status : "nothing_read",
     sources: Object.fromEntries([...reports, ...resting]) as Record<string, unknown>,
   };
 }
@@ -96,6 +97,7 @@ const savePage = (
   step.do(`${key}: page ${page}`, { retries: { limit: 3, delay: retryDelay } }, async () => {
     const ingest = ingestIn(env);
     const http = createHttp({
+      clock: systemClock,
       appUrl: env.APP_URL,
       files: env.FILES,
       rawKey: `raw/${key}/${runId}/${page}.json.gz`,
@@ -104,7 +106,7 @@ const savePage = (
       send:
         env.APP_ENV === "production"
           ? (url, init) => fetch(url, init)
-          : (url) => Promise.resolve(Response.json(recorded(new URL(url)))),
+          : (url) => Promise.resolve(Response.json(recorded(new URL(url), systemClock.now()))),
     });
     const { postings, invalid, skipped, next } = await fetchPage(cursor, http);
     const saved = await ingest.savePostings({ runId, sourceKey: key, postings });

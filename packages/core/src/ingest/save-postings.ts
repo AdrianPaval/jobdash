@@ -5,7 +5,8 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { Deps } from "../create-core";
 import { hashOf, plainText, sanitizeDescription } from "./description";
-import { companyKey, matchable } from "./matchable";
+import { scopesOf } from "./location";
+import { companyKey, requisitionKeyOf } from "./matchable";
 import type { NormalizedPosting } from "./normalized-posting";
 
 /** Descriptions are long, so a batch holds a megabyte at most. */
@@ -21,10 +22,6 @@ async function prepare(item: NormalizedPosting) {
   const { companyName, descriptionHtml, eligibleCountries, ...columns } = item;
   const html = sanitizeDescription(descriptionHtml);
   const nameKey = companyKey(companyName);
-  const isRemote = item.workMode === "remote";
-  const isOpenToItaly =
-    eligibleCountries !== null &&
-    (eligibleCountries.length === 0 || eligibleCountries.includes("IT"));
   return {
     company: { name: companyName, nameKey },
     posting: {
@@ -33,11 +30,10 @@ async function prepare(item: NormalizedPosting) {
       contentHash: await hashOf(item.title, html),
     },
     job: {
-      requisitionKey: `${nameKey}|${matchable(item.title)}`,
+      requisitionKey: requisitionKeyOf(nameKey, item.title),
       title: item.title,
       workMode: item.workMode,
-      isRemote,
-      italyEligible: item.country === "IT" || (isRemote && isOpenToItaly),
+      ...scopesOf(item),
     },
     html,
   };

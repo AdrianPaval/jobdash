@@ -1,4 +1,5 @@
 import { NonRetryableError } from "cloudflare:workflows";
+import type { Clock } from "@jobdash/core";
 
 const TIMEOUT_MS = 30_000;
 const FIRST_WAIT_MS = 10_000;
@@ -9,11 +10,12 @@ const LONGEST_WAIT_MS = 15 * 60 * 1000;
  * Everything that can go wrong with a source, as a code at the start of the error's message: the
  * Workflow keeps only the message of a failed step.
  */
-const PROBLEM = /^(http_\d{3}|budget_spent|no_answer|not_json|unexpected_answer)\b/;
+const PROBLEM =
+  /^(?:NonRetryableError: )?(http_\d{3}|budget_spent|no_answer|not_json|unexpected_answer)\b/;
 
 /** The code to record for a failed source. Other errors may hold data, so they stay in the logs. */
 export const problemOf = (error: unknown) =>
-  PROBLEM.exec(error instanceof Error ? error.message : "")?.[0] ?? "unexpected";
+  PROBLEM.exec(error instanceof Error ? error.message : "")?.[1] ?? "unexpected";
 
 /** How long the Workflow waits before it repeats a step: as long as the source asked, if it did. */
 export function retryDelay({ ctx, error }: { ctx: { attempt: number }; error: Error }) {
@@ -22,16 +24,16 @@ export function retryDelay({ ctx, error }: { ctx: { attempt: number }; error: Er
 }
 
 /** `Retry-After` is a number of seconds or a date. */
-function retryAfterMs(response: Response) {
+function retryAfterMs(response: Response, now: number) {
   const value = response.headers.get("Retry-After");
   if (!value) return null;
-  const ms = /^\d+$/.test(value) ? Number(value) * 1000 : Date.parse(value) - Date.now();
+  const ms = /^\d+$/.test(value) ? Number(value) * 1000 : Date.parse(value) - now;
   return Number.isNaN(ms) ? null : Math.max(0, Math.round(ms));
 }
 
-function failureOf(response: Response) {
+function failureOf(response: Response, now: number) {
   const { status } = response;
-  const wait = retryAfterMs(response);
+  const wait = retryAfterMs(response, now);
   const canPass = status === 408 || status === 429 || status >= 500;
   if (!canPass || (wait !== null && wait > LONGEST_WAIT_MS))
     return new NonRetryableError(`http_${status}`);
@@ -39,6 +41,7 @@ function failureOf(response: Response) {
 }
 
 type Options = {
+  clock: Clock;
   /** Named in the User-Agent, so a source can see who is asking. */
   appUrl: string;
   files: R2Bucket;
@@ -51,7 +54,7 @@ type Options = {
 };
 
 /** The only way an adapter reaches its source, so none can skip these rules (ADR 0022). */
-export const createHttp = ({ appUrl, files, rawKey, takeRequest, send }: Options) => ({
+export const createHttp = ({ clock, appUrl, files, rawKey, takeRequest, send }: Options) => ({
   async getJson(url: string): Promise<unknown> {
     if (!(await takeRequest())) throw new NonRetryableError("budget_spent");
     let response: Response;
@@ -65,7 +68,7 @@ export const createHttp = ({ appUrl, files, rawKey, takeRequest, send }: Options
     } catch {
       throw new Error("no_answer");
     }
-    if (!response.ok) throw failureOf(response);
+    if (!response.ok) throw failureOf(response, clock.now());
     const compressed = new Response(body).body?.pipeThrough(new CompressionStream("gzip"));
     // R2 needs to know the size up front, and a compressed stream doesn't.
     await files.put(rawKey, await new Response(compressed).arrayBuffer());

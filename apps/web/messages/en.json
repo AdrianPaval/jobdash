@@ -93,6 +93,6 @@
     "title": "Job sources",
     "about": "New jobs are fetched every day at 03:17 UTC. You can also start a run now. Jobicy is read at most once an hour.",
     "start": "Start a run",
-    "started": "Run started. New jobs appear in Search within a few minutes."
+    "started": "Run started. Any new jobs appear in Search within a few minutes."
   }
 }

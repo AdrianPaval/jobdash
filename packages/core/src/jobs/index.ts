@@ -3,7 +3,7 @@ import { count, desc, eq, isNull } from "drizzle-orm";
 import { can, type Actor } from "../access/index";
 import type { Deps } from "../create-core";
 import { fail, ok, type Result } from "../result";
-import { creditFor, type Credit } from "./credits";
+import { attributionFor, type Attribution } from "./attribution";
 
 export type JobRow = {
   id: number;
@@ -15,7 +15,7 @@ export type JobRow = {
   postedAt: Date;
   applyUrl: string;
   /** Which source to name, and its page about this job (ADR 0016). */
-  credit: Credit;
+  attribution: Attribution;
 };
 export type JobList = { total: number; jobs: JobRow[] };
 
@@ -52,7 +52,7 @@ export const createJobs = ({ db }: Deps, actor: Actor) => ({
       total: totals[0]?.total ?? 0,
       jobs: rows.map(({ url, sourceKey, ...row }) => ({
         ...row,
-        credit: creditFor(sourceKey, url),
+        attribution: attributionFor(sourceKey, url),
       })),
     });
   },

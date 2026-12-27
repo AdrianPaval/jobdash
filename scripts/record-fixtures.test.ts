@@ -12,7 +12,7 @@ const JOB = {
   jobIndustry: ["Software Engineering"],
   jobGeo: "Italy, UK",
   jobDescription:
-    '<p class="lead">We need a person who can <a href="https://teapots.example/x">pour tea politely</a>.</p>',
+    '<p class="lead">We need a person who can <a href="https://teapots.example/x">pour tea politely</a>. <tilda@teapots.example></p>',
   pubDate: "2026-05-04T10:11:12+00:00",
   salaryMin: 12345,
   salaryPeriod: "yearly",
@@ -28,7 +28,7 @@ test("keeps the structure and replaces everything that says which job it was", a
   const { code, output, read } = await record(JOB);
   expect(code, output).toBe(0);
   const recorded = read();
-  expect(recorded).not.toMatch(/teapot|invented|4242|pour|tea |lead|10:11|12345/i);
+  expect(recorded).not.toMatch(/tilda|teapot|invented|4242|pour|tea |lead|10:11|12345/i);
   const [job] = (JSON.parse(recorded) as { jobs: Record<string, unknown>[] }).jobs;
   expect(Object.keys(job ?? {})).toEqual(Object.keys(JOB));
   expect(job).toMatchObject({ jobIndustry: ["Software Engineering"], jobGeo: "Italy, UK" });

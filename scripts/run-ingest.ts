@@ -3,6 +3,7 @@
  * production reads the live sources; the others read the recorded fixtures. `local` needs `pnpm dev`.
  */
 import { parseArgs } from "node:util";
+import { z } from "zod";
 import { workflowRuns } from "./workflow-runs.ts";
 
 const TARGETS: Record<string, [string, string[]]> = {
@@ -24,5 +25,5 @@ console.log(`Run ${id}`);
 const run = await runs.waitFor(id, { pollMs: 5_000, giveUpMs: 15 * 60_000 });
 console.log(run.status);
 console.log(JSON.stringify(run.output, null, 2));
-const { status } = (run.output ?? {}) as { status?: string };
-if (run.status !== "complete" || status !== "ok") process.exitCode = 1;
+const output = z.object({ status: z.string() }).safeParse(run.output);
+if (run.status !== "complete" || output.data?.status !== "ok") process.exitCode = 1;

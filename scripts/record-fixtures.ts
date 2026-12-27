@@ -27,6 +27,12 @@ const page = z.looseObject({ jobs: z.array(item).min(1) });
 const words = (count: number, from: number) =>
   Array.from({ length: count }, (_, n) => WORDS[(from + n) % WORDS.length]).join(" ");
 
+const TAGS = new Set(
+  "a p br div span ul ol li b strong i em u h1 h2 h3 h4 h5 h6 table tbody tr td th hr blockquote".split(
+    " ",
+  ),
+);
+
 /** The same tags without their attributes, around other words. */
 function fictionalHtml(html: string, seed: number) {
   let position = seed;
@@ -35,6 +41,8 @@ function fictionalHtml(html: string, seed: number) {
     .map((part) => {
       const tag = /^<(\/?)([a-z0-9]+)/i.exec(part);
       if (tag?.[2] === "a" && !tag[1]) return '<a href="https://company.example/">';
+      // Anything else in angle brackets, such as an address, could be real text.
+      if (tag?.[2] && !TAGS.has(tag[2].toLowerCase())) return " ";
       if (tag) return `<${tag[1]}${tag[2]}>`;
       if (!part.trim()) return " ";
       return words(Math.min(6, part.trim().split(/\s+/).length), (position += 5));

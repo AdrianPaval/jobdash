@@ -4,8 +4,8 @@ import type { Deps } from "../create-core";
 import { insertIf } from "../insert-capped";
 import { fail, ok, type Result } from "../result";
 
-/** Longer than any run takes. One that is still going by then has died. */
-const RUN_ENDS_WITHIN_MS = 60 * 60 * 1000;
+/** Longer than any run takes, waits included. One that is still going by then has died. */
+const RUN_ENDS_WITHIN_MS = 6 * 60 * 60 * 1000;
 /** Above this share of invalid items, the source has probably changed (ADR 0016). */
 const MAX_INVALID_SHARE = 0.2;
 
@@ -159,6 +159,6 @@ export async function finishRun({ db, clock }: Deps, runId: number) {
   await db
     .update(ingestRun)
     .set({ status, finishedAt: new Date(clock.now()) })
-    .where(eq(ingestRun.id, runId));
+    .where(and(eq(ingestRun.id, runId), eq(ingestRun.status, "running")));
   return status;
 }

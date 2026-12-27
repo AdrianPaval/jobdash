@@ -20,7 +20,7 @@ const APAC = [...ASIA, ...ASIA_REST, ...OCEANIA];
 
 const WORLDWIDE: string[] = [];
 const GROUPS = new Map<string, string[]>([
-  ...["anywhere", "worldwide", "global", "remote"].map((name) => [name, WORLDWIDE] as const),
+  ...["anywhere", "worldwide", "global"].map((name) => [name, WORLDWIDE] as const),
   ...["eu", "european union"].map((name) => [name, EU] as const),
   ...["europe", "eea"].map((name) => [name, EUROPE] as const),
   ["emea", [...EUROPE, ...MIDDLE_EAST, ...AFRICA]],
@@ -52,7 +52,7 @@ const COUNTRIES = new Map<string, string>([
 ]);
 
 function simple(name: string) {
-  return name.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().trim();
+  return name.normalize("NFKD").replace(/\p{M}/gu, "").replaceAll("&", "and").toLowerCase().trim();
 }
 
 /**
@@ -60,10 +60,16 @@ function simple(name: string) {
  * worldwide. Null means that nothing in it was understood, which must not count as worldwide.
  */
 export function eligibleCountriesIn(text: string): string[] | null {
-  const parts = text
-    .split(/[,;/|]|\band\b/i)
+  const isKnown = (part: string) => GROUPS.has(part) || COUNTRIES.has(part);
+  const all = text
+    .split(/[,;/|]/)
     .map(simple)
+    // "Italy and Spain", but not "Bosnia and Herzegovina".
+    .flatMap((part) => (isKnown(part) ? [part] : part.split(/\band\b/).map(simple)))
     .filter(Boolean);
+  // "Remote" alone is open to all. In "Remote, USA" it says nothing about where.
+  const parts = all.filter((part) => part !== "remote");
+  if (all.length > 0 && parts.length === 0) return [];
   const found = parts.flatMap((part) => {
     const country = COUNTRIES.get(part);
     const countries = GROUPS.get(part) ?? (country ? [country] : null);
@@ -72,4 +78,19 @@ export function eligibleCountriesIn(text: string): string[] | null {
   if (found.length === 0) return null;
   if (found.includes(WORLDWIDE)) return [];
   return [...new Set(found.flat())];
+}
+
+type Place = {
+  workMode: string;
+  eligibleCountries: string[] | null;
+  country?: string | null | undefined;
+};
+
+/** The two filters of a job (ADR 0018): remote, and open to people in Italy. */
+export function scopesOf({ workMode, eligibleCountries, country }: Place) {
+  const isRemote = workMode === "remote";
+  const isOpenToItaly =
+    eligibleCountries !== null &&
+    (eligibleCountries.length === 0 || eligibleCountries.includes("IT"));
+  return { isRemote, italyEligible: country === "IT" || (isRemote && isOpenToItaly) };
 }

@@ -86,6 +86,11 @@ test("maps every field of an item", async () => {
 test.each([
   ["Anywhere", []],
   ["Atlantis", null],
+  ["Remote", []],
+  ["Remote, USA", ["US"]],
+  ["Remote, Atlantis", null],
+  ["Bosnia and Herzegovina", ["BA"]],
+  ["Italy and Spain", ["IT", "ES"]],
   ["Atlantis, Italy", ["IT"]],
   ["Türkiye, UAE", ["TR", "AE"]],
 ])("reads the location %s", async (jobGeo, countries) => {
