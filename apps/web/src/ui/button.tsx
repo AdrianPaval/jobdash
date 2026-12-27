@@ -1,0 +1,31 @@
+import type { ComponentProps } from "react";
+
+const VARIANTS = {
+  ink: "border-button-ink bg-button-ink text-on-button-ink enabled:hover:border-button-ink-hover enabled:hover:bg-button-ink-hover",
+  secondary: "border-line bg-sheet text-ink enabled:hover:bg-hover",
+};
+const SIZES = {
+  normal: "px-3.5 py-2 font-bold",
+  small: "px-2 py-1 font-semibold",
+};
+
+type Props = ComponentProps<"button"> & {
+  variant?: keyof typeof VARIANTS;
+  size?: keyof typeof SIZES;
+};
+
+/** Sends a form only with `type="submit"`. Yellow is for the next action, which arrives with 1.8. */
+export function Button({
+  variant = "secondary",
+  size = "normal",
+  className = "",
+  ...props
+}: Props) {
+  return (
+    <button
+      type="button"
+      className={`inline-flex items-center justify-center gap-[7px] rounded-control border text-row-title disabled:opacity-60 ${VARIANTS[variant]} ${SIZES[size]} ${className}`}
+      {...props}
+    />
+  );
+}

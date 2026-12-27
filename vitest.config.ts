@@ -39,6 +39,9 @@ export default defineConfig({
         },
       },
       {
+        // Found up front: a package that Vite finds during a run is reloaded with a second React.
+        optimizeDeps: { entries: ["apps/web/src/{features,ui}/**/*.{ts,tsx}"] },
+        resolve: { alias: { "@": fromRoot("apps/web/src") }, dedupe: ["react", "react-dom"] },
         test: {
           name: "component",
           include: ["apps/web/src/{features,ui}/**/*.test.tsx"],
