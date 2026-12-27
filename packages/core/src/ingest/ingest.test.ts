@@ -2,42 +2,16 @@ import { env } from "cloudflare:workers";
 import { job, posting, postingDescription } from "@jobdash/db/schema/jobs";
 import { desc, eq } from "drizzle-orm";
 import { expect, test } from "vitest";
-import { listAllJobs, makePosting, testCore, type TestCore } from "../testing/index";
-import type { NormalizedPosting } from "./normalized-posting";
+import {
+  listAllJobs,
+  makePosting,
+  newSource,
+  runSource,
+  testCore,
+  type TestCore,
+} from "../testing/index";
 
 const HOUR = 60 * 60 * 1000;
-let sources = 0;
-
-/** A source of the test's own, so that no other test's runs count. */
-const newSource = () => `source-${++sources}`;
-
-/** One whole run of one source, the way the Workflow does it. */
-async function runSource(
-  { core, ids, clock }: TestCore,
-  sourceKey: string,
-  postings: NormalizedPosting[],
-  outcome: { invalid?: number; skipped?: number; problem?: string } = {},
-) {
-  const { ingest } = core.system();
-  const started = await ingest.startRun({
-    instanceId: ids.new(),
-    trigger: "manual",
-    sources: [{ key: sourceKey, adapter: sourceKey }],
-  });
-  if (!started.ok) throw new Error(started.error.code);
-  const { runId } = started.value;
-  const saved = await ingest.savePostings({ runId, sourceKey, postings });
-  const { invalid = 0, skipped = 0, problem = null } = outcome;
-  const fetched = postings.length + invalid + skipped;
-  clock.advance(5_000);
-  const source = await ingest.finishSource({
-    runId,
-    sourceKey,
-    counts: { ...saved, invalid, fetched },
-    problem,
-  });
-  return { runId, saved, source, run: await ingest.finishRun(runId) };
-}
 
 /** The jobs a user sees, only those of this company. */
 async function jobsOf(world: TestCore, companyName: string) {

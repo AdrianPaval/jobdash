@@ -47,7 +47,7 @@ test("the owner sets up two-factor authentication, then signs in with a code", a
   await page.getByLabel(messages.signIn.codesSaved).check();
   await page.getByLabel(messages.signIn.code).fill(totp(key ?? ""));
   await page.getByRole("button", { name: messages.signIn.finish }).click();
-  await expect(page).toHaveURL("/jobs");
+  await expect(page).toHaveURL(/\/jobs\?scope=/);
   const secret = new URL(key ?? "").searchParams.get("secret") ?? "";
   expect(secret).not.toBe("");
   expect([...requests, ...logs].join("\n"), "the secret stays on the page").not.toContain(secret);
@@ -68,7 +68,7 @@ test("the owner sets up two-factor authentication, then signs in with a code", a
   await secondTab.close();
   await page.getByLabel(messages.signIn.code).fill(totp(key ?? ""));
   await page.getByRole("button", { name: messages.signIn.continue }).click();
-  await expect(page).toHaveURL("/jobs");
+  await expect(page).toHaveURL(/\/jobs\?scope=/);
 });
 
 test("the form can't be sent before its script runs, which would lose what was typed", async ({

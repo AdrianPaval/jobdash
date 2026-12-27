@@ -21,6 +21,7 @@ Columns: **Term** · **Definition** · **Code** (table, column or type) · **IT 
 | Eligible countries | Countries a remote posting accepts. Empty means worldwide. | `eligible_countries` | | regions |
 | Scope | One of the three search filters: Remote, Italy, Global. Also an insight dimension. | `scope`, `is_remote`, `italy_eligible` | Da remoto · Italia · Globale | region, area |
 | Closed | A posting the source no longer offers, or a job whose postings are all closed. Kept for insights, hidden from search. | `closed_at`, `close_reason` | Chiuso | expired (except as a close reason), deleted |
+| New | A job first seen in the last 24 hours, unless it came with a source's backlog. | `JobRow.isNew` | nuovo | recent, latest |
 | Reopened | A closed posting that reappeared in its source. | `reopened_count` | | |
 | Pruning | Removing a description 90 days after its posting closed. | `posting_description` | | archiving |
 | Attribution | The credit and link to a job's sources, computed when displayed. | `core/jobs/attribution.ts` | Fonte: … | |

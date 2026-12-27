@@ -2,7 +2,7 @@ import { createScheduledController, introspectWorkflow } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { http as msw, HttpResponse } from "msw";
 import { afterEach, beforeEach, expect, test } from "vitest";
-import { makeActor, testCore } from "@jobdash/core/testing";
+import { EVERY_JOB, makeActor, testCore } from "@jobdash/core/testing";
 import { adapters } from "./adapters/index";
 import page1 from "./adapters/jobicy/fixtures/page-1.json";
 import page2 from "./adapters/jobicy/fixtures/page-2.json";
@@ -51,7 +51,7 @@ test("a run reads every page and stores the jobs, and a second one adds none", a
   expect(await run(byHand)).toMatchObject({ status: "ok", sources: { jobicy: { new: 0 } } });
 
   const world = testCore(env);
-  const list = await world.core.as(await makeActor(world)).jobs.list({ page: 1 });
+  const list = await world.core.as(await makeActor(world)).jobs.search(EVERY_JOB);
   expect(list).toMatchObject({ ok: true, value: { total: 6 } });
 });
 

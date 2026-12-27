@@ -20,7 +20,8 @@ const OWNERS = new Map([
   ["account", ["account"]],
   ["auth", ["access"]],
   ["cv", ["cv"]],
-  ["ingest", ["health", "ingest"]],
+  ["ingest", ["health", "ingest", "jobs"]],
+  ["job-fts", ["jobs"]],
   ["jobs", ["ingest", "jobs"]],
 ]);
 

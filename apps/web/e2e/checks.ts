@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type BrowserContext, type Page } from "@playwright/test";
+import { expect, type BrowserContext, type Locator, type Page } from "@playwright/test";
 
 const WCAG_2_2_AA = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
@@ -37,6 +37,21 @@ export async function expectNothingCutOff(page: Page) {
     expect(cutOff, `cut off at ${width}px`).toEqual([]);
   }
   if (before) await page.setViewportSize(before);
+}
+
+/**
+ * Fails when something to press inside `within` is smaller than 24 by 24px (WCAG 2.5.8, which leaves
+ * out links in running text, such as a job's description).
+ */
+export async function expectBigTargets(within: Locator) {
+  const small = await within.evaluate((root) =>
+    [...root.querySelectorAll("a, button, label:has(input)")]
+      .filter((element) => !element.closest(".description"))
+      .map((element) => ({ element, box: element.getBoundingClientRect() }))
+      .filter(({ box }) => box.width > 1 && (box.width < 24 || box.height < 23.9))
+      .map(({ element, box }) => `${box.width}x${box.height} ${element.outerHTML.slice(0, 160)}`),
+  );
+  expect(small, "targets under 24px").toEqual([]);
 }
 
 /** Lists everything the Content Security Policy blocks in this browser, from the first byte on. */

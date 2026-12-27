@@ -6,7 +6,12 @@ export type Attribution = { source: string; url: string; rel: string };
  */
 const SOURCES = new Map([["jobicy", { name: "Jobicy", rel: "nofollow noopener" }]]);
 
-export function attributionFor(sourceKey: string, url: string): Attribution {
-  const { name, rel } = SOURCES.get(sourceKey) ?? { name: sourceKey, rel: "nofollow noopener" };
-  return { source: name, url, rel };
-}
+const DEFAULT_REL = "nofollow noopener";
+
+export const sourceName = (sourceKey: string) => SOURCES.get(sourceKey)?.name ?? sourceKey;
+
+export const attributionFor = (sourceKey: string, url: string): Attribution => ({
+  source: sourceName(sourceKey),
+  url,
+  rel: SOURCES.get(sourceKey)?.rel ?? DEFAULT_REL,
+});

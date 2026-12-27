@@ -344,7 +344,7 @@ Breakpoints:
 - **1280–1599px:** company and location fold under the title as a meta sub-line.
 - **1024–1279px:** the rail collapses to a 72px icon rail, which stays down to 768px, with the wordmark shortened to "jd" and the count badge pinned to the icon. Each icon shows its name in a tooltip on hover and on keyboard focus. The active-CV select moves into the page header. The detail plane narrows to 360px.
 - **768–1023px:** the detail becomes a right slide-over sheet, `min(440px, 92vw)` wide, over a scrim of ink at 35%. Escape or a Back button closes it. The salary column hides.
-- **<768px:** an ink top bar holds the wordmark, the CV select and EN/IT. A four-slot bottom tab bar sits on a sheet, inset for the safe area. Table rows render as a list, with the title and chips on the left and the match on the right. Sort headers become a scrolling row of pill buttons. The detail opens as a full-screen sheet. Production should render a `<ul>` of rows here, not CSS-blocked table cells.
+- **<768px:** an ink top bar holds the wordmark, the CV select and EN/IT. A four-slot bottom tab bar sits on a sheet, inset for the safe area. Table rows render as a list, with the title and chips on the left and the match on the right. Sort headers become a row of pills, which wraps. The detail opens as a full-screen sheet. Production should render a `<ul>` of rows here, not CSS-blocked table cells.
 
 ### Market insights page
 
@@ -496,12 +496,12 @@ Chips are custom Badge variants (ok, gap, opt). A chip shows a skill's state by 
 - Every chip ends with screen-reader-only state text (", missing, required"). A legend above the table pairs each state with its meaning.
 
 ### Toggles and segmented controls
-- **Remote / Italy toggles:** shadcn Toggle with `aria-pressed`. Each is a sheet with a Ruling border, a 6px radius and 8px × 12px padding, holding a 16px box. When pressed, the border turns ink and the box fills ink with a white check. A plain-language scope summary follows the toggles ("Remote jobs open to Italy").
+- **Remote / Italy toggles:** shadcn Toggle with `aria-pressed`. Each is a sheet with a Ruling border, a 6px radius and 8px × 12px padding, holding a 16px box. When pressed, the border turns ink and the box fills ink with a white check. A plain-language scope summary follows the toggles ("Remote jobs open to Italy"), after the number of jobs found. While a search leaves jobs out, a "See all 655 open jobs" link sits beside it.
 - **Language (EN/IT):** a ToggleGroup. A rail-bordered segmented control, where the pressed segment is white with ink text.
 - **CV select:** a shadcn Select. On the rail it sits on Raised Ink with a Rail Rule border. In the page header it sits on a sheet.
 
 ### Inputs / Fields
-- **Search:** a sheet with a Ruling border, a 6px radius and a leading search icon in Franking Grey. Focus-within turns the border ink and adds a 1px ink outline. Pressing "/" focuses it from anywhere.
+- **Search:** a sheet with a Ruling border, a 6px radius and a leading search icon in Franking Grey. Focus-within turns the border ink and adds a 1px ink outline. Pressing "/" focuses it from anywhere on the page, except behind an open sheet. It searches while you type, after a pause of 300ms.
 
 - **Form fields** (sign-in, dialogs): a weight-600 label over a sheet with a **Franking Grey** border, because Ruling has only 1.3:1 contrast and a field's edge needs 3:1. Same corners and focus as Search.
 - **Checkbox:** an 18px box with a 3px radius and a Franking Grey border. Ticked, it takes the Ink button's fill and check colour.
@@ -511,21 +511,21 @@ Chips are custom Badge variants (ok, gap, opt). A chip shows a skill's state by 
 - **Phone:** an ink top bar and a sheet-coloured bottom tab bar with four slots (icon over an 11.5px label). In P1 they are Search, Apply next, CVs and More; when Applications ships in P3 it takes the third slot and CVs moves into More. More is a page (`/more`): the pages the tabs have no room for, the theme control, who is signed in, and Sign out. The active tab is Letter Ink, and the yellow count is pinned to the Apply next icon.
 
 ### Job table
-TanStack Table (headless) renders it as a semantic `<table>`. It sits on a white sheet with an 8px radius and a Ruling border.
-- **Headers:** 12.5px, weight 600, Franking Grey. Each is a button with `aria-sort`. The sorted column turns Letter Ink and shows a chevron, and unsorted chevrons appear only on hover.
-- **Rows:** hover takes Hover Wash, selection takes Selected Blue, and focus draws an inset 2px ring. Rows use roving tabindex: ↑ ↓ Home End move between rows, and Enter or Space opens the detail.
+A plain semantic `<table>`: the database sorts and pages, so there is no table library (2026-12-27, was TanStack Table). It sits on a white sheet with an 8px radius and a Ruling border.
+- **Headers:** 12.5px, weight 600, Franking Grey. Each is a link to the sorted list, in a header cell with `aria-sort`. Title, company and posted sort; where is free text, so it doesn't. Pressing the sorted column turns the order round. The sorted column turns Letter Ink and shows a chevron, and unsorted chevrons appear only on hover.
+- **Rows:** hover takes Hover Wash, selection takes Selected Blue, and focus draws an inset 2px ring. The focus itself is on the title, which is a link to the job, and the row draws its ring. The list is one tab stop (roving tabindex): ↑ ↓ Home End move between rows, Enter or Space opens the detail, and Tab goes on to that row's source and Apply. A click anywhere on a row opens it too.
 - **Match cell:** a fixed grid with the meter right-aligned in 64px and the % in 3.2em, weight 700.
 - **Source:** a line of its own under the title (and under the meta sub-line where that shows): "Source:" in Franking Grey, then the source's name as an underlined Letter Ink link, weight 600. Every row has it at every width, because the sources require the credit.
 - **Apply:** a small secondary button with an external-link icon at the end of the row, never yellow: that is for Next. It opens in a new tab.
 - **Place unknown:** the Where column says "Not stated"; in the meta sub-line the place is left out.
-- **Pages:** 25 jobs each. Under the list sit a secondary Previous button on the left, "Page 2 of 13" in the middle and a secondary Next button on the right; at either end the missing one is left out. The line above the list says which jobs these are ("26–50 of 306 jobs"). The page is in the address (`?page=2`).
-- **Seen rows:** the title drops to weight 600, so a row's state is recorded without an extra badge.
+- **Pages:** 25 jobs each. Under the list sit a secondary Previous button on the left, "Page 2 of 13" in the middle and a secondary Next button on the right; at either end the missing one is left out. The line above the list says which jobs these are ("26–50 of 306 jobs"). The whole search is in the address: `?q=…&scope=remote-italy&sort=title&dir=asc&page=2&job=123`. The scope is always there, so a shared link shows everyone the same. A new query, scope, sort or page closes the open job.
+- **Seen rows:** the title drops to weight 600, so a row's state is recorded without an extra badge. Not built yet.
 
 ### Match meter
 One segment per required skill (8×13px, 1.5px Match Green border, 2px radius, 2px gap), filled for each one you have. The meter is exactly as long as the job's required list. It is `aria-hidden`, and the cell carries the label instead ("88%, 3 of 3 required skills").
 
 ### Detail panel
-A static 400px aside at ≥1024px, or a shadcn Sheet (Radix Dialog) below that, with a scrim, Escape and a Back button. Closing returns focus to the row. In order, the panel shows the title, two meta lines, the Display match figure with "match with <CV>" and the meter, the postmark if the job is saved, or the tracking strip if it was sent, the Save and Open posting buttons ("View application" replaces Save on a sent job, and a job not yet sent also gets "Mark as sent"), "Tailor a CV for this job" as a plain secondary button (not on phone), the required skills ("Required skills · 3/3") and then the preferred and other skills.
+A static aside at ≥1024px (360px wide, 400px from 1280px), which says "Pick a job to read it here." while no job is open, or a shadcn Sheet (Radix Dialog) below that, with a scrim, Escape and a Back button. Opening a job moves the focus into the panel, so the arrows scroll it. Closing returns focus to the row. In order, the panel shows the title, two meta lines, the Display match figure with "match with <CV>" and the meter, the postmark if the job is saved, or the tracking strip if it was sent, the Save and Apply buttons (Apply as in the table: secondary, with the external-link icon) ("View application" replaces Save on a sent job, and a job not yet sent also gets "Mark as sent"), "Tailor a CV for this job" as a plain secondary button (not on phone), the required skills ("Required skills · 3/3") then the preferred and other skills, and last the description, sanitised, under its own section label. A job that has closed says "No longer listed".
 
 ### Apply next list
 Saved jobs as an ordered list of 8px-radius sheets on a 44px | fluid | match | postmark | arrows grid. The position number is set in Titillium 26px, Franking Grey except at the head, which is Letter Ink and carries the yellow "next" tag. On phone, the postmark and match columns hide and the arrows sit side by side at 40×40px.
@@ -779,7 +779,9 @@ A CV whose saved content still fails validation after upgrading ("R2 · Readable
 ### Supporting marks
 - **Demo label:** a 12px, weight-600 tag with a dashed Franking Grey border, placed on the scope line. Its wording depends on the environment (ADR 0023): a production guest's sandbox reads "Sandbox · demo CV, real jobs" (IT "Sandbox · CV dimostrativo, annunci reali"); preview reads "Demo data: sample jobs, not real postings". Demo and sandbox accounts must always show it; members and the owner never do.
 - **Welcome note:** a flat, dismissible sheet (Ruling border, no shadow, no motion) at the top of Search on a guest's first visit, with three or four lines of plain copy and links to Data sources and "How scoring works" (ADR 0023).
-- **"new" tag:** an 11px, weight-700 Match Green tag with a Green Rule border, for jobs posted today.
+- **"new" tag:** an 11px, weight-700 Match Green tag with a Green Rule border, for jobs first seen in the last 24 hours, except those a source already had when we first read it (2026-12-27, was "posted today": the daily run is at 04:17 in Rome, so almost no job would have had it).
+- **Stale notice:** a flat Meta line on a sheet above the list, naming the sources without a good run for 48 hours. A source that never had one isn't named.
+- **No result:** the empty state, with "Clear the search" and "Look everywhere" as secondary buttons.
 
 ### Accessibility
 - **Standard:** WCAG 2.2 AA.

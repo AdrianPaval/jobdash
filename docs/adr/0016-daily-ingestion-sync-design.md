@@ -69,7 +69,7 @@
 - `content_hash` covers title + description. A new posting, or one whose hash changed, gets `skills_status = pending`. A later Workflow step processes those (step order per [0025](0025-market-insights-catalogue-and-aggregation.md): sync → dictionary → market-stat aggregation → LLM batch → housekeeping); the method is set in [Decide the skill extraction and normalization approach](../planning/issues/08-skill-normalization.md). Fetch and normalization never call an AI model.
 
 ### Health and politeness
-- **No push alerts.** An owner-only admin page shows the last 14 runs per source: status, counts and duration. Users see a "data may be stale" notice when a source has had no `ok` run in 48 h.
+- **No push alerts.** An owner-only admin page shows the last 14 runs per source: status, counts and duration. Users see a "data may be stale" notice when a source has had no `ok` run in 48 h. A source that never had one isn't named: it has no data that could be stale (2026-12-27).
 - Requests use a generic User-Agent `JobDashboard/1.0 (+<app URL>)` with no personal details.
 - Every adapter is tested with recorded fixtures (happy path, malformed item, empty feed). The repo is public, so a fixture keeps the response's structure while company names, titles, descriptions and links are replaced with fictional ones ([0024](0024-testing-strategy.md)). Fingerprinting and close detection are pure functions with unit tests. Local development runs on fixtures only.
 
@@ -88,6 +88,7 @@
   - Reading a page and saving it are one step, because a step's result is limited to 1 MB.
   - Of Jobicy's "Product & Operations", only titles containing "product" are kept: the rest is outside the allowlist.
   - `eligible_countries` is null when the source doesn't say, which never counts as open to Italy. `[]` still means worldwide.
+  - A remote job whose countries aren't known shows under Remote alone, and a job in Italy with an unknown work mode under Italy alone (2026-12-27, [#7](https://github.com/AdrianPaval/jobdash/issues/7)). Only a job with neither known needs both filters off.
   - The list shows the newest posting date first, not the newest first-seen date.
 
 - Exact `NormalizedPosting` fields and table shapes are set in [Decide the core domain model and glossary](../planning/issues/09-domain-model.md).
