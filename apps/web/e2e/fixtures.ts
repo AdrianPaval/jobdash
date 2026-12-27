@@ -28,6 +28,13 @@ type TestFixtures = {
 /** There is only ever one owner. */
 const removeOwner = ({ DB }: App) => DB.exec("DELETE FROM user WHERE role = 'admin'");
 
+/** A journey before this one may have left jobs, or run an ingest: they share a database. */
+export async function removeJobs({ DB }: App) {
+  await DB.exec("UPDATE job SET representative_posting_id = NULL");
+  await DB.exec("DELETE FROM posting");
+  await DB.exec("DELETE FROM job");
+}
+
 export const test = base.extend<TestFixtures, WorkerFixtures>({
   app: [
     // eslint-disable-next-line no-empty-pattern -- Playwright reads the pattern

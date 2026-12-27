@@ -507,7 +507,7 @@ Chips are custom Badge variants (ok, gap, opt). A chip shows a skill's state by 
 - **Checkbox:** an 18px box with a 3px radius and a Franking Grey border. Ticked, it takes the Ink button's fill and check colour.
 
 ### Navigation
-- **Rail:** nav items at weight 600 with an 18px icon at an 11px gap and 9px × 10px padding. Hover adds a 6% white wash. The active item is Raised Ink with white text. Pages that are not built yet stay visible at 70% opacity (4.9:1; 50% gives only 3.3:1), marked "later": in P1, Applications and Market insights. CVs is live from P1. The Apply next item carries the yellow count badge. The rail footer holds the active CV, the language control, the theme control (System, Light, Dark, as icons with tooltips) and Sign out.
+- **Rail:** nav items at weight 600 with an 18px icon at an 11px gap and 9px × 10px padding. Hover adds a 6% white wash. The active item is Raised Ink with white text. Pages that are not built yet stay visible at 70% opacity (4.9:1; 50% gives only 3.3:1), marked "later": in P1, Applications and Market insights. CVs is live from P1. Data sources comes last (2026-12-27). The Apply next item carries the yellow count badge. The rail footer holds the active CV, the language control, the theme control (System, Light, Dark, as icons with tooltips) and Sign out.
 - **Phone:** an ink top bar and a sheet-coloured bottom tab bar with four slots (icon over an 11.5px label). In P1 they are Search, Apply next, CVs and More; when Applications ships in P3 it takes the third slot and CVs moves into More. More is a page (`/more`): the pages the tabs have no room for, the theme control, who is signed in, and Sign out. The active tab is Letter Ink, and the yellow count is pinned to the Apply next icon.
 
 ### Job table
@@ -515,11 +515,20 @@ A plain semantic `<table>`: the database sorts and pages, so there is no table l
 - **Headers:** 12.5px, weight 600, Franking Grey. Each is a link to the sorted list, in a header cell with `aria-sort`. Title, company and posted sort; where is free text, so it doesn't. Below 1600px, where the company stands under the title, its sort link stands beside the title's in the same header cell. Pressing the sorted column turns the order round. The sorted column turns Letter Ink and shows a chevron, and unsorted chevrons appear only on hover.
 - **Rows:** hover takes Hover Wash, selection takes Selected Blue, and focus draws an inset 2px ring. The focus itself is on the title, which is a link to the job, and the row draws its ring. The list is one tab stop (roving tabindex): ↑ ↓ Home End move between rows, Enter or Space opens the detail, and Tab goes on to that row's source and Apply. A click anywhere on a row opens it too.
 - **Match cell:** a fixed grid with the meter right-aligned in 64px and the % in 3.2em, weight 700.
-- **Source:** a line of its own under the title (and under the meta sub-line where that shows): "Source:" in Franking Grey, then the source's name as an underlined Letter Ink link, weight 600. Every row has it at every width, because the sources require the credit.
+- **Source:** a line of its own under the title (and under the meta sub-line where that shows): "Source:" in Franking Grey, then the source's name as an underlined Letter Ink link, weight 600. Every row has it at every width, because the sources require the credit. When other sources list the job too, the line goes on: "· also on Remote OK, We Work Remotely", each name a link of the same kind and a stop of its own for Tab. The detail panel has the same line.
 - **Apply:** a small secondary button with an external-link icon at the end of the row, never yellow: that is for Next. It opens in a new tab.
 - **Place unknown:** the Where column says "Not stated"; in the meta sub-line the place is left out.
 - **Pages:** 25 jobs each. Under the list sit a secondary Previous button on the left, "Page 2 of 13" in the middle and a secondary Next button on the right; at either end the missing one is left out. The line above the list says which jobs these are ("26–50 of 306 jobs"). The whole search is in the address: `?q=…&scope=remote-italy&sort=title&dir=asc&page=2&job=123`. The scope is always there, so a shared link shows everyone the same. A new query, scope, sort or page closes the open job.
 - **Seen rows:** the title drops to weight 600, so a row's state is recorded without an extra badge. Not built yet.
+
+### Data sources page
+`/sources`, for everybody who is signed in (2026-12-27). One line says where the jobs come from. Below it is a white sheet, at most 720px wide, with one entry for each source:
+- its name in Row title, as an underlined link with the external-link icon: this is the credit. Never a logo;
+- a Meta line with the last run and how it went ("Last read: 27 Dec 2026, 04:17 · complete"), "Not read yet", or, for a source that is switched off, "No longer read. Its jobs close as they expire.";
+- open jobs, then what the last run read, added and closed, as label over value: four in a row, two by two on phone.
+
+### Runs on the owner's page
+Under the button that starts a run, the last 14 runs of each source, to read only (2026-12-27). A table for each source on a white sheet: started (with "Daily · 95 sec" or "By hand · 95 sec" below it: what started it, and how long it took), result, and the counts right-aligned. A result that isn't OK is bold, with our code for the problem below it ("http_503"). On phone each run is a list entry, with its counts in one Meta line.
 
 ### Match meter
 One segment per required skill (8×13px, 1.5px Match Green border, 2px radius, 2px gap), filled for each one you have. The meter is exactly as long as the job's required list. It is `aria-hidden`, and the cell carries the label instead ("88%, 3 of 3 required skills").

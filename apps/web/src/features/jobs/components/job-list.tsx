@@ -7,6 +7,7 @@ import { FIRST_DIRECTION, type SearchAddress } from "../address";
 import { NewTag, PostedOn, usePlace } from "./job-facts";
 import { JobRows, OpenJobLink, RowLink } from "./job-rows";
 import { SearchLink } from "./search-navigation";
+import { SOURCE_LINK, SourceLinks } from "./source-links";
 
 type Props = { jobs: JobRow[]; search: SearchAddress };
 
@@ -182,7 +183,6 @@ type TitleProps = { job: JobRow; search: SearchAddress; hasColumns?: boolean };
 function JobTitle({ job, search, hasColumns }: TitleProps) {
   const t = useTranslations("jobs");
   const where = usePlace(job);
-  const { source, url, rel } = job.attribution;
   return (
     <>
       <p className="text-row-title font-bold break-words">
@@ -201,19 +201,17 @@ function JobTitle({ job, search, hasColumns }: TitleProps) {
         {[job.company, where].filter(Boolean).join(" · ")}
       </p>
       <p className="text-meta text-mute">
-        {t("source")}{" "}
-        <RowLink
-          job={job.id}
-          href={url}
-          rel={rel}
-          target="_blank"
-          className="inline-block min-w-6 leading-6 font-semibold text-ink underline underline-offset-2"
-        >
-          {source}
-          <span className="sr-only">
-            : {job.title} ({t("newTab")})
-          </span>
-        </RowLink>
+        <SourceLinks
+          job={job}
+          link={({ source, url, rel }) => (
+            <RowLink job={job.id} href={url} rel={rel} target="_blank" className={SOURCE_LINK}>
+              {source}
+              <span className="sr-only">
+                : {job.title} ({t("newTab")})
+              </span>
+            </RowLink>
+          )}
+        />
       </p>
     </>
   );

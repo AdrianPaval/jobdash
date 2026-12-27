@@ -10,13 +10,13 @@
 ## Decision
 
 ### Sources and scope
-- **P1 sources:** Himalayas (free key), Jobicy, Remotive, RemoteOK, and Jooble (it.jooble.org key). Adzuna waits for written permission. Further sources are researched separately; the owner wants more where they are legitimate.
+- **P1 sources:** Himalayas (free key), Jobicy, RemoteOK, and Jooble (it.jooble.org key). Remotive waits for written permission (2026-12-27, see Consequences), as Adzuna does. Further sources are researched separately; the owner wants more where they are legitimate.
 - Every source is **one adapter module** behind a shared interface. Each adapter has:
   - a Zod schema for the raw item;
   - a mapper to `NormalizedPosting`;
   - its rate limits and paging;
   - its attribution (label, link field, `rel`), kept in `core/jobs/attribution.ts` so that `web` can show it ([0022](0022-module-boundaries-and-folder-layout.md), 2026-12-27).
-- **Category allowlist** (config): software, data, DevOps, QA, design, product, IT support, security. Each source's own category field is mapped to it. Items outside the list are dropped before they are stored.
+- **Category allowlist** (config): software, data, DevOps, QA, design, product, IT support, security. Each source's own category field is mapped to it. RemoteOK's and We Work Remotely's can't be trusted (a marketing manager under "devops"), so for these two the title decides (2026-12-27). Items outside the list are dropped before they are stored.
 
 ### Schedule and steps
 - **One run a day at 03:17 UTC** (odd minute; Jobicy asks to avoid :00). The owner can also start a run by hand, from the admin page or a pnpm script. Manual is the only trigger in preview.
@@ -26,8 +26,8 @@
 
 ### Per-source fetching
 - **Himalayas:** fetched incrementally, newest first, stopping at the stored high-water mark (30-day backfill on the first run). Closure comes from `expiryDate` plus up to ~2,000 single-job 410 checks a day, oldest-checked first.
-- **Jobicy:** full 7-day feed. Every open id is checked each run through the batch `/api/jobs/status` call (100 ids per call).
-- **Remotive:** 1 fetch per run. **RemoteOK:** the single full dump.
+- **Jobicy:** full 7-day feed. Every open id that the feed left out is checked each run through the batch `/api/jobs/status` call (100 ids per call); one in the feed is open. An answer of `unknown` says nothing.
+- **RemoteOK:** one request, which gives the newest 100 jobs: 4 or 5 days of them (2026-12-27, was "the single full dump").
 - **Jooble:** a fixed, versioned set of ~14 IT/EN keyword queries:
   - sviluppatore software, software engineer, frontend, backend, full stack;
   - data engineer/analyst, devops/cloud, QA/tester, UX UI designer;
@@ -44,20 +44,25 @@
   - **Global**: everything. `unknown` shows here only.
 
 ### Dedup: link, don't merge
-- `(source, source_id)` is unique. Source records are grouped under one canonical job by a deterministic fingerprint: normalized company + normalized title + location bucket, within 30 days of first being seen.
-- The card shows the richest record: a full description beats a snippet, and a salary present wins. It also lists "also on …" with every source credited. There is no fuzzy or AI matching in P1.
+- `(source, source_id)` is unique. Source records are grouped under one canonical job by a deterministic fingerprint: normalized company + normalized title + location bucket, within 30 days of first being seen. The rules around it (2026-12-27) all prefer two rows to a wrong merge:
+  - The location bucket is exact: the same set of countries for a remote job, the same city and country for another. A posting whose place isn't known, or only in part ("Austin, USA"), is never linked.
+  - Two postings of the same source are never one job, even with the same title: a source lists different openings that way.
+  - A posting that fits more than one job gets a job of its own.
+  - A posting whose company, title or place changes leaves its job.
+- The card shows the richest record: a full description beats a snippet, and a salary present wins. An open posting comes before a closed one, and the one seen first breaks a tie (2026-12-27). It also lists "also on …" with every source credited. There is no fuzzy or AI matching in P1.
 
 ### Close detection
 - A source record closes when:
   - **Explicit signal:** an expiry date has passed, Himalayas returns 410, or Jobicy's status call says `closed`.
-  - **Absence:** missing from **2 consecutive `ok` runs**; **7** for Jooble. `degraded` and `failed` runs never count, so an outage cannot mass-close jobs. Himalayas uses explicit signals only.
+  - **Absence:** missing from **7 consecutive `ok` runs** for RemoteOK, We Work Remotely and Jooble, whose feeds hold only their newest or best jobs; **2** for a source that answers with its full list, such as a company board (2026-12-27: RemoteOK had 2, but its feed is a window of 100 jobs, and 14 of them had left it after two days). `degraded` and `failed` runs never count, so an outage cannot mass-close jobs. Himalayas and Jobicy use explicit signals only.
   - **Safety net:** not seen for **60 days**.
-- A record that reappears **reopens**: `closed_at` is cleared and `reopened_count` goes up.
+- **Doubtful answers are `degraded`** and close nothing by absence (2026-12-27): no items while at least 3 postings are open; less than half the items of the largest of the last 7 runs, if that had at least 20, so a feed that stays small is doubted for a week and then believed; or a source that calls at least 10 postings closed, and more of them than open, unless it said so in the run before too.
+- A record that reappears **reopens**, unless its expiry has passed: `closed_at` is cleared and `reopened_count` goes up.
 - A canonical job is closed when all of its source records are closed.
 
 ### Display, attribution and re-publication
 - **Closed jobs never appear in search or browse.** They feed aggregate insights only. The one exception: a job linked to the user's own application or saved list stays visible to that user, marked "Closed", with its source credit.
-- Every card and detail view shows the source name and a link to the source's job page. RemoteOK's link is dofollow. Apply uses the source's apply URL. A "Job data from…" credits section sits on the About/Privacy page.
+- Every card and detail view shows the source name and a link to the source's job page. RemoteOK's link is dofollow, as its terms ask, and so is We Work Remotely's. Apply uses the source's apply URL. The Data sources page (`/sources`) credits every source (2026-12-27, was a section of the About/Privacy page).
 - The whole app sends **`X-Robots-Tag: noindex`**, with no JobPosting schema, RSS or public API.
 
 ### Retention
@@ -93,5 +98,12 @@
 
 - Exact `NormalizedPosting` fields and table shapes are set in [Decide the core domain model and glossary](../planning/issues/09-domain-model.md).
 - Jooble coverage depends on the query list. Measure it in the first weeks and tune the list.
+- **Closing, dedup, RemoteOK and We Work Remotely, built 2026-12-27** ([#8](https://github.com/AdrianPaval/jobdash/issues/8)):
+  - A run also closes the expired and the 60-day-old postings of the sources that it doesn't read, so the jobs of one that is switched off close in time.
+  - An item that has already expired isn't stored when it is new.
+  - A source that can't answer whether postings are still open ends as `failed`, though its jobs were saved.
+  - RemoteOK ends each description with a word for applicants and a tag that holds the address of whoever asked for the feed. Both are cut before a posting is stored; only the private raw copy has them, for its 14 days.
+  - On that day's feeds and the 660 jobs in production, 7 jobs of 1,130 postings were linked, all of them rightly. Another 15 pairs with the same company and title stayed apart, because their places differ.
+- **Remotive isn't read** (2026-12-27, [#8](https://github.com/AdrianPaval/jobdash/issues/8)): its API page offers the API, but its Terms of Use forbid automated access without written permission and its robots.txt disallows `/api/*`.
 - **Jobicy is built first, Remotive with the other sources in [#8](https://github.com/AdrianPaval/jobdash/issues/8)** (2026-12-27, decided by the owner in [#6](https://github.com/AdrianPaval/jobdash/issues/6)). Remotive's whole public feed held 11 jobs that day (13 on 22 December, 12 on 23 December), about 4 of them inside the category allowlist, the newest 9 days old. One page of Jobicy's feed held 100 jobs published in about 9 hours, 64 of them in the industries that map to the allowlist.
 - **Jobicy's terms, read again on 2026-12-27:** credit Jobicy, link to its job page, and send Apply there too. Data may be kept, but closed jobs must leave the active list. Start at most one pass an hour, page after page, and not at minute 00: a run leaves Jobicy out while its last pass is less than an hour old, whoever starts it. Leaving the 7-day feed doesn't mean closed.

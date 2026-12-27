@@ -36,7 +36,7 @@ The vocabulary: a **posting** is one source's record. A **job** is the canonical
 **`source`**: runtime state only. Schemas and limits live in the code's adapter registry, attribution in `core/jobs`.
 | column | notes |
 |---|---|
-| `key` TEXT PK | `himalayas`, `jobicy`, `remotive`, `remoteok`, `jooble`, … |
+| `key` TEXT PK | `himalayas`, `jobicy`, `remoteok`, `weworkremotely`, `jooble`, … |
 | `enabled` INT | the owner can switch a source off |
 | `high_water_mark` TEXT null | incremental cursor (Himalayas) |
 | `last_ok_run_at` | drives the 48 h stale notice |
@@ -95,6 +95,7 @@ Rules:
 - **Filters:**
   - `is_remote` = any posting is remote;
   - `italy_eligible` = any posting is located in Italy, or is remote with `eligible_countries` empty, an EU group, or containing `IT`.
+  - Both look at the open postings only, while there are any: a closed one no longer says where the job is open (2026-12-27).
   - Global shows all open jobs; `unknown` work mode appears only there.
 - **Closing:** a job is closed when all of its postings are closed (`closed_at` = when the last one closed). It reopens when any posting reopens.
 - **Attribution** is computed when displayed, from the job's postings plus `core/jobs/attribution.ts`. Nothing is stored for it.
