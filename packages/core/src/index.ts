@@ -24,4 +24,4 @@ export {
 export type { Attribution } from "./jobs/attribution";
 export type { JobDetail, JobList, JobRow, JobSearch } from "./jobs/index";
 export { fail, ok, type Result } from "./result";
-export type { SourceRuns, SourceSummary } from "./sources/index";
+export type { RunList, SourceList, SourceRuns, SourceState } from "./sources/index";

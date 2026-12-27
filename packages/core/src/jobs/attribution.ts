@@ -17,12 +17,31 @@ export const KNOWN_SOURCES = [
     rel: "noopener",
   },
 ];
-const byKey = new Map(KNOWN_SOURCES.map((source) => [source.key, source]));
 
-export const sourceName = (sourceKey: string) => byKey.get(sourceKey)?.name ?? sourceKey;
+/** The applicant tracking systems that host the companies' own boards (ADR 0019). */
+export const KNOWN_SYSTEMS = [
+  { key: "ashby", name: "Ashby", url: "https://www.ashbyhq.com", rel: DEFAULT_REL },
+  { key: "greenhouse", name: "Greenhouse", url: "https://www.greenhouse.com", rel: DEFAULT_REL },
+  { key: "lever", name: "Lever", url: "https://www.lever.co", rel: DEFAULT_REL },
+];
+const byKey = new Map([...KNOWN_SOURCES, ...KNOWN_SYSTEMS].map((known) => [known.key, known]));
 
-export const attributionFor = (sourceKey: string, url: string): Attribution => ({
-  source: sourceName(sourceKey),
+/** The system that hosts a board, by the board's key: "ashby" for "ashby:fiordo". Null for a feed. */
+export const systemOf = (sourceKey: string) =>
+  sourceKey.includes(":") ? (sourceKey.split(":")[0] ?? null) : null;
+
+/** A source as it is stored: only a board has its company there. */
+export type NamedSource = { key: string; company: string | null };
+
+/** Such as "Jobicy", or for a company's own board "Fiordo · via Ashby". */
+export function sourceName({ key, company }: NamedSource) {
+  const system = systemOf(key);
+  if (!system) return byKey.get(key)?.name ?? key;
+  return `${company ?? key.slice(system.length + 1)} · via ${byKey.get(system)?.name ?? system}`;
+}
+
+export const attributionFor = (source: NamedSource, url: string): Attribution => ({
+  source: sourceName(source),
   url,
-  rel: byKey.get(sourceKey)?.rel ?? DEFAULT_REL,
+  rel: byKey.get(source.key)?.rel ?? DEFAULT_REL,
 });

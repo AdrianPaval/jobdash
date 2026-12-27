@@ -1,10 +1,25 @@
 import { ingestRun, source, sourceRun } from "@jobdash/db/schema/ingest";
 import { posting } from "@jobdash/db/schema/jobs";
-import { and, eq, gte, inArray, isNull, lt, lte, max, ne, notInArray, or, sql } from "drizzle-orm";
+import {
+  and,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  lte,
+  max,
+  ne,
+  notInArray,
+  or,
+  sql,
+} from "drizzle-orm";
 import type { Deps } from "../create-core";
 import { insertIf } from "../insert-capped";
 import { repairIndex } from "../jobs/search-index";
 import { fail, ok, type Result } from "../result";
+import { isBoard, isBoardSql } from "./board-key";
 import { closePostings, LIFECYCLE } from "./close-postings";
 import { inList } from "./in-list";
 import { STALE_AFTER_MS } from "./lifecycle";
@@ -16,10 +31,15 @@ type StartRun = {
   /** The Workflow instance: asking again for the same one gives the same run. */
   instanceId: string;
   trigger: "cron" | "manual";
-  /** Every source there is code for. */
+  /**
+   * Every source there is code for, and every board of the company list. A board we know that isn't
+   * here has been taken off the list.
+   */
   sources: {
     key: string;
     adapter: string;
+    /** The company, for a board of the company list. */
+    name?: string;
     /** The least time from the start of one pass to the next, if the source asks for one. */
     minutesBetweenRuns?: number;
   }[];
@@ -39,11 +59,27 @@ export async function startRun(
   const now = new Date(clock.now());
   const cutoff = new Date(clock.now() - RUN_ENDS_WITHIN_MS);
   const isRunning = eq(ingestRun.status, "running");
+  const keys = sources.map(({ key }) => key);
   await db.batch([
     db
-      .insert(source)
-      .values(sources.map(({ key, adapter }) => ({ key, adapter })))
-      .onConflictDoNothing(),
+      .update(source)
+      .set({ removedAt: now })
+      .where(
+        and(
+          isBoardSql(source.key),
+          isNull(source.removedAt),
+          notInArray(source.key, inList(keys)),
+          // No company at all is a list that couldn't be read, not a hundred decisions.
+          keys.some(isBoard) ? undefined : sql`false`,
+        ),
+      ),
+    // One statement each, because one for all would have too many parameters.
+    ...sources.map(({ key, adapter, name = null }) =>
+      db
+        .insert(source)
+        .values({ key, adapter, name })
+        .onConflictDoUpdate({ target: source.key, set: { name, removedAt: null } }),
+    ),
     db
       .update(ingestRun)
       .set({ status: "failed", finishedAt: now })
@@ -68,15 +104,7 @@ export async function startRun(
     .from(source)
     .leftJoin(sourceRun, eq(sourceRun.sourceKey, source.key))
     .leftJoin(ingestRun, and(eq(ingestRun.id, sourceRun.ingestRunId), ne(ingestRun.id, run.id)))
-    .where(
-      and(
-        eq(source.enabled, true),
-        inArray(
-          source.key,
-          sources.map(({ key }) => key),
-        ),
-      ),
-    )
+    .where(and(eq(source.enabled, true), inArray(source.key, inList(keys))))
     .groupBy(source.key);
   const isResting = ({ key, lastPass }: (typeof enabled)[number]) => {
     const minutes = sources.find((one) => one.key === key)?.minutesBetweenRuns ?? 0;
@@ -106,8 +134,9 @@ export async function takeRequest(
 
 /**
  * Closes the run: `ok` when every source was, `failed` when none stored a usable result. It also
- * leaves the search index as it should be, whatever happened before, and closes what has expired or
- * gone stale at the sources that weren't part of the run, such as one that is switched off.
+ * leaves the search index as it should be, whatever happened before. At the sources that weren't part
+ * of it, it closes what has expired or gone stale, and everything a company had that was taken off the
+ * list.
  */
 export async function finishRun({ db, clock }: Deps, runId: number) {
   const parts = await db
@@ -116,8 +145,9 @@ export async function finishRun({ db, clock }: Deps, runId: number) {
     .where(eq(sourceRun.ingestRunId, runId));
   const now = clock.now();
   const unread = await db
-    .select(LIFECYCLE)
+    .select({ ...LIFECYCLE, removedAt: source.removedAt })
     .from(posting)
+    .innerJoin(source, eq(source.key, posting.sourceKey))
     .where(
       and(
         isNull(posting.closedAt),
@@ -125,14 +155,17 @@ export async function finishRun({ db, clock }: Deps, runId: number) {
         or(
           lte(posting.expiresAt, new Date(now)),
           lte(posting.lastSeenAt, new Date(now - STALE_AFTER_MS)),
+          isNotNull(source.removedAt),
         ),
       ),
     );
-  const { statements } = closePostings(db, unread, () => ({ isSeen: false, saidClosed: null }), {
-    now,
-    isOk: false,
-    closeAfterMissedRuns: null,
-  });
+  const { statements } = closePostings(
+    db,
+    unread,
+    // "Stale": we stopped looking, and the employer closed nothing (ADR 0025).
+    ({ removedAt }) => ({ isSeen: false, saidClosed: removedAt && "stale" }),
+    { now, isOk: false, closeAfterMissedRuns: null },
+  );
   const status = parts.every((part) => part.status === "ok")
     ? "ok"
     : parts.every((part) => part.status === "failed")

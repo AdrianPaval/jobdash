@@ -36,6 +36,11 @@ test.each<[string, Partial<Opening>, Partial<Opening>]>([
     office,
     { ...office, workMode: "onsite", city: "MILANO" },
   ],
+  [
+    "remote in a country that a board names apart from its city",
+    { eligibleCountries: ["IT"], locationText: "Milan", city: "Milan", country: "IT" },
+    { eligibleCountries: ["IT"], locationText: "Italy" },
+  ],
 ])("the same: %s", (_name, one, other) => {
   expect(fingerprintOf(opening(one))).not.toBeNull();
   expect(fingerprintOf(opening(one))).toBe(fingerprintOf(opening(other)));

@@ -1,6 +1,13 @@
 import { env } from "cloudflare:workers";
 import { expect, test } from "vitest";
-import { makeActor, makePosting, newSource, runSource, testCore } from "../testing/index";
+import {
+  makeActor,
+  makePosting,
+  newSource,
+  runBoards,
+  runSource,
+  testCore,
+} from "../testing/index";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -10,7 +17,7 @@ test("each source has its credit, its last run and how many of its jobs are open
   const list = async () => {
     const found = await sources.list();
     if (!found.ok) throw new Error(found.error.code);
-    return new Map(found.value.map((source) => [source.key, source]));
+    return new Map(found.value.feeds.map((source) => [source.key, source]));
   };
   expect((await list()).get("remoteok"), "before its first run").toEqual({
     key: "remoteok",
@@ -53,7 +60,8 @@ test("the owner sees the last 14 runs of each source, the newest first", async (
 
   const found = await world.core.as(await makeActor(world, "admin")).sources.runs();
   if (!found.ok) throw new Error(found.error.code);
-  const runsOf = (key: string) => found.value.find((source) => source.key === key)?.runs ?? [];
+  const runsOf = (key: string) =>
+    found.value.feeds.find((source) => source.key === key)?.runs ?? [];
   expect(runsOf(busy).map(({ fetched }) => fetched)).toEqual(
     Array.from({ length: 14 }, (_, n) => 15 - n),
   );
@@ -75,6 +83,70 @@ test("the owner sees the last 14 runs of each source, the newest first", async (
       durationMs: 5_000,
     },
   ]);
+});
+
+test("the boards of companies stand under the system that hosts them", async () => {
+  const world = testCore(env);
+  // The database takes only one owner, and another test has it.
+  const { sources } = world.core.as({
+    ...(await makeActor(world)),
+    role: "admin",
+    twoFactorPassed: true,
+  });
+  const [fiordo, velaria] = [[makePosting(), makePosting()], [makePosting()]];
+  await runBoards(world, { "lever:zeta": [], "ashby:velaria": velaria, "ashby:fiordo": fiordo });
+  world.clock.advance(DAY);
+  const startedAt = new Date(world.clock.now());
+  await runBoards(world, {
+    "ashby:velaria": { postings: [], problem: "http_404" },
+    "ashby:fiordo": fiordo,
+  });
+
+  const list = await sources.list();
+  if (!list.ok) throw new Error(list.error.code);
+  // Lever's only board has left the company list.
+  expect(list.value.systems).toEqual([
+    {
+      key: "ashby",
+      name: "Ashby",
+      url: "https://www.ashbyhq.com",
+      rel: "nofollow noopener",
+      boards: [
+        {
+          key: "ashby:fiordo",
+          name: "fiordo",
+          isOn: true,
+          openJobs: 2,
+          lastRun: { status: "ok", fetched: 2, new: 0, closed: 0, startedAt },
+        },
+        {
+          key: "ashby:velaria",
+          name: "velaria",
+          isOn: true,
+          openJobs: 1,
+          lastRun: { status: "failed", fetched: 0, new: 0, closed: 0, startedAt },
+        },
+      ],
+    },
+  ]);
+
+  const runs = await sources.runs();
+  if (!runs.ok) throw new Error(runs.error.code);
+  const shown = runs.value.systems.map(({ name, boards }) => [
+    name,
+    boards.map((board) => [board.name, board.isRemoved, board.runs.map(({ status }) => status)]),
+  ]);
+  expect(shown, "what happened stays, also for a company taken off the list").toEqual([
+    [
+      "Ashby",
+      [
+        ["fiordo", false, ["ok", "ok"]],
+        ["velaria", false, ["failed", "ok"]],
+      ],
+    ],
+    ["Lever", [["zeta", true, ["ok"]]]],
+  ]);
+  expect(runs.value.feeds.filter(({ key }) => key.includes(":"))).toEqual([]);
 });
 
 test.each(["user", "member"] as const)("a %s doesn't see the runs", async (role) => {

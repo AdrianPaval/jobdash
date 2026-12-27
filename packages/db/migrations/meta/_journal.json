@@ -43,6 +43,13 @@
       "when": 1798381411196,
       "tag": "0005_add_job_fingerprint",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1798389497436,
+      "tag": "0006_add_source_board_columns",
+      "breakpoints": true
     }
   ]
 }
