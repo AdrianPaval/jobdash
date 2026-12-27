@@ -11,6 +11,11 @@ The UI is in English and Italian. next-intl's i18n routing (`/en/…`, `/it/…`
 
 - **next-intl without i18n routing.** The locale is read from a cookie in `i18n/request.ts`.
 - First visit defaults from `Accept-Language`; the user switches in the UI, which sets the cookie.
+- The switch posts to `/api/preferences`, a route handler that sets the `locale` cookie for a year, and then refreshes the page's data, so nothing typed is lost (2026-12-27).
+  - Not a Server Function: those all need a signed-in user (0022), and the sign-in page has the switch too.
+  - Not a cookie set by a script: Safari deletes those after 7 days.
+- The theme (System, Light, Dark) works the same way, in the `theme` cookie. It is kept per browser, not per user: it works signed out, and needs no column in `user_pref` (2026-12-27).
+- The browser gets only the message groups its components use. Everything sent to it can be read by any visitor, signed out too (2026-12-27).
 - No locale prefixes anywhere, including public pages (landing, privacy).
 
 ## Alternatives considered

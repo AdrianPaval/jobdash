@@ -90,7 +90,7 @@ Every injected seam has two adapters (production and test); nothing else gets a 
 apps/web/src/
   app/
     (public)/      invite, sign-in, sign-up, about
-    (app)/         jobs, apply-next, applications, cvs, insights, sources, account
+    (app)/         jobs, apply-next, applications, cvs, insights, sources, account, more
     (admin)/admin/ ingest, review-queue, sources, companies, users, invites, ai-settings
   features/<feature>/   components/, actions.ts   (mirrors the core modules)
   ui/                   restyled shadcn/Radix primitives

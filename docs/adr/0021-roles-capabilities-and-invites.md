@@ -77,7 +77,7 @@ The `ai_usage` ledger checks every limit **before** a call, as a reservation (00
 
 ### Where rules are enforced
 
-- **Page level (UX only).** One layout per route group: `(app)` requires a session; `(admin)` requires `admin` **with a passed 2FA**. A failed check redirects to sign-in. Admin routes answer **404, not 403**, to anyone else. Layouts don't run on Server Function calls, so this layer never protects a mutation.
+- **Page level (UX only).** One layout per route group: `(app)` requires a session; `(admin)` requires `admin` **with a passed 2FA**. A failed check redirects to sign-in. Admin routes answer **404, not 403**, to anyone else, signed-out visitors included, because a redirect would show that the address exists. Only an owner who still has to set up 2FA is redirected (2026-12-27). Next builds a page, its title and its layout side by side, so each of the three checks: the layout alone would let the text or the title travel along with the 404. Layouts don't run on Server Function calls, so this layer never protects a mutation.
 - **Data level (authoritative).** Every Server Function and every data-access-layer entry point checks the session again, then the capability, from **one static map in code** (role → capabilities, built with `createAccessControl`), e.g. `can(session, "invite:create")`. A banned, deleted or expired session fails here. User-owned queries are always scoped to the session's user ID (0018).
 - **Fresh session** (signed in within the last 15 minutes) is additionally required for destructive owner actions: purge source, delete user, change budgets and caps.
 

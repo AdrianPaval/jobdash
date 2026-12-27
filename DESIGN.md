@@ -44,6 +44,12 @@ colors:
   miss-bg-dark: "rgba(255,138,115,.12)"
   stamp-dark: "#A9BEF2"
   focus-dark: "#FFCB05"
+  button-ink: "#17306B"
+  button-ink-hover: "#22408A"
+  on-button-ink: "#FFFFFF"
+  button-ink-dark: "#A9BEF2"
+  button-ink-hover-dark: "#C1D4FF"
+  on-button-ink-dark: "#0A1430"
   chart-1: "#3549AC"
   chart-2: "#BD60B6"
   chart-3: "#18C2E2"
@@ -128,6 +134,14 @@ components:
     typography: "{typography.row-title}"
     rounded: "{rounded.control}"
     padding: "8px 14px"
+  button-ink:
+    backgroundColor: "{colors.button-ink}"
+    textColor: "{colors.on-button-ink}"
+    typography: "{typography.row-title}"
+    rounded: "{rounded.control}"
+    padding: "8px 14px"
+  button-ink-hover:
+    backgroundColor: "{colors.button-ink-hover}"
   button-secondary:
     backgroundColor: "{colors.sheet}"
     textColor: "{colors.ink}"
@@ -224,7 +238,7 @@ Every application is a registered letter. The user sorts jobs, stamps the ones w
 
 This is a working tool first and a showcase second, so the system is dense, quiet and exact. Every number shares one tabular voice, and every match state carries a shape and an icon as well as a colour, so it holds up on a compressed screen-share and on a phone. Depth is almost absent: sheets on a ground, and a single raised plane for the job in focus. The owner rejected four looks: a generic SaaS template, anything flashy (gradients, glows, gratuitous motion), a cold spreadsheet feel and playfulness (illustrations, emoji, gamification).
 
-The production build is Next.js on Cloudflare (TypeScript, next-intl EN/IT). Tokens are CSS custom properties declared in Tailwind CSS v4 `@theme`, with each frontmatter key becoming `--color-<key>`, `--radius-<key>` and so on. Dark values override the same properties instead of adding new names. Components come from shadcn/ui (Radix primitives underneath), restyled with these tokens and never left on shadcn defaults. Icons are Lucide. Fonts are self-hosted through `next/font`: Titillium Web 600/700 for display and Source Sans 3 400/600/700 for UI. No Google Fonts stylesheet loads at runtime, because the CSP is static (ADR 0015).
+The production build is Next.js on Cloudflare (TypeScript, next-intl EN/IT). Tokens are CSS custom properties declared in Tailwind CSS v4 `@theme`, with each frontmatter key becoming `--color-<key>`, `--radius-<key>` and so on. Each holds its light and its dark value in one `light-dark()`, so there are no `-dark` names in the code. Tailwind's own colours, font sizes, corners and shadows are switched off. Spacing uses Tailwind's 4px scale. Components come from shadcn/ui (Radix primitives underneath), restyled with these tokens and never left on shadcn defaults. Icons are Lucide. Fonts are self-hosted through `next/font`: Titillium Web 600/700 for display and Source Sans 3 400/600/700 for UI. No Google Fonts stylesheet loads at runtime, because the CSP is static (ADR 0015).
 
 **Key Characteristics:**
 - Ink-blue rail, airmail-pale ground, white sheets: three tonal layers, one raised plane.
@@ -256,7 +270,7 @@ A cool postal palette: one deep ink blue for structure, one hot yellow for the n
 - **Ruling** (#D9DFE8) and **Faint Ruling** (#EDF0F5): sheet borders, and the dividers between rows.
 - **Selected Blue** (#E6EDFA) and **Hover Wash** (#F5F8FC): row selection and row hover.
 
-The dark theme keeps the same roles with a night-post palette (see the `-dark` tokens). The ground and sheet are deep navy. Green and vermilion lighten to #5BD69B and #FF8A73 over translucent washes. The postmark ink turns pale blue (#A9BEF2), and the focus ring switches to Postal Yellow. Light is the default theme because it stays legible on a compressed screen-share in daytime interviews. Dark follows `prefers-color-scheme`, and a manual override is saved per user.
+The dark theme keeps the same roles with a night-post palette (see the `-dark` tokens). The ground and sheet are deep navy. Green and vermilion lighten to #5BD69B and #FF8A73 over translucent washes. The postmark ink turns pale blue (#A9BEF2), and the focus ring switches to Postal Yellow. Light is the default theme because it stays legible on a compressed screen-share in daytime interviews. Dark follows `prefers-color-scheme`, and a manual override is saved in a cookie, per browser (System, Light or Dark).
 
 ### Named Rules
 **The Next Action Rule.** A solid Postal Yellow fill appears only on the next action: the Apply next count, the Save button and the "next" tag. In the dark theme, yellow is also the focus ring, for contrast. Text selection uses it as well. The pale tint marks search hits. These three exceptions were confirmed by the owner on 2026-12-23. No other use is allowed.
@@ -327,7 +341,7 @@ The layout is a three-column app grid: a 216px ink rail, a fluid main column and
 Breakpoints:
 - **≥1600px:** all six columns show (title, company, where, salary, match, posted), plus the postmark column.
 - **1280–1599px:** company and location fold under the title as a meta sub-line.
-- **1024–1279px:** the rail collapses to a 72px icon rail, with the wordmark shortened to "jd" and the count badge pinned to the icon. The active-CV select moves into the page header. The detail plane narrows to 360px.
+- **1024–1279px:** the rail collapses to a 72px icon rail, which stays down to 768px, with the wordmark shortened to "jd" and the count badge pinned to the icon. Each icon shows its name in a tooltip on hover and on keyboard focus. The active-CV select moves into the page header. The detail plane narrows to 360px.
 - **768–1023px:** the detail becomes a right slide-over sheet, `min(440px, 92vw)` wide, over a scrim of ink at 35%. Escape or a Back button closes it. The salary column hides.
 - **<768px:** an ink top bar holds the wordmark, the CV select and EN/IT. A four-slot bottom tab bar sits on a sheet, inset for the safe area. Table rows render as a list, with the title and chips on the left and the match on the right. Sort headers become a scrolling row of pill buttons. The detail opens as a full-screen sheet. Production should render a `<ul>` of rows here, not CSS-blocked table cells.
 
@@ -467,6 +481,7 @@ Corners are small and practical, and they scale with an element's size. Meter se
 Buttons are firm and plain: a weight-700 label, a 6px radius and no shadow.
 - **Shape:** 6px radius, 8px × 14px padding, a 16–18px Lucide icon at a 7px gap.
 - **Next (Save to Apply next):** Postal Yellow fill and border with Near Black text. Hover darkens it slightly (brightness .96). Once saved, it becomes a secondary button reading "Saved · Apply next #n", which unsaves on press.
+- **Ink (Sign in, New CV, Download PDF):** the main action where yellow isn't allowed. Postal Ink Blue fill and border with white text, and Raised Ink on hover. In dark, the pale blue of the postmark (#A9BEF2) with night-rail text, because the rail's own navy disappears on a dark sheet.
 - **Secondary (Open posting, Re-sort by match):** Sheet White with a Ruling border and Letter Ink text. Hover fills it with Hover Wash.
 - **Small:** 4px × 8px padding, weight 600.
 - **Reorder arrows:** 32×28px on desktop and 40×40px on phone, with a 4px radius and a Ruling border. They are disabled at 35% opacity at either end of the list.
@@ -487,9 +502,12 @@ Chips are custom Badge variants (ok, gap, opt). A chip shows a skill's state by 
 ### Inputs / Fields
 - **Search:** a sheet with a Ruling border, a 6px radius and a leading search icon in Franking Grey. Focus-within turns the border ink and adds a 1px ink outline. Pressing "/" focuses it from anywhere.
 
+- **Form fields** (sign-in, dialogs): a weight-600 label over a sheet with a **Franking Grey** border, because Ruling has only 1.3:1 contrast and a field's edge needs 3:1. Same corners and focus as Search.
+- **Checkbox:** an 18px box with a 3px radius and a Franking Grey border. Ticked, it takes the Ink button's fill and check colour.
+
 ### Navigation
-- **Rail:** nav items at weight 600 with an 18px icon at an 11px gap and 9px × 10px padding. Hover adds a 6% white wash. The active item is Raised Ink with white text. Pages that are not built yet stay visible at 50% opacity, marked "later": in P1, Applications and Market insights. CVs is live from P1. The Apply next item carries the yellow count badge. The rail footer holds the active CV and the language control.
-- **Phone:** an ink top bar and a sheet-coloured bottom tab bar with four slots (icon over an 11.5px label). In P1 they are Search, Apply next, CVs and More; when Applications ships in P3 it takes the third slot and CVs moves into More. The active tab is Letter Ink, and the yellow count is pinned to the Apply next icon.
+- **Rail:** nav items at weight 600 with an 18px icon at an 11px gap and 9px × 10px padding. Hover adds a 6% white wash. The active item is Raised Ink with white text. Pages that are not built yet stay visible at 70% opacity (4.9:1; 50% gives only 3.3:1), marked "later": in P1, Applications and Market insights. CVs is live from P1. The Apply next item carries the yellow count badge. The rail footer holds the active CV, the language control, the theme control (System, Light, Dark, as icons with tooltips) and Sign out.
+- **Phone:** an ink top bar and a sheet-coloured bottom tab bar with four slots (icon over an 11.5px label). In P1 they are Search, Apply next, CVs and More; when Applications ships in P3 it takes the third slot and CVs moves into More. More is a page (`/more`): the pages the tabs have no room for, the theme control, who is signed in, and Sign out. The active tab is Letter Ink, and the yellow count is pinned to the Apply next icon.
 
 ### Job table
 TanStack Table (headless) renders it as a semantic `<table>`. It sits on a white sheet with an 8px radius and a Ruling border.
@@ -760,7 +778,7 @@ A CV whose saved content still fails validation after upgrading ("R2 · Readable
 
 ### Accessibility
 - **Standard:** WCAG 2.2 AA.
-- **Focus:** a visible 2px focus ring offset by 2px, ink blue in light and yellow in dark.
+- **Focus:** a visible 2px focus ring offset by 2px, ink blue in light and yellow in dark. On an ink surface (the rail, the phone's top bar) the light ring is white, because ink blue disappears there.
 - **Targets:** at least 24px.
 - **Match states:** never colour alone. Each state has an icon, a border style and screen-reader-only text.
 - **Keyboard:** ↑ ↓ Home End move between rows. Enter or Space opens a job. Escape closes the sheet and returns focus. "/" jumps to search. In the CV editor, Alt+↑/↓ moves the focused entry, and the reorder arrows keep focus.
