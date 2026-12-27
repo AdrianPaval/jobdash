@@ -23,6 +23,6 @@ export {
   type NormalizedPosting,
 } from "./ingest/index";
 export { KNOWN_ATS, type Attribution } from "./jobs/attribution";
-export type { JobDetail, JobList, JobRow, JobSearch } from "./jobs/index";
+export type { JobDetail, JobList, JobRow, JobSearch, JobSkill } from "./jobs/index";
 export { fail, ok, type Result } from "./result";
 export type { RunList, SourceList, SourceRuns, SourceState } from "./sources/index";

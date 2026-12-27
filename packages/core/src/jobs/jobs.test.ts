@@ -6,6 +6,7 @@ import {
   buildFixtureCatalog,
   catalogStatements,
   EVERY_JOB,
+  extractAllSkills,
   listAllJobs,
   makeActor,
   makePosting,
@@ -280,4 +281,56 @@ test("a job whose description was removed still has a detail", async () => {
   const { id } = await jobCalled(world, "Pruned Keeper");
   const { jobs } = world.core.as(await makeActor(world));
   expect(await jobs.detail({ id })).toMatchObject({ ok: true, value: { descriptionHtml: null } });
+});
+
+test("a search finds a job by its skills and its role, whatever name the posting used", async () => {
+  const world = testCore(env);
+  await runSource(world, newSource(), [
+    makePosting({
+      companyName: "Alias House",
+      title: "Programmatore back end",
+      descriptionHtml: "<p>NodeJS, k8s e database relazionali</p>",
+    }),
+    makePosting({ companyName: "Alias House", title: "Beekeeper", descriptionHtml: "<p>Bees</p>" }),
+  ]);
+  expect(await find(world, "alias kubernetes")).toEqual([]);
+  await extractAllSkills(world);
+  const found = ["Programmatore back end"];
+  for (const query of [
+    ...["Kubernetes", "k8s", "Node.js", "nodejs", "node js"],
+    ...["relational databases", "Database relazionali", "Back-end Developer", "sviluppatore"],
+  ])
+    expect(await find(world, `alias ${query}`), query).toEqual(found);
+});
+
+test("a run's repair puts back the skills that the index has lost", async () => {
+  const world = testCore(env);
+  const source = newSource();
+  const posting = makePosting({ companyName: "Lost Labels", descriptionHtml: "<p>Kafka</p>" });
+  await runSource(world, source, [posting]);
+  await extractAllSkills(world);
+  await env.DB.exec("UPDATE job_fts SET skill_labels = '', role_labels = ''");
+  expect(await find(world, "lost kafka")).toEqual([]);
+  await runSource(world, source, [posting]);
+  expect(await find(world, "lost kafka")).toHaveLength(1);
+});
+
+test("a job lists its skills in both languages, the heaviest first", async () => {
+  const world = testCore(env);
+  await runSource(world, newSource(), [
+    makePosting({
+      companyName: "Chip Shop",
+      descriptionHtml: "<p>Teamwork, English, microservices and AWS</p>",
+    }),
+  ]);
+  await extractAllSkills(world);
+  const [row] = await listAllJobs(world, { query: "chip shop" });
+  expect(row?.skills).toEqual([
+    { slug: "aws", label: { en: "AWS", it: "AWS" } },
+    { slug: "microservices", label: { en: "Microservices", it: "Microservizi" } },
+    { slug: "english", label: { en: "English", it: "Inglese" } },
+    { slug: "teamwork", label: { en: "Teamwork", it: "Lavoro di squadra" } },
+  ]);
+  const detail = await world.core.as(await makeActor(world)).jobs.detail({ id: row?.id ?? 0 });
+  expect(detail).toMatchObject({ ok: true, value: { skills: row?.skills } });
 });
