@@ -23,10 +23,10 @@ type Row = {
 type Signals = { isSeen: boolean; saidClosed: CloseReason | null };
 
 /** Closes, reopens and counts these postings after a run, and brings their jobs up to date. */
-export function closePostings(
+export function closePostings<T extends Row>(
   db: Db,
-  rows: Row[],
-  signalsOf: (row: Row) => Signals,
+  rows: T[],
+  signalsOf: (row: T) => Signals,
   rules: RunRules,
 ) {
   const now = new Date(rules.now);

@@ -36,7 +36,10 @@ The vocabulary: a **posting** is one source's record. A **job** is the canonical
 **`source`**: runtime state only. Schemas and limits live in the code's adapter registry, attribution in `core/jobs`.
 | column | notes |
 |---|---|
-| `key` TEXT PK | `himalayas`, `jobicy`, `remoteok`, `weworkremotely`, `jooble`, … |
+| `key` TEXT PK | `himalayas`, `jobicy`, `remoteok`, `weworkremotely`, `jooble`, …, or `<ats>:<slug>` for a company board |
+| `adapter` TEXT | the code that reads it: the ATS for a board, otherwise the key |
+| `name` TEXT null | the company, for a board (2026-12-27) |
+| `removed_at` null | when a board left the company list (2026-12-27) |
 | `enabled` INT | the owner can switch a source off |
 | `high_water_mark` TEXT null | incremental cursor (Himalayas) |
 | `last_ok_run_at` | drives the 48 h stale notice |

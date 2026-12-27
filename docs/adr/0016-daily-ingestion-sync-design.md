@@ -45,18 +45,18 @@
 
 ### Dedup: link, don't merge
 - `(source, source_id)` is unique. Source records are grouped under one canonical job by a deterministic fingerprint: normalized company + normalized title + location bucket, within 30 days of first being seen. The rules around it (2026-12-27) all prefer two rows to a wrong merge:
-  - The location bucket is exact: the same set of countries for a remote job, the same city and country for another. A posting whose place isn't known, or only in part ("Austin, USA"), is never linked.
+  - The location bucket is exact: the same set of countries for a remote job, the same city and country for another. A posting whose place isn't known, or only in part ("Austin, USA"), is never linked. A company board's adapter fills in the country only when it could read every place of a remote job, so a remote job in "Milan" is one in Italy, and one in "Milan; Lantern Bay" is never linked.
   - Two postings of the same source are never one job, even with the same title: a source lists different openings that way.
   - A posting that fits more than one job gets a job of its own.
   - A posting whose company, title or place changes leaves its job.
-- The card shows the richest record: a full description beats a snippet, and a salary present wins. An open posting comes before a closed one, and the one seen first breaks a tie (2026-12-27). It also lists "also on …" with every source credited. There is no fuzzy or AI matching in P1.
+- The card shows the richest record: a full description beats a snippet, and a salary present wins. An open posting comes before a closed one, then one from the employer's own board before any other ([0019](0019-additional-job-sources.md)), and the one seen first breaks a tie (2026-12-27). It also lists "also on …" with every source credited. There is no fuzzy or AI matching in P1.
 
 ### Close detection
 - A source record closes when:
   - **Explicit signal:** an expiry date has passed, Himalayas returns 410, or Jobicy's status call says `closed`.
   - **Absence:** missing from **7 consecutive `ok` runs** for RemoteOK, We Work Remotely and Jooble, whose feeds hold only their newest or best jobs; **2** for a source that answers with its full list, such as a company board (2026-12-27: RemoteOK had 2, but its feed is a window of 100 jobs, and 14 of them had left it after two days). `degraded` and `failed` runs never count, so an outage cannot mass-close jobs. Himalayas and Jobicy use explicit signals only.
   - **Safety net:** not seen for **60 days**.
-- **Doubtful answers are `degraded`** and close nothing by absence (2026-12-27): no items while at least 3 postings are open; less than half the items of the largest of the last 7 runs, if that had at least 20, so a feed that stays small is doubted for a week and then believed; or a source that calls at least 10 postings closed, and more of them than open, unless it said so in the run before too.
+- **Doubtful answers are `degraded`** and close nothing by absence (2026-12-27): no items while at least 3 postings are open, or 1 for a company board ([0019](0019-additional-job-sources.md)); less than half the items of the largest of the last 7 runs, if that had at least 20, so a feed that stays small is doubted for a week and then believed; or a source that calls at least 10 postings closed, and more of them than open, unless it said so in the run before too.
 - A record that reappears **reopens**, unless its expiry has passed: `closed_at` is cleared and `reopened_count` goes up.
 - A canonical job is closed when all of its source records are closed.
 

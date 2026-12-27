@@ -53,6 +53,7 @@ const COUNTRIES = new Map<string, string>([
   ["turkey", "TR"],
   ["turkiye", "TR"],
   ["czech republic", "CZ"],
+  ["the netherlands", "NL"],
   ["hong kong", "HK"],
   ["korea", "KR"],
   ["viet nam", "VN"],

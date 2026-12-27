@@ -72,11 +72,12 @@ export async function searchJobs(
     db.select({ jobs: count() }).from(job).where(isFound),
     db.select({ jobs: count() }).from(job).where(isOpen),
     db
-      .select({ key: source.key })
+      .select({ key: source.key, company: source.name })
       .from(source)
       .where(
         and(
           eq(source.enabled, true),
+          isNull(source.removedAt),
           lt(source.lastOkRunAt, new Date(clock.now() - STALE_AFTER_MS)),
         ),
       )
@@ -90,6 +91,6 @@ export async function searchJobs(
     to: offset + rows.length,
     jobs: rows.map((row) => toJobRow(row, clock.now())),
     openJobs: open?.jobs ?? 0,
-    staleSources: stale.map(({ key }) => sourceName(key)),
+    staleSources: stale.map(sourceName),
   });
 }

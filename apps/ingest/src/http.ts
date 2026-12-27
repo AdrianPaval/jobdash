@@ -1,5 +1,6 @@
 import { NonRetryableError } from "cloudflare:workflows";
 import type { Clock } from "@jobdash/core";
+import { userAgent } from "./user-agent";
 
 const TIMEOUT_MS = 30_000;
 const FIRST_WAIT_MS = 10_000;
@@ -11,7 +12,11 @@ const LONGEST_WAIT_MS = 15 * 60 * 1000;
  * Workflow keeps only the message of a failed step.
  */
 const PROBLEM =
-  /^(?:NonRetryableError: )?(http_\d{3}|budget_spent|no_answer|not_json|unexpected_answer)\b/;
+  /^(?:NonRetryableError: )?(http_\d{3}|budget_spent|no_answer|not_json|unexpected_answer|wrong_company)\b/;
+
+/** The same question would get the same answer, so it isn't asked again (ADR 0019). */
+export const asFinal = (error: unknown) =>
+  problemOf(error) === "wrong_company" ? new NonRetryableError("wrong_company") : error;
 
 /** The code to record for a failed source. Other errors may hold data, so they stay in the logs. */
 export const problemOf = (error: unknown) =>
@@ -62,7 +67,7 @@ export function createHttp({ clock, appUrl, files, rawKey, takeRequest, send }: 
     let body: string;
     try {
       response = await send(url, {
-        headers: { Accept: accept, "User-Agent": `JobDashboard/1.0 (+${appUrl})` },
+        headers: { Accept: accept, "User-Agent": userAgent(appUrl) },
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
       body = await response.text();

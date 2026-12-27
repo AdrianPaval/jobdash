@@ -1,0 +1,279 @@
+{
+  "jobs": [
+    {
+      "id": "00000000-0000-4000-8000-000000001001",
+      "title": "Harbour Software Engineer",
+      "department": "Tech",
+      "team": "Engineering",
+      "employmentType": "FullTime",
+      "location": "Milano, Italy",
+      "shouldDisplayCompensationOnJobPostings": true,
+      "secondaryLocations": [],
+      "publishedAt": "2026-06-15T08:00:00.000+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Hybrid",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "Lombardia",
+          "addressCountry": "Italy",
+          "addressLocality": "Milano "
+        }
+      },
+      "jobUrl": "https://jobs.ashby.example/velaria/00000000-0000-4000-8000-000000001001",
+      "applyUrl": "https://jobs.ashby.example/velaria/00000000-0000-4000-8000-000000001001/application",
+      "descriptionHtml": "<p>Velaria builds quiet things for busy harbours. This job is made up.</p><ul><li>Count lantern 1 twice a day.</li><li>Fold the paper boats with care.</li></ul>",
+      "descriptionPlain": "Velaria builds quiet things for busy harbours. This job is made up.\n\nCount lantern 1 twice a day.\n\nFold the paper boats with care.",
+      "compensation": {
+        "compensationTierSummary": null,
+        "scrapeableCompensationSalarySummary": null,
+        "compensationTiers": [],
+        "summaryComponents": [
+          {
+            "compensationType": "Salary",
+            "interval": "1 YEAR",
+            "currencyCode": "EUR",
+            "minValue": 45000,
+            "maxValue": 60000
+          },
+          {
+            "compensationType": "Bonus",
+            "interval": "1 YEAR",
+            "currencyCode": "EUR",
+            "minValue": null,
+            "maxValue": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000001002",
+      "title": "Lighthouse Backend Tech Lead",
+      "department": "Tech",
+      "team": "Engineering",
+      "employmentType": "FullTime",
+      "location": "Torino, Italy",
+      "shouldDisplayCompensationOnJobPostings": false,
+      "secondaryLocations": [],
+      "publishedAt": "2026-06-14T08:00:00.000+00:00",
+      "isListed": true,
+      "isRemote": false,
+      "workplaceType": "OnSite",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "Piemonte",
+          "addressCountry": "Italy",
+          "addressLocality": "Torino"
+        }
+      },
+      "jobUrl": "https://jobs.ashby.example/velaria/00000000-0000-4000-8000-000000001002",
+      "applyUrl": "https://jobs.ashby.example/velaria/00000000-0000-4000-8000-000000001002/application",
+      "descriptionHtml": "<p>Velaria builds quiet things for busy harbours. This job is made up.</p><ul><li>Count lantern 2 twice a day.</li><li>Fold the paper boats with care.</li></ul>",
+      "descriptionPlain": "Velaria builds quiet things for busy harbours. This job is made up.\n\nCount lantern 2 twice a day.\n\nFold the paper boats with care.",
+      "compensation": {
+        "compensationTierSummary": null,
+        "scrapeableCompensationSalarySummary": null,
+        "compensationTiers": [],
+        "summaryComponents": []
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000001003",
+      "title": "Orchard Product Designer",
+      "department": "Design",
+      "team": "Design",
+      "employmentType": "FullTime",
+      "location": "Napoli, Italy",
+      "shouldDisplayCompensationOnJobPostings": false,
+      "secondaryLocations": [],
+      "publishedAt": "2026-06-13T08:00:00.000+00:00",
+      "isListed": true,
+      "isRemote": null,
+      "workplaceType": null,
+      "address": {
+        "postalAddress": {
+          "addressRegion": "Campania",
+          "addressCountry": "Italy",
+          "addressLocality": "Napoli"
+        }
+      },
+      "jobUrl": "https://jobs.ashby.example/velaria/00000000-0000-4000-8000-000000001003",
+      "applyUrl": "https://jobs.ashby.example/velaria/00000000-0000-4000-8000-000000001003/application",
+      "descriptionHtml": "<p>Velaria builds quiet things for busy harbours. This job is made up.</p><ul><li>Count lantern 3 twice a day.</li><li>Fold the paper boats with care.</li></ul>",
+      "descriptionPlain": "Velaria builds quiet things for busy harbours. This job is made up.\n\nCount lantern 3 twice a day.\n\nFold the paper boats with care.",
+      "compensation": {
+        "compensationTierSummary": null,
+        "scrapeableCompensationSalarySummary": null,
+        "compensationTiers": [],
+        "summaryComponents": []
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000001004",
+      "title": "Viaduct Data Engineer",
+      "department": "Tech",
+      "team": "Data",
+      "employmentType": "FullTime",
+      "location": "Paris, France",
+      "shouldDisplayCompensationOnJobPostings": false,
+      "secondaryLocations": [
+        {
+          "location": "Milano, Italy",
+          "address": {
+            "postalAddress": {
+              "addressRegion": "Lombardia",
+              "addressCountry": "Italy",
+              "addressLocality": "Milano "
+            }
+          }
+        }
+      ],
+      "publishedAt": "2026-06-12T08:00:00.000+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Remote",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "Île-de-France",
+          "addressCountry": "France",
+          "addressLocality": "Paris"
+        }
+      },
+      "jobUrl": "https://jobs.ashby.example/velaria/00000000-0000-4000-8000-000000001004",
+      "applyUrl": "https://jobs.ashby.example/velaria/00000000-0000-4000-8000-000000001004/application",
+      "descriptionHtml": "<p>Velaria builds quiet things for busy harbours. This job is made up.</p><ul><li>Count lantern 4 twice a day.</li><li>Fold the paper boats with care.</li></ul>",
+      "descriptionPlain": "Velaria builds quiet things for busy harbours. This job is made up.\n\nCount lantern 4 twice a day.\n\nFold the paper boats with care.",
+      "compensation": {
+        "compensationTierSummary": null,
+        "scrapeableCompensationSalarySummary": null,
+        "compensationTiers": [],
+        "summaryComponents": []
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000001005",
+      "title": "Quarry DevOps Engineer",
+      "department": "Tech",
+      "team": "Engineering",
+      "employmentType": "FullTime",
+      "location": "Remote Germany",
+      "shouldDisplayCompensationOnJobPostings": false,
+      "secondaryLocations": [],
+      "publishedAt": "2026-06-12T08:00:00.000+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Remote",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "",
+          "addressCountry": "Germany",
+          "addressLocality": null
+        }
+      },
+      "jobUrl": "https://jobs.ashby.example/velaria/00000000-0000-4000-8000-000000001005",
+      "applyUrl": "https://jobs.ashby.example/velaria/00000000-0000-4000-8000-000000001005/application",
+      "descriptionHtml": "<p>Velaria builds quiet things for busy harbours. This job is made up.</p><ul><li>Count lantern 5 twice a day.</li><li>Fold the paper boats with care.</li></ul>",
+      "descriptionPlain": "Velaria builds quiet things for busy harbours. This job is made up.\n\nCount lantern 5 twice a day.\n\nFold the paper boats with care.",
+      "compensation": {
+        "compensationTierSummary": null,
+        "scrapeableCompensationSalarySummary": null,
+        "compensationTiers": [],
+        "summaryComponents": []
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000001006",
+      "title": "Meadow Business Developer",
+      "department": "Growth",
+      "team": "Sales",
+      "employmentType": "FullTime",
+      "location": "Milano, Italy",
+      "shouldDisplayCompensationOnJobPostings": false,
+      "secondaryLocations": [],
+      "publishedAt": "2026-06-11T08:00:00.000+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Hybrid",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "Lombardia",
+          "addressCountry": "Italy",
+          "addressLocality": "Milano "
+        }
+      },
+      "jobUrl": "https://jobs.ashby.example/velaria/00000000-0000-4000-8000-000000001006",
+      "applyUrl": "https://jobs.ashby.example/velaria/00000000-0000-4000-8000-000000001006/application",
+      "descriptionHtml": "<p>Velaria builds quiet things for busy harbours. This job is made up.</p><ul><li>Count lantern 6 twice a day.</li><li>Fold the paper boats with care.</li></ul>",
+      "descriptionPlain": "Velaria builds quiet things for busy harbours. This job is made up.\n\nCount lantern 6 twice a day.\n\nFold the paper boats with care.",
+      "compensation": {
+        "compensationTierSummary": null,
+        "scrapeableCompensationSalarySummary": null,
+        "compensationTiers": [],
+        "summaryComponents": []
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000001007",
+      "title": "Foundry QA Engineer",
+      "department": "Tech",
+      "team": "Engineering",
+      "employmentType": "FullTime",
+      "location": "Milano, Italy",
+      "shouldDisplayCompensationOnJobPostings": false,
+      "secondaryLocations": [],
+      "publishedAt": "2026-06-10T08:00:00.000+00:00",
+      "isListed": false,
+      "isRemote": true,
+      "workplaceType": "Hybrid",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "Lombardia",
+          "addressCountry": "Italy",
+          "addressLocality": "Milano "
+        }
+      },
+      "jobUrl": "https://jobs.ashby.example/velaria/00000000-0000-4000-8000-000000001007",
+      "applyUrl": "https://jobs.ashby.example/velaria/00000000-0000-4000-8000-000000001007/application",
+      "descriptionHtml": "<p>Velaria builds quiet things for busy harbours. This job is made up.</p><ul><li>Count lantern 7 twice a day.</li><li>Fold the paper boats with care.</li></ul>",
+      "descriptionPlain": "Velaria builds quiet things for busy harbours. This job is made up.\n\nCount lantern 7 twice a day.\n\nFold the paper boats with care.",
+      "compensation": {
+        "compensationTierSummary": null,
+        "scrapeableCompensationSalarySummary": null,
+        "compensationTiers": [],
+        "summaryComponents": []
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000001008",
+      "title": "Harbour Frontend Engineer",
+      "department": "Tech",
+      "team": "Engineering",
+      "employmentType": "FullTime",
+      "location": "Paris, France",
+      "shouldDisplayCompensationOnJobPostings": false,
+      "secondaryLocations": [],
+      "publishedAt": "2026-06-09T08:00:00.000+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Hybrid",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "Île-de-France",
+          "addressCountry": "France",
+          "addressLocality": "Paris"
+        }
+      },
+      "jobUrl": "https://jobs.ashby.example/velaria/00000000-0000-4000-8000-000000001008",
+      "applyUrl": "https://jobs.ashby.example/velaria/00000000-0000-4000-8000-000000001008/application",
+      "descriptionHtml": "<p>Velaria builds quiet things for busy harbours. This job is made up.</p><ul><li>Count lantern 8 twice a day.</li><li>Fold the paper boats with care.</li></ul>",
+      "descriptionPlain": "Velaria builds quiet things for busy harbours. This job is made up.\n\nCount lantern 8 twice a day.\n\nFold the paper boats with care.",
+      "compensation": {
+        "compensationTierSummary": null,
+        "scrapeableCompensationSalarySummary": null,
+        "compensationTiers": [],
+        "summaryComponents": []
+      }
+    }
+  ],
+  "apiVersion": "1"
+}

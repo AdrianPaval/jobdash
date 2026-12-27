@@ -19,6 +19,7 @@
     "e2e:smoke": "playwright test -c playwright.smoke.config.ts",
     "check:links": "node scripts/check-links.ts",
     "check:ai": "node scripts/check-ai.ts",
+    "check:fixtures": "node scripts/check-fixtures.ts",
     "check:bundle": "node scripts/check-bundle.ts",
     "i18n:check": "node scripts/check-i18n.ts",
     "smoke": "node scripts/smoke.ts",
@@ -27,6 +28,7 @@
     "db:bootstrap-owner": "node scripts/bootstrap-owner.ts",
     "fixtures:record": "node scripts/record-fixtures.ts",
     "db:seed": "node scripts/seed.ts",
+    "sources:validate-board": "node scripts/validate-board.ts",
     "ingest:run": "node scripts/run-ingest.ts",
     "feeds:dump": "node scripts/dump-feeds.ts"
   },

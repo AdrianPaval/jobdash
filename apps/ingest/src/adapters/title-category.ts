@@ -2,7 +2,7 @@ import type { Category } from "@jobdash/core";
 
 /** Work that these sources file under tech, though the title says what it is. */
 const OTHER_WORK =
-  /\b(sales|account (executive|manager|director|management)|marketing|marketer|seo|recruit\w*|talent|payroll|accountant|accounting|counsel|attorney|legal|copywriter|customer (success|service)|nurse|biostatistician|(executive|virtual|administrative) assistant|instructional designer)\b/;
+  /\b(sales|business develop\w*|account (executive|manager|director|management)|marketing|marketer|seo|recruit\w*|talent|payroll|accountant|accounting|counsel|attorney|legal|copywriter|customer (success|service)|nurse|biostatistician|(executive|virtual|administrative) assistant|instructional designer)\b/;
 /** Engineers of things that aren't software. */
 const OTHER_ENGINEERS =
   /\b(mechanical|electrical|civil|structural|chemical|process|manufacturing|field|hvac|hardware|safety|statistical|clinical|building|automotive) (\w+ )?(engineer\w*|programmer|architect)\b/;
@@ -36,15 +36,12 @@ const RULES: [Category, RegExp][] = [
   ],
   [
     "software",
-    /\b(developer|programmer|(software|web|mobile|application|front ?end|back ?end|full ?stack|java|javascript|typescript|python|ruby|rails|php|golang|go|rust|scala|kotlin|swift|ios|android|react|node|net|embedded|firmware|blockchain|smart contract|api|ux|solutions?|forward deployed|product|founding|principal|staff|senior|lead) (\w+ ){0,2}(engineer\w*|architect)|engineering (manager|lead)|(director|head|vp|vice president) of engineering|software development manager)\b/,
+    /\b(developer|programmer|(software|web|mobile|application|front ?end|back ?end|full ?stack|java|javascript|typescript|python|ruby|rails|php|golang|go|rust|scala|kotlin|swift|ios|android|react|node|net|embedded|firmware|blockchain|smart contract|api|ux|solutions?|forward deployed|product|founding|principal|staff|senior|lead) (\w+ ){0,2}(engineer\w*|architect)|engineering (manager|lead)|tech lead|(director|head|vp|vice president) of engineering|software development manager)\b/,
   ],
 ];
 
-/**
- * The kind of job a title names, or null when it isn't one we keep. For sources whose own categories
- * can't be trusted: one files a marketing manager under "devops".
- */
-export function categoryOfTitle(title: string): Category | null {
+/** The kind of job a title names: "other" when it is one we don't keep, null when it says nothing. */
+export function kindOfTitle(title: string): Category | "other" | null {
   // "Software Engineer, Marketing Tools": what follows the role matters only when the role says nothing.
   const role = title.split(/[,(|–—:]| - /)[0] ?? title;
   for (const part of [role, title]) {
@@ -52,9 +49,18 @@ export function categoryOfTitle(title: string): Category | null {
       .toLowerCase()
       .replace(/[^\p{L}\p{N}]+/gu, " ")
       .trim();
-    if (OTHER_WORK.test(words) || OTHER_ENGINEERS.test(words)) return null;
+    if (OTHER_WORK.test(words) || OTHER_ENGINEERS.test(words)) return "other";
     const rule = RULES.find(([, pattern]) => pattern.test(words));
     if (rule) return rule[0];
   }
   return null;
+}
+
+/**
+ * The kind of job a title names, or null when it isn't one we keep. For sources whose own categories
+ * can't be trusted: one files a marketing manager under "devops".
+ */
+export function categoryOfTitle(title: string): Category | null {
+  const kind = kindOfTitle(title);
+  return kind === "other" ? null : kind;
 }

@@ -1,5 +1,6 @@
+import { source } from "@jobdash/db/schema/ingest";
 import { company, job, posting } from "@jobdash/db/schema/jobs";
-import { sql } from "drizzle-orm";
+import { sql, type SQLWrapper } from "drizzle-orm";
 import { z } from "zod";
 import { attributionFor, type Attribution } from "./attribution";
 
@@ -21,12 +22,21 @@ export type JobRow = {
 };
 const NEW_FOR_MS = 24 * 60 * 60 * 1000;
 
+/** The name of a board's company, by the source's key. */
+const companyNameOf = (sourceKey: SQLWrapper) =>
+  sql<string | null>`(select ${source.name} from ${source} where ${source.key} = ${sourceKey})`;
+
 const otherPostings = sql<string>`(
-  select json_group_array(json_object('sourceKey', other.source_key, 'url', other.url) order by other.id)
+  select json_group_array(json_object(
+    'key', other.source_key,
+    'company', ${companyNameOf(sql`other.source_key`)},
+    'url', other.url) order by other.id)
   from ${posting} as other
   where other.job_id = ${job.id} and other.closed_at is null and other.id <> ${job.representativePostingId}
 )`;
-const otherPostingsSchema = z.array(z.object({ sourceKey: z.string(), url: z.string() }));
+const otherPostingsSchema = z.array(
+  z.object({ key: z.string(), company: z.string().nullable(), url: z.string() }),
+);
 
 /** A job is backlog when its earliest posting is, whichever it is shown from (ADR 0025). */
 const isBacklog = sql<number>`(
@@ -47,6 +57,7 @@ export const JOB_ROW = {
   applyUrl: posting.applyUrl,
   url: posting.url,
   sourceKey: posting.sourceKey,
+  sourceCompany: companyNameOf(posting.sourceKey),
   otherPostings,
 };
 
@@ -55,17 +66,18 @@ type Stored = Omit<JobRow, "isNew" | "attribution" | "alsoOn"> & {
   isBacklog: number;
   url: string;
   sourceKey: string;
+  sourceCompany: string | null;
   otherPostings: string;
 };
 
 export const toJobRow = (
-  { firstSeenAt, isBacklog, url, sourceKey, otherPostings: others, ...row }: Stored,
+  { firstSeenAt, isBacklog, url, sourceKey, sourceCompany, otherPostings: others, ...row }: Stored,
   now: number,
 ): JobRow => ({
   ...row,
   isNew: !isBacklog && now - firstSeenAt.getTime() < NEW_FOR_MS,
-  attribution: attributionFor(sourceKey, url),
+  attribution: attributionFor({ key: sourceKey, company: sourceCompany }, url),
   alsoOn: otherPostingsSchema
     .parse(JSON.parse(others))
-    .map((other) => attributionFor(other.sourceKey, other.url)),
+    .map((other) => attributionFor(other, other.url)),
 });

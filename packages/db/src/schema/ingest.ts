@@ -16,11 +16,19 @@ export const SOURCE_RUN_STATUSES = ["ok", "degraded", "failed"] as const;
 export const oneOf = (column: AnySQLiteColumn, values: readonly string[]): SQL =>
   sql`${column} in (${sql.raw(values.map((value) => `'${value}'`).join(", "))})`;
 
-/** What a source's last runs left behind. Everything fixed about a source is in code. */
+/**
+ * What a source's last runs left behind. Everything fixed about a source is in code. A company's board
+ * is a source too, keyed `<ats>:<slug>`: its row follows the company list at every run (ADR 0019).
+ */
 export const source = sqliteTable("source", {
   key: text("key").primaryKey(),
   /** The code that reads it. Differs from the key only when many boards share one (ADR 0019). */
   adapter: text("adapter").notNull(),
+  /** The company, for a board. Null for the other sources, whose names are in code. */
+  name: text("name"),
+  /** When a board left the company list. Null while it is on it. */
+  removedAt: integer("removed_at", { mode: "timestamp_ms" }),
+  /** The owner's own switch. Nothing else changes it. */
   enabled: integer("enabled", { mode: "boolean" }).notNull().default(true),
   highWaterMark: text("high_water_mark"),
   /** Null until the first successful run, so what is stored before then is backlog (ADR 0025). */

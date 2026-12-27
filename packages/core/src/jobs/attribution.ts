@@ -17,12 +17,36 @@ export const KNOWN_SOURCES = [
     rel: "noopener",
   },
 ];
-const byKey = new Map(KNOWN_SOURCES.map((source) => [source.key, source]));
 
-export const sourceName = (sourceKey: string) => byKey.get(sourceKey)?.name ?? sourceKey;
+/** The applicant tracking systems that host the companies' own boards (ADR 0019). */
+export const KNOWN_ATS = [
+  { key: "ashby", name: "Ashby", url: "https://www.ashbyhq.com", rel: DEFAULT_REL },
+  { key: "greenhouse", name: "Greenhouse", url: "https://www.greenhouse.com", rel: DEFAULT_REL },
+  { key: "lever", name: "Lever", url: "https://www.lever.co", rel: DEFAULT_REL },
+] as const;
+const byKey = new Map<string, (typeof KNOWN_SOURCES)[number]>(
+  [...KNOWN_SOURCES, ...KNOWN_ATS].map((known) => [known.key, known]),
+);
 
-export const attributionFor = (sourceKey: string, url: string): Attribution => ({
-  source: sourceName(sourceKey),
+/** The ATS that hosts a board, by the board's key: "ashby" for "ashby:fiordo". Null for a feed. */
+export const atsOf = (sourceKey: string) =>
+  sourceKey.includes(":") ? (sourceKey.split(":")[0] ?? null) : null;
+
+/** A source as it is stored: only a board has its company there. */
+export type NamedSource = { key: string; company: string | null };
+
+/** The company of a board, or its slug until a run has stored the name. */
+export const companyOf = ({ key, company }: NamedSource) => company ?? key.replace(/^.*:/, "");
+
+/** Such as "Jobicy", or for a company's own board "Fiordo · via Ashby". */
+export function sourceName({ key, company }: NamedSource) {
+  const ats = atsOf(key);
+  if (!ats) return byKey.get(key)?.name ?? key;
+  return `${companyOf({ key, company })} · via ${byKey.get(ats)?.name ?? ats}`;
+}
+
+export const attributionFor = (source: NamedSource, url: string): Attribution => ({
+  source: sourceName(source),
   url,
-  rel: byKey.get(sourceKey)?.rel ?? DEFAULT_REL,
+  rel: byKey.get(source.key)?.rel ?? DEFAULT_REL,
 });

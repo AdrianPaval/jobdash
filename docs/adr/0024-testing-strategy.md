@@ -220,6 +220,7 @@ Details and sources: [research for build 0.3](../planning/research/build-0.3-tes
 - **Better Auth's hashing, its Drizzle adapter and `testUtils()` work in the workerd pool.** The auth tests stay in the Node project, next to the code in `apps/web`.
 - **`pageExtensions` keeps the test route out of a normal build:** `route.e2e.ts` is a route only when `E2E=1`. It also answers 404 unless `APP_ENV` is `local`.
 - The journeys meet the real sign-in rate limit. A journey that needs many sign-ins uses `signInAs`; the limit is never loosened for tests.
+- **Built 2026-12-27** ([#9](https://github.com/AdrianPaval/jobdash/issues/9)): `pnpm check:fixtures`, in the lint job. The boards' fixtures are written by hand in the shape of the real answers, not recorded.
 - **Built 2026-12-27:** `buildFixtureCatalog`, `db:seed`, `fixtures:record`, `@msw/cloudflare` and Jobicy's fixtures.
   - The catalog holds companies, jobs, postings and FTS rows. `job_skill` rows join it with their table.
   - `db:seed` writes only the catalog, over fixed ids, so running it again moves the dates up to today and never touches the preview's owner. It refuses production.

@@ -125,15 +125,16 @@
   },
   "ingest": {
     "title": "Job sources",
-    "about": "New jobs are fetched every day at 03:17 UTC. You can also start a run now. Each source is read at most once an hour.",
+    "about": "New jobs are fetched every day at 03:17 UTC. You can also start a run now. Each source is read at most once an hour, and companies’ own job boards once a day.",
     "start": "Start a run",
     "started": "Run started. Any new jobs appear in Search within a few minutes."
   },
   "sources": {
-    "about": "The jobs here come from these sites, which publish them for others to use. New ones are fetched every day, and a job found on several sites appears once.",
+    "about": "The jobs here come from these sites and from companies’ own job boards. New ones are fetched every day, and a job found in several places appears once.",
+    "boards": "Hosts the job boards of these companies:",
     "lastRun": "Last read:",
     "never": "Not read yet",
-    "off": "No longer read. Its jobs close as they expire.",
+    "off": "No longer read. Its jobs close when they expire, or after 60 days.",
     "status": {
       "ok": "complete",
       "degraded": "incomplete",
@@ -150,6 +151,7 @@
     "title": "Last runs",
     "about": "Up to 14 for each source, the newest first.",
     "none": "No source has been read yet.",
+    "removed": "no longer on the company list",
     "started": "Started",
     "result": "Result",
     "cron": "Daily",

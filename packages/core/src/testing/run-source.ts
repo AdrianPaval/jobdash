@@ -18,19 +18,60 @@ type Outcome = {
 
 /** One whole run of one source, the way the Workflow does it. */
 export async function runSource(
-  { core, ids, clock }: TestCore,
+  world: TestCore,
   sourceKey: string,
   postings: NormalizedPosting[],
-  { invalid = 0, skipped = 0, problem, closeAfterMissedRuns, closed = [], open = [] }: Outcome = {},
+  outcome: Outcome = {},
+) {
+  const runId = await startRun(world, [{ key: sourceKey, adapter: sourceKey }]);
+  const { saved, source } = await readSource(world, runId, sourceKey, postings, outcome);
+  return { runId, saved, source, run: await world.core.system().ingest.finishRun(runId) };
+}
+
+/**
+ * One whole run whose company list is exactly these boards, by their keys, such as "ashby:fiordo".
+ * Each is named after its slug.
+ */
+export async function runBoards(
+  world: TestCore,
+  boards: Record<string, NormalizedPosting[] | (Outcome & { postings: NormalizedPosting[] })>,
+) {
+  const runId = await startRun(
+    world,
+    Object.keys(boards).map((key) => {
+      const [ats = "", slug = ""] = key.split(":");
+      return { key, adapter: ats, name: slug };
+    }),
+  );
+  const statuses: Record<string, string> = {};
+  for (const [key, board] of Object.entries(boards)) {
+    const { postings, ...outcome } = Array.isArray(board) ? { postings: board } : board;
+    const read = await readSource(world, runId, key, postings, {
+      closeAfterMissedRuns: 2,
+      ...outcome,
+    });
+    statuses[key] = read.source;
+  }
+  return { runId, statuses, run: await world.core.system().ingest.finishRun(runId) };
+}
+
+type Sources = Parameters<ReturnType<TestCore["core"]["system"]>["ingest"]["startRun"]>[0];
+async function startRun({ core, ids }: TestCore, sources: Sources["sources"]) {
+  const started = await core
+    .system()
+    .ingest.startRun({ instanceId: ids.new(), trigger: "manual", sources });
+  if (!started.ok) throw new Error(started.error.code);
+  return started.value.runId;
+}
+
+async function readSource(
+  { core, clock }: TestCore,
+  runId: number,
+  sourceKey: string,
+  postings: NormalizedPosting[],
+  { invalid = 0, skipped = 0, problem, closeAfterMissedRuns, closed = [], open = [] }: Outcome,
 ) {
   const { ingest } = core.system();
-  const started = await ingest.startRun({
-    instanceId: ids.new(),
-    trigger: "manual",
-    sources: [{ key: sourceKey, adapter: sourceKey }],
-  });
-  if (!started.ok) throw new Error(started.error.code);
-  const { runId } = started.value;
   const saved = await ingest.savePostings({ runId, sourceKey, postings });
   const fetched = postings.length + invalid + skipped;
   clock.advance(5_000);
@@ -42,5 +83,5 @@ export async function runSource(
     closeAfterMissedRuns: closeAfterMissedRuns ?? null,
     checked: { closed, open, closeReason: "status_closed" },
   });
-  return { runId, saved, source, run: await ingest.finishRun(runId) };
+  return { saved, source };
 }

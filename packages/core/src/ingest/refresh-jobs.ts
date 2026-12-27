@@ -2,16 +2,19 @@ import type { Db } from "@jobdash/db/client";
 import { job, posting } from "@jobdash/db/schema/jobs";
 import { inArray, sql, type SQL } from "drizzle-orm";
 import { indexJobs } from "../jobs/search-index";
+import { isBoardSql } from "./board-key";
 
 const ofThisJob = sql`from ${posting} where ${posting.jobId} = ${job.id}`;
 const hasOpenPosting = sql`exists (select 1 ${ofThisJob} and ${posting.closedAt} is null)`;
 
 /**
  * The posting a job is shown from (ADR 0016). An open one first, because a closed one's links lead
- * nowhere. Then a full description, a salary, and the one we have known the longest.
+ * nowhere. Then the employer's own, whatever the others say (ADR 0019). Then a full description, a
+ * salary, and the one we have known the longest.
  */
 const representative = sql`(select ${posting.id} ${ofThisJob} order by
   ${posting.closedAt} is not null,
+  ${isBoardSql(posting.sourceKey)} desc,
   ${posting.hasFullDescription} desc,
   coalesce(${posting.salaryMin}, ${posting.salaryMax}, ${posting.salaryText}) is null,
   ${posting.firstSeenAt}, ${posting.id} limit 1)`;

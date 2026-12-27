@@ -16,12 +16,13 @@ export type { Health } from "./health/index";
 export { randomIds, type Ids } from "./ids";
 export {
   eligibleCountriesIn,
+  MAX_INVALID_SHARE,
   normalizedPostingSchema,
   type Category,
   type CloseReason,
   type NormalizedPosting,
 } from "./ingest/index";
-export type { Attribution } from "./jobs/attribution";
+export { KNOWN_ATS, type Attribution } from "./jobs/attribution";
 export type { JobDetail, JobList, JobRow, JobSearch } from "./jobs/index";
 export { fail, ok, type Result } from "./result";
-export type { SourceRuns, SourceSummary } from "./sources/index";
+export type { RunList, SourceList, SourceRuns, SourceState } from "./sources/index";

@@ -125,15 +125,16 @@
   },
   "ingest": {
     "title": "Fonti degli annunci",
-    "about": "I nuovi annunci arrivano ogni giorno alle 03:17 UTC. Puoi anche avviare subito un aggiornamento. Ogni fonte viene letta al massimo una volta all’ora.",
+    "about": "I nuovi annunci arrivano ogni giorno alle 03:17 UTC. Puoi anche avviare subito un aggiornamento. Ogni fonte viene letta al massimo una volta all’ora, e le pagine di lavoro delle aziende una volta al giorno.",
     "start": "Avvia un aggiornamento",
     "started": "Aggiornamento avviato. I nuovi annunci compaiono in Cerca entro pochi minuti."
   },
   "sources": {
-    "about": "Gli annunci arrivano da questi siti, che li pubblicano perché altri possano usarli. Ogni giorno ne arrivano di nuovi, e un annuncio presente su più siti compare una volta sola.",
+    "about": "Gli annunci arrivano da questi siti e dalle pagine di lavoro delle aziende stesse. Ogni giorno ne arrivano di nuovi, e un annuncio presente in più posti compare una volta sola.",
+    "boards": "Ospita le pagine di lavoro di queste aziende:",
     "lastRun": "Ultima lettura:",
     "never": "Non ancora letta",
-    "off": "Non più letta. I suoi annunci si chiudono alla scadenza.",
+    "off": "Non più letta. I suoi annunci si chiudono alla scadenza, o dopo 60 giorni.",
     "status": {
       "ok": "completa",
       "degraded": "incompleta",
@@ -150,6 +151,7 @@
     "title": "Ultimi aggiornamenti",
     "about": "Fino a 14 per ogni fonte, dal più recente.",
     "none": "Nessuna fonte è stata ancora letta.",
+    "removed": "non più nell’elenco delle aziende",
     "started": "Inizio",
     "result": "Esito",
     "cron": "Quotidiano",

@@ -1,0 +1,67 @@
+{
+  "jobs": [
+    {
+      "id": "00000000-0000-4000-8000-000000002001",
+      "title": "Meadow Site Reliability Engineer",
+      "department": "Tech",
+      "team": "Platform",
+      "employmentType": "FullTime",
+      "location": "Bologna, Italy",
+      "shouldDisplayCompensationOnJobPostings": false,
+      "secondaryLocations": [],
+      "publishedAt": "2026-06-14T08:00:00.000+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Hybrid",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "Emilia-Romagna",
+          "addressCountry": "Italy",
+          "addressLocality": "Bologna"
+        }
+      },
+      "jobUrl": "https://jobs.ashby.example/mosaico/00000000-0000-4000-8000-000000002001",
+      "applyUrl": "https://jobs.ashby.example/mosaico/00000000-0000-4000-8000-000000002001/application",
+      "descriptionHtml": "<p>Mosaico builds quiet things for busy harbours. This job is made up.</p><ul><li>Count lantern 1 twice a day.</li><li>Fold the paper boats with care.</li></ul>",
+      "descriptionPlain": "Mosaico builds quiet things for busy harbours. This job is made up.\n\nCount lantern 1 twice a day.\n\nFold the paper boats with care.",
+      "compensation": {
+        "compensationTierSummary": null,
+        "scrapeableCompensationSalarySummary": null,
+        "compensationTiers": [],
+        "summaryComponents": []
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000002002",
+      "title": "Meadow Payroll Specialist",
+      "department": "People",
+      "team": "People",
+      "employmentType": "FullTime",
+      "location": "Bologna, Italy",
+      "shouldDisplayCompensationOnJobPostings": false,
+      "secondaryLocations": [],
+      "publishedAt": "2026-06-13T08:00:00.000+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Hybrid",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "Emilia-Romagna",
+          "addressCountry": "Italy",
+          "addressLocality": "Bologna"
+        }
+      },
+      "jobUrl": "https://jobs.ashby.example/mosaico/00000000-0000-4000-8000-000000002002",
+      "applyUrl": "https://jobs.ashby.example/mosaico/00000000-0000-4000-8000-000000002002/application",
+      "descriptionHtml": "<p>Mosaico builds quiet things for busy harbours. This job is made up.</p><ul><li>Count lantern 2 twice a day.</li><li>Fold the paper boats with care.</li></ul>",
+      "descriptionPlain": "Mosaico builds quiet things for busy harbours. This job is made up.\n\nCount lantern 2 twice a day.\n\nFold the paper boats with care.",
+      "compensation": {
+        "compensationTierSummary": null,
+        "scrapeableCompensationSalarySummary": null,
+        "compensationTiers": [],
+        "summaryComponents": []
+      }
+    }
+  ],
+  "apiVersion": "1"
+}

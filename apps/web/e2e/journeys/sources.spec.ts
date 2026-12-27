@@ -95,3 +95,51 @@ test("the owner sees how each source did in the last runs", async ({
   await page.goto("/admin");
   expect(await page.content()).not.toContain(messages.runs.about);
 });
+
+test("jobs from companies' own boards are found with Italy on and Remote off, and credited", async ({
+  page,
+  signInAs,
+  messages: { ingest, jobs, runs },
+}) => {
+  await signInAs("admin");
+  await page.goto("/admin");
+  // Outside production the companies are fictional too.
+  await expect(async () => {
+    await page.getByRole("button", { name: ingest.start }).press("Enter");
+    await page.goto("/admin");
+    await expect(page.locator("summary")).toHaveCount(4, { timeout: 1_000 });
+  }).toPass({ timeout: 30_000, intervals: [2_000] });
+
+  // One line for each board, which opens to its runs.
+  const line = page.locator("summary").filter({ hasText: "Cantiere Nove" });
+  await expect(line).toContainText(runs.status.ok);
+  const table = page.getByRole("table", { name: "Cantiere Nove" });
+  await expect(table).toBeHidden();
+  await line.focus();
+  await page.keyboard.press("Enter");
+  await expect(table).toBeVisible();
+  await expectAccessible(page);
+  await expectNothingCutOff(page);
+  await expectBigTargets(page.getByRole("main"));
+
+  await page.goto("/jobs?scope=remote-italy");
+  const row = page.getByRole("row").filter({ hasText: "Harbour Software Engineer" });
+  await expect(row).toHaveCount(0);
+  await page.getByRole("button", { name: jobs.remote, exact: true }).press("Space");
+  await expect(page).toHaveURL("/jobs?scope=italy");
+  await expect(row).toContainText(jobs.workMode.hybrid);
+  await expect(row.getByRole("link", { name: /^Velaria · via Ashby/ })).toHaveAttribute(
+    "href",
+    /^https:\/\/jobs\.ashby\.example\/velaria\//,
+  );
+  await expectAccessible(page);
+  await expectNothingCutOff(page);
+
+  await page.goto("/sources");
+  const ashby = page
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("link", { name: /^Ashby/ }) });
+  await expect(ashby.getByRole("heading", { level: 3 })).toHaveText(["Mosaico", "Velaria"]);
+  await expectAccessible(page);
+  await expectNothingCutOff(page);
+});

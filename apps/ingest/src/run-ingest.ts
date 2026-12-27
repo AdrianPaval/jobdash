@@ -1,10 +1,13 @@
 import type { WorkflowStep } from "cloudflare:workers";
 import { createCore, randomIds, systemClock } from "@jobdash/core";
 import { createDb } from "@jobdash/db/client";
+import { companies } from "../config/companies";
+import { fictionalCompanies } from "../config/fictional-companies";
 import type { Adapter } from "./adapters/adapter";
+import { boardsOf } from "./adapters/boards";
 import { adapters } from "./adapters/index";
 import type { parseEnv } from "./env";
-import { createHttp, type Http, problemOf, retryDelay } from "./http";
+import { asFinal, createHttp, type Http, problemOf, retryDelay } from "./http";
 
 type IngestEnv = ReturnType<typeof parseEnv>;
 type Run = { env: IngestEnv; step: WorkflowStep; runId: number };
@@ -18,19 +21,30 @@ const ingestIn = (env: IngestEnv) =>
     ids: randomIds,
   }).system().ingest;
 
-/** One daily run: every source side by side, and one that fails costs only itself (ADR 0016). */
+/** Every source a run covers: the feeds, and the boards of the companies on the list. */
+export const sourcesIn = (appEnv: IngestEnv["APP_ENV"]) => [
+  ...adapters,
+  ...boardsOf(appEnv === "production" ? companies : fictionalCompanies),
+];
+
+/**
+ * One daily run: the sources side by side, and one that fails costs only itself (ADR 0016). The boards
+ * of one ATS follow each other, so that it never gets two requests at once (ADR 0019).
+ */
 export async function runIngest(
   env: IngestEnv,
   step: WorkflowStep,
   { instanceId, trigger }: { instanceId: string; trigger: "cron" | "manual" },
 ) {
+  const sources = sourcesIn(env.APP_ENV);
   const started = await step.do("start run", () =>
     ingestIn(env).startRun({
       instanceId,
       trigger,
-      sources: adapters.map(({ key, limits }) => ({
+      sources: sources.map(({ key, board, limits }) => ({
         key,
-        adapter: key,
+        adapter: board?.ats ?? key,
+        ...(board && { name: board.company }),
         // The recorded pages can be read as often as we like.
         ...(env.APP_ENV === "production" && { minutesBetweenRuns: limits.minutesBetweenRuns }),
       })),
@@ -39,17 +53,24 @@ export async function runIngest(
   if (!started.ok) return { status: started.error.code };
   const { runId, sourceKeys, restingKeys } = started.value;
 
+  const queues = Map.groupBy(
+    sources.filter(({ key }) => sourceKeys.includes(key)),
+    ({ key, board }) => board?.ats ?? key,
+  );
   const reports = await Promise.all(
-    adapters
-      .filter(({ key }) => sourceKeys.includes(key))
-      .map(async (adapter) => [adapter.key, await runSource({ env, step, runId }, adapter)]),
+    [...queues.values()].map(async (queue) => {
+      const done: [string, unknown][] = [];
+      for (const adapter of queue)
+        done.push([adapter.key, await runSource({ env, step, runId }, adapter)]);
+      return done;
+    }),
   );
   const status = await step.do("finish run", () => ingestIn(env).finishRun(runId));
   const resting = restingKeys.map((key) => [key, { status: "resting" }] as const);
   return {
     // So that a run which asked nobody can't pass for one that worked.
     status: sourceKeys.length > 0 ? status : "nothing_read",
-    sources: Object.fromEntries([...reports, ...resting]) as Record<string, unknown>,
+    sources: Object.fromEntries([...reports.flat(), ...resting]) as Record<string, unknown>,
   };
 }
 
@@ -126,7 +147,9 @@ const askSource = <T extends Rpc.Serializable<T>>(
             ? (url, init) => fetch(url, init)
             : (url) => Promise.resolve(recorded(new URL(url), systemClock.now())),
       }),
-    ),
+    ).catch((error: unknown) => {
+      throw asFinal(error);
+    }),
   );
 
 /** Reads and saves in one step, because a step's result is too small for a page of descriptions. */

@@ -2,14 +2,17 @@ import { ingestRun, source, sourceRun } from "@jobdash/db/schema/ingest";
 import { posting } from "@jobdash/db/schema/jobs";
 import { and, desc, eq, inArray, isNull, ne, or } from "drizzle-orm";
 import type { Deps } from "../create-core";
+import { isBoard } from "./board-key";
 import { closePostings, LIFECYCLE } from "./close-postings";
 import { inList } from "./in-list";
 import type { CloseReason } from "./lifecycle";
 
 /** Above this share of invalid items, the source has probably changed (ADR 0016). */
-const MAX_INVALID_SHARE = 0.2;
-/** With fewer open postings than this, an empty feed can be true (ADR 0019). */
+export const MAX_INVALID_SHARE = 0.2;
+/** With fewer open postings than this, an empty feed can be true (ADR 0016). */
 const MIN_OPEN_TO_DOUBT_EMPTY = 3;
+/** A renamed board is empty too, and one with a single job is as real as any (ADR 0019). */
+const MIN_OPEN_TO_DOUBT_EMPTY_BOARD = 1;
 /** From this size on, a feed that loses more than half was probably cut off. */
 const MIN_FEED_TO_DOUBT_SHRINKING = 20;
 /** The runs a feed is compared with. One that stays small for this long has really shrunk. */
@@ -52,12 +55,13 @@ export async function unseenPostings(
 
 /** What makes an answer doubtful, though it arrived. Doubtful runs never count as absence. */
 function doubtAbout(
-  { counts, checked }: FinishSource,
+  { sourceKey, counts, checked }: FinishSource,
   { open, usualSize, wasDoubted }: { open: number; usualSize: number; wasDoubted: boolean },
 ) {
   const { fetched, invalid } = counts;
   if (invalid > fetched * MAX_INVALID_SHARE) return "too_many_invalid";
-  if (fetched === 0 && open >= MIN_OPEN_TO_DOUBT_EMPTY) return "empty_feed";
+  const minOpen = isBoard(sourceKey) ? MIN_OPEN_TO_DOUBT_EMPTY_BOARD : MIN_OPEN_TO_DOUBT_EMPTY;
+  if (fetched === 0 && open >= minOpen) return "empty_feed";
   if (usualSize >= MIN_FEED_TO_DOUBT_SHRINKING && fetched < usualSize / 2) return "feed_shrunk";
   return checked && isTooManyClosed(checked) && !wasDoubted ? "too_many_closed" : null;
 }
@@ -96,6 +100,8 @@ export async function finishSource({ db, clock }: Deps, input: FinishSource) {
     wasDoubted,
   });
   const status = problem ? "failed" : doubt ? "degraded" : "ok";
+  // A job we couldn't read is still on the board, and we don't know which one it was (ADR 0019).
+  const isUnsure = isBoard(sourceKey) && counts.invalid > 0;
   const saidClosed = new Set(
     checked && (wasDoubted || !isTooManyClosed(checked)) ? checked.closed : [],
   );
@@ -108,7 +114,7 @@ export async function finishSource({ db, clock }: Deps, input: FinishSource) {
       isSeen: row.lastSeenRunId === runId || saidOpen.has(row.sourceId),
       saidClosed: checked && saidClosed.has(row.sourceId) ? checked.closeReason : null,
     }),
-    { now, isOk: status === "ok", closeAfterMissedRuns },
+    { now, isOk: status === "ok" && !isUnsure, closeAfterMissedRuns },
   );
   await db.batch([
     db.insert(sourceRun).values({
