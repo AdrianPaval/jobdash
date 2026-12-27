@@ -69,7 +69,7 @@ Salary uses two salary markets instead (below).
   - `status_closed` **before** `expires_at` (Jobicy's `closed` mixes filled and expired, and the expiry date separates them);
   - `absent` from a full ATS board.
 
-  RemoteOK, Remotive, Jooble and WWR closes never count. Expiry, staleness and window closes measure listing packages, not hiring.
+  RemoteOK, Remotive, Jooble, WWR and iProgrammatori.it closes never count. Expiry, staleness and window closes measure listing packages, not hiring.
 
 ### Salary
 - **Two salary markets** go in the `scope` column, for the salary metrics only:

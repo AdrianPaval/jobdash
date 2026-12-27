@@ -209,6 +209,14 @@ const iprogrammatoriFields: Fields = ({ raw, n, newest }) => {
 const xml = (value: unknown) =>
   text(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
+const xmlOf = (jobs: Item[], tag: string) =>
+  jobs
+    .map((job) => {
+      const fields = Object.entries(job).map(([name, value]) => `<${name}>${xml(value)}</${name}>`);
+      return `<${tag}>${fields.join("")}</${tag}>`;
+    })
+    .join("\n");
+
 const SOURCES: Record<string, Source> = {
   jobicy: {
     extension: "json",
@@ -258,14 +266,7 @@ const SOURCES: Record<string, Source> = {
     write: (jobs) => ({
       // A module and not a file of its own, so that every tool here can import it.
       "page-1.json": json({
-        xml: `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0"><channel><title>Jobs</title>${jobs
-          .map(
-            (job) =>
-              `<item>${Object.entries(job)
-                .map(([name, value]) => `<${name}>${xml(value)}</${name}>`)
-                .join("")}</item>`,
-          )
-          .join("\n")}</channel></rss>\n`,
+        xml: `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0"><channel><title>Jobs</title>${xmlOf(jobs, "item")}</channel></rss>\n`,
       }),
     }),
   },
@@ -273,19 +274,13 @@ const SOURCES: Record<string, Source> = {
     extension: "xml",
     read: (body) => items.parse(xmlItems(body, { root: "iprogrammatori", item: "job" })),
     fields: iprogrammatoriFields,
+    // A date is only a day, and many jobs share it.
     harmless: /^(city|jobtype|date)$/,
     shapeOf: (raw) => [raw.city],
     publishedAt: (raw) => turned(text(raw.date), "/", "-"),
     write: (jobs) => ({
       "page-1.json": json({
-        xml: `<?xml version="1.0" encoding="utf-8"?>\n<iprogrammatori>${jobs
-          .map(
-            (job) =>
-              `<job>${Object.entries(job)
-                .map(([name, value]) => `<${name}>${xml(value)}</${name}>`)
-                .join("")}</job>`,
-          )
-          .join("\n")}</iprogrammatori>\n`,
+        xml: `<?xml version="1.0" encoding="utf-8"?>\n<iprogrammatori>${xmlOf(jobs, "job")}</iprogrammatori>\n`,
       }),
     }),
   },

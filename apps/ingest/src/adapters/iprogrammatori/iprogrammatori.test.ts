@@ -64,18 +64,27 @@ test("maps every field of a job", async () => {
   ]);
 });
 
-test.each([
-  ["Smart Working", "Java Developer", "remote", null],
-  ["Smart Working", "Java Developer - remoto", "remote", null],
-  ["Milano", "Java Developer", "unknown", "Milano"],
-  ["Milano", "Java Developer - remoto", "remote", "Milano"],
-  ["Milano", "Java Developer - full remote", "remote", "Milano"],
-  ["Milano", "Java Developer_Ibrido/Milano", "hybrid", "Milano"],
+test.each<[string, string, string, string | null, string[] | null]>([
+  ["Smart Working", "Java Developer", "remote", null, ["IT"]],
+  ["Smart Working", "Java Developer - remoto", "remote", null, ["IT"]],
+  ["Milano", "Java Developer", "unknown", "Milano", null],
+  ["Milano", "Java Developer - remoto", "remote", "Milano", ["IT"]],
+  ["Milano", "Java Developer - full remote", "remote", "Milano", ["IT"]],
+  ["Milano", "Java Developer_Ibrido/Milano", "hybrid", "Milano", null],
   // It says both, so somebody has to come in.
-  ["Milano", "Java Developer - ibrido o remoto", "hybrid", "Milano"],
-  ["Vercelli", "Java Developer IN PRESENZA", "onsite", "Vercelli"],
-  ["Milano", "Java Developer - On-site", "onsite", "Milano"],
-])("in '%s', '%s' is %s", async (place, title, workMode, city) => {
+  ["Milano", "Java Developer - ibrido o remoto", "hybrid", "Milano", null],
+  ["Vercelli", "Java Developer IN PRESENZA", "onsite", "Vercelli", null],
+  ["Milano", "Java Developer (no remoto)", "unknown", "Milano", null],
+  ["Milano", "Java Developer - 2 giorni in remoto", "hybrid", "Milano", null],
+  ["Milano", "Remote Debugging Developer", "unknown", "Milano", null],
+  ["Milano", "Java Developer - REMOTE", "remote", "Milano", ["IT"]],
+  // These say what is built, not from where.
+  ["Smart Working", "Hybrid Cloud Engineer", "remote", null, ["IT"]],
+  ["Smart Working", "Sviluppatore Cloud Ibrido", "remote", null, ["IT"]],
+  ["Smart Working", "Sviluppatore app ibride", "remote", null, ["IT"]],
+  ["Smart Working", "Java Developer, non in presenza", "remote", null, ["IT"]],
+  ["Milano", "Java Developer - On-site", "onsite", "Milano", null],
+])("in '%s', '%s' is %s", async (place, title, workMode, city, eligibleCountries) => {
   const { postings } = await read({ city: place, title });
   expect(postings).toMatchObject([
     {
@@ -83,17 +92,22 @@ test.each([
       city,
       country: "IT",
       locationText: place,
-      eligibleCountries: workMode === "remote" ? ["IT"] : null,
+      eligibleCountries,
     },
   ]);
 });
 
-test.each(["Forlì-Cesena", "Monza e della Brianza", "Reggio Emilia", "L'Aquila", "La Spezia"])(
-  "%s is a place in Italy",
-  async (city) => {
-    expect((await read({ city })).postings).toMatchObject([{ city, country: "IT" }]);
-  },
-);
+test.each([
+  "Forlì-Cesena",
+  "Monza e della Brianza",
+  "Reggio Emilia",
+  "L'Aquila",
+  "La Spezia",
+  "Valle d'Aosta",
+  "Olbia-Tempio",
+])("%s is a place in Italy", async (city) => {
+  expect((await read({ city })).postings).toMatchObject([{ city, country: "IT" }]);
+});
 
 test.each([
   ["Sviluppatrice Java", "software"],
@@ -103,6 +117,12 @@ test.each([
   ["Junior Tester", "qa"],
   ["Test Analyst", "qa"],
   ["Senior Test Manager", "qa"],
+  ["Automation Tester", "qa"],
+  // What else the title says comes first.
+  ["Software Developer / Tester", "software"],
+  ["Data Engineer / Tester", "data"],
+  ["Pen Tester", "security"],
+  ["Application Security Tester", "security"],
   ["Data Engineer", "data"],
   ["Help Desk Tecnico", "it_support"],
 ])("'%s' is %s", async (title, category) => {
@@ -114,9 +134,19 @@ test.each([
   "Business Analyst",
   "Project Manager ICT",
   "Consulente SAP MM",
-  // They program machines, or plan what a factory makes.
+  // Work on machines, in a factory or in sales.
   "Programmatore CNC",
   "Programmatore PLC",
+  "Programmatore Siemens PLC",
+  "Programmatore e operatore CNC",
+  "Programmatore (CNC)",
+  "Programmatore - PLC",
+  "Sviluppatore commerciale",
+  "Project Manager Cyber Security",
+  "PMO Cyber Security",
+  "Electrical Tester",
+  "Battery Tester",
+  "Clinical Test Manager",
   "Programmatore di produzione",
 ])("'%s' isn't a kind of job we keep", async (title) => {
   expect(await read({ title })).toMatchObject({ postings: [], skipped: 1, invalid: 0 });

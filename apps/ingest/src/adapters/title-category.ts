@@ -7,18 +7,22 @@ const OTHER_WORK =
 const OTHER_ENGINEERS =
   /\b(mechanical|electrical|civil|structural|chemical|process|manufacturing|field|hvac|hardware|safety|statistical|clinical|building|automotive) (\w+ )?(engineer\w*|programmer|architect)\b/;
 
-/** In Italian: those who program machines, or plan what a factory makes. */
-const OTHER_PROGRAMMERS = /\bprogrammat\w+ (cnc|plc|macchine|(di|della) produzione)\b/;
+/** In Italian: those who program machines, plan what a factory makes, or sell. Anywhere in the title. */
+const OTHER_PROGRAMMERS =
+  /\bprogrammat\w+ (.* )?(cnc|plc)\b|\bprogrammat\w+ (macchine|(di|della) produzione)\b|\bsviluppat\w+ commercial\w+\b/;
+/** They test things that aren't software. */
+const OTHER_TESTERS =
+  /\b(electrical|electronic|mechanical|hardware|battery|drug|clinical|crash|automotive) test\w*\b/;
 
-/** The first one that fits decides. The Italian words are for iProgrammatori.it. */
+/** The first one that fits decides. The Italian words came with iProgrammatori.it, but count for every source. */
 const RULES: [Category, RegExp][] = [
   [
     "security",
-    /\b(cyber ?security|infosec|penetration test\w*|pentest\w*|soc analyst|(security|threat|detection|vulnerability) (\w+ ){0,2}(engineer\w*|analyst|architect|researcher|specialist|consultant|operations|management)|incident response)\b/,
+    /\b(cyber ?security|infosec|penetration test\w*|pen ?test\w*|soc analyst|(security|threat|detection|vulnerability) (\w+ ){0,2}(engineer\w*|analyst|architect|researcher|specialist|consultant|operations|management|tester)|incident response)\b/,
   ],
   [
     "qa",
-    /\b(qa|sdet|quality assurance|(test|quality) (automation )?engineer|tester|test (analyst|manager)|test automation)\b/,
+    /\b(qa|sdet|quality assurance|(test|quality) (automation )?engineer|(software|manual) tester|test automation)\b/,
   ],
   [
     "devops",
@@ -41,18 +45,24 @@ const RULES: [Category, RegExp][] = [
     "software",
     /\b(developer|programmer|sviluppat(ore|ori|rice|rici)|programmat(ore|ori|rice|rici)|(software|web|mobile|application|front ?end|back ?end|full ?stack|java|javascript|typescript|python|ruby|rails|php|golang|go|rust|scala|kotlin|swift|ios|android|react|node|net|embedded|firmware|blockchain|smart contract|api|ux|solutions?|forward deployed|product|founding|principal|staff|senior|lead) (\w+ ){0,2}(engineer\w*|architect)|engineering (manager|lead)|tech lead|(director|head|vp|vice president) of engineering|software development manager)\b/,
   ],
+  // Last, so that "Software Developer / Tester" is a developer.
+  ["qa", /\b(tester|test (analyst|manager))\b/],
 ];
+
+const wordsOf = (title: string) =>
+  title
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
 
 /** The kind of job a title names: "other" when it is one we don't keep, null when it says nothing. */
 export function kindOfTitle(title: string): Category | "other" | null {
   // "Software Engineer, Marketing Tools": what follows the role matters only when the role says nothing.
   const role = title.split(/[,(|–—:]| - /)[0] ?? title;
+  if (OTHER_PROGRAMMERS.test(wordsOf(title))) return "other";
   for (const part of [role, title]) {
-    const words = part
-      .toLowerCase()
-      .replace(/[^\p{L}\p{N}]+/gu, " ")
-      .trim();
-    if ([OTHER_WORK, OTHER_ENGINEERS, OTHER_PROGRAMMERS].some((other) => other.test(words)))
+    const words = wordsOf(part);
+    if ([OTHER_WORK, OTHER_ENGINEERS, OTHER_TESTERS].some((other) => other.test(words)))
       return "other";
     const rule = RULES.find(([, pattern]) => pattern.test(words));
     if (rule) return rule[0];

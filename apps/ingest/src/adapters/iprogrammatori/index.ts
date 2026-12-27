@@ -3,7 +3,7 @@ import type { Adapter } from "../adapter";
 import { readItems, type Mapped } from "../read-items";
 import { categoryOfTitle } from "../title-category";
 import { xmlItems } from "../xml-items";
-import { isInItaly } from "./provinces";
+import { isItalianProvince } from "./provinces";
 import { recorded } from "./recorded";
 
 /** https://www.iprogrammatori.it/rss/feedrss.aspx: the feed for aggregators, which must name it. */
@@ -18,7 +18,7 @@ const itemSchema = z.object({
   url: z.string(),
   /** Plain text, with its ampersands escaped. The requirements are its last part. */
   content: z.string(),
-  city: z.string().refine((city) => city === AT_HOME || isInItaly(city)),
+  city: z.string().refine((city) => city === AT_HOME || isItalianProvince(city)),
   company: z.string(),
   date: z
     .string()
@@ -28,11 +28,21 @@ const itemSchema = z.object({
     .transform((date) => new Date(date)),
 });
 
-/** There is no field for it, but some titles say it. Otherwise a province says nothing about it. */
+/** Not kinds that we keep, whatever they manage. */
+const MANAGERS = /\b(project (manager|management)|pmo)\b/i;
+
+/**
+ * There is no field for it, but some titles say it. Otherwise a province says nothing about it. Only
+ * what stands for the place counts: "Hybrid Cloud Engineer" and "Remote Debugging" don't.
+ */
+const HYBRID =
+  /(?<!\p{L}|cloud )ibrid[oa](?!\p{L})|(?<!\p{L})hybrid(?=\s*($|[-/(),]))|\b(giorn[io]|days?) .*(remot[oe]|smart working)/iu;
+const ON_SITE = /(?<!\bnon )\bin presenza\b|\bon-?site\b/i;
+const REMOTE = /(?<!\b(no|non|non da) )\bremoto\b|\bfull[- ]remote\b|\bremote(?=\s*($|[-/(),]))/i;
 function workModeOf(title: string, isAtHome: boolean) {
-  if (/ibrid|hybrid/i.test(title)) return "hybrid";
-  if (/in presenza|on-?site/i.test(title)) return "onsite";
-  return isAtHome || /remot|smart working/i.test(title) ? "remote" : "unknown";
+  if (HYBRID.test(title)) return "hybrid";
+  if (ON_SITE.test(title)) return "onsite";
+  return isAtHome || REMOTE.test(title) ? "remote" : "unknown";
 }
 
 const paragraphs = (text: string) =>
@@ -48,7 +58,7 @@ function mapItem(raw: unknown): Mapped {
   const parsed = itemSchema.safeParse(raw);
   if (!parsed.success || !parsed.data.title) return "invalid";
   const item = parsed.data;
-  const category = categoryOfTitle(item.title);
+  const category = MANAGERS.test(item.title) ? null : categoryOfTitle(item.title);
   if (!category) return "skipped";
   const isAtHome = item.city === AT_HOME;
   const workMode = workModeOf(item.title, isAtHome);
