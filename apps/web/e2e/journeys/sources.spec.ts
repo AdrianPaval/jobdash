@@ -57,6 +57,10 @@ test("everybody can see where the jobs come from, from the rail and on a phone",
   await expect(remoteOk).toHaveAttribute("href", "https://remoteok.com");
   await expect(remoteOk).toHaveAttribute("rel", "noopener");
   await expect(page.getByRole("link", { name: /^We Work Remotely/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^iProgrammatori\.it/ })).toHaveAttribute(
+    "href",
+    "https://www.iprogrammatori.it",
+  );
   await expectAccessible(page);
   await expectNothingCutOff(page);
   await expectBigTargets(page.getByRole("main"));
@@ -96,7 +100,7 @@ test("the owner sees how each source did in the last runs", async ({
   expect(await page.content()).not.toContain(messages.runs.about);
 });
 
-test("jobs from companies' own boards are found with Italy on and Remote off, and credited", async ({
+test("jobs from companies' own boards and the Italian feed are found with Italy on and Remote off, and credited", async ({
   page,
   signInAs,
   messages: { ingest, jobs, runs },
@@ -131,6 +135,11 @@ test("jobs from companies' own boards are found with Italy on and Remote off, an
   await expect(row.getByRole("link", { name: /^Velaria · via Ashby/ })).toHaveAttribute(
     "href",
     /^https:\/\/jobs\.ashby\.example\/velaria\//,
+  );
+  const italian = page.getByRole("row").filter({ hasText: "Sviluppatore Lanterne Harbour" });
+  await expect(italian.getByRole("link", { name: /^iProgrammatori\.it/ })).toHaveAttribute(
+    "href",
+    /^https:\/\/iprogrammatori\.example\/lavoro\//,
   );
   await expectAccessible(page);
   await expectNothingCutOff(page);

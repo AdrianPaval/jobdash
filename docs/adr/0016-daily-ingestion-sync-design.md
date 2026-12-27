@@ -16,7 +16,7 @@
   - a mapper to `NormalizedPosting`;
   - its rate limits and paging;
   - its attribution (label, link field, `rel`), kept in `core/jobs/attribution.ts` so that `web` can show it ([0022](0022-module-boundaries-and-folder-layout.md), 2026-12-27).
-- **Category allowlist** (config): software, data, DevOps, QA, design, product, IT support, security. Each source's own category field is mapped to it. RemoteOK's and We Work Remotely's can't be trusted (a marketing manager under "devops"), so for these two the title decides (2026-12-27). Items outside the list are dropped before they are stored.
+- **Category allowlist** (config): software, data, DevOps, QA, design, product, IT support, security. Each source's own category field is mapped to it. RemoteOK's and We Work Remotely's can't be trusted (a marketing manager under "devops"), and iProgrammatori.it has none, so for these three the title decides (2026-12-27). Items outside the list are dropped before they are stored.
 
 ### Schedule and steps
 - **One run a day at 03:17 UTC** (odd minute; Jobicy asks to avoid :00). The owner can also start a run by hand, from the admin page or a pnpm script. Manual is the only trigger in preview.
@@ -54,7 +54,7 @@
 ### Close detection
 - A source record closes when:
   - **Explicit signal:** an expiry date has passed, Himalayas returns 410, or Jobicy's status call says `closed`.
-  - **Absence:** missing from **7 consecutive `ok` runs** for RemoteOK, We Work Remotely and Jooble, whose feeds hold only their newest or best jobs; **2** for a source that answers with its full list, such as a company board (2026-12-27: RemoteOK had 2, but its feed is a window of 100 jobs, and 14 of them had left it after two days). `degraded` and `failed` runs never count, so an outage cannot mass-close jobs. Himalayas and Jobicy use explicit signals only.
+  - **Absence:** missing from **7 consecutive `ok` runs** for RemoteOK, We Work Remotely, iProgrammatori.it and Jooble, whose feeds hold only a part of their jobs; **2** for a source that answers with its full list, such as a company board (2026-12-27: RemoteOK had 2, but its feed is a window of 100 jobs, and 14 of them had left it after two days). `degraded` and `failed` runs never count, so an outage cannot mass-close jobs. Himalayas and Jobicy use explicit signals only.
   - **Safety net:** not seen for **60 days**.
 - **Doubtful answers are `degraded`** and close nothing by absence (2026-12-27): no items while at least 3 postings are open, or 1 for a company board ([0019](0019-additional-job-sources.md)); less than half the items of the largest of the last 7 runs, if that had at least 20, so a feed that stays small is doubted for a week and then believed; or a source that calls at least 10 postings closed, and more of them than open, unless it said so in the run before too.
 - A record that reappears **reopens**, unless its expiry has passed: `closed_at` is cleared and `reopened_count` goes up.

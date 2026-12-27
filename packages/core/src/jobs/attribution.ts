@@ -16,6 +16,13 @@ export const KNOWN_SOURCES = [
     url: "https://weworkremotely.com",
     rel: "noopener",
   },
+  // It must be named beside its jobs (ADR 0019).
+  {
+    key: "iprogrammatori",
+    name: "iProgrammatori.it",
+    url: "https://www.iprogrammatori.it",
+    rel: DEFAULT_REL,
+  },
 ];
 
 /** The applicant tracking systems that host the companies' own boards (ADR 0019). */

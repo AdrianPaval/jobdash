@@ -10,7 +10,7 @@ import { dirname } from "node:path";
 import { parseArgs } from "node:util";
 import { gunzipSync } from "node:zlib";
 import { z } from "zod";
-import { rssItems } from "../apps/ingest/src/adapters/weworkremotely/rss.ts";
+import { xmlItems } from "../apps/ingest/src/adapters/xml-items.ts";
 
 const PER_PAGE = 8;
 const NEWEST = Date.parse("2026-06-15T06:00:00Z");
@@ -180,8 +180,42 @@ const weworkremotelyFields: Fields = ({ raw, n, newest }) => {
   };
 };
 
+/** Its dates are days, such as 23/12/2026. */
+const turned = (date: string, from: string, to: string) => date.split(from).reverse().join(to);
+const ITALIAN_ROLES = [
+  "Sviluppatore Lanterne",
+  "Sistemista Lanterne",
+  "Analista Lanterne",
+  "Data Lantern Engineer",
+  "Tester Lanterne",
+  "Guardiano Lanterne",
+];
+const iprogrammatoriFields: Fields = ({ raw, n, newest }) => {
+  const id = `${930_001 + n}`;
+  const date = dateFrom(newest)(turned(text(raw.date), "/", "-"));
+  return {
+    id: () => id,
+    title: () => `${ITALIAN_ROLES[n % ITALIAN_ROLES.length]} ${PLACES[n % PLACES.length]}`,
+    url: () => `https://iprogrammatori.example/lavoro/${id}.aspx`,
+    content: () => `${words(12, n)}\n${words(8, n + 5)}`,
+    city: () => raw.city,
+    company: () => COMPANIES[(n + 1) % COMPANIES.length],
+    requirements: () => words(8, n + 5),
+    date: () => turned(text(date).slice(0, 10), "-", "/"),
+    jobtype: () => raw.jobtype,
+  };
+};
+
 const xml = (value: unknown) =>
   text(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+
+const xmlOf = (jobs: Item[], tag: string) =>
+  jobs
+    .map((job) => {
+      const fields = Object.entries(job).map(([name, value]) => `<${name}>${xml(value)}</${name}>`);
+      return `<${tag}>${fields.join("")}</${tag}>`;
+    })
+    .join("\n");
 
 const SOURCES: Record<string, Source> = {
   jobicy: {
@@ -224,7 +258,7 @@ const SOURCES: Record<string, Source> = {
   },
   weworkremotely: {
     extension: "xml",
-    read: (body) => items.parse(rssItems(body)),
+    read: (body) => items.parse(xmlItems(body, { root: "rss", item: "item" })),
     fields: weworkremotelyFields,
     harmless: /^(region|country|category|type|skills)$/,
     shapeOf: (raw) => [raw.region, Boolean(raw.country)],
@@ -232,14 +266,21 @@ const SOURCES: Record<string, Source> = {
     write: (jobs) => ({
       // A module and not a file of its own, so that every tool here can import it.
       "page-1.json": json({
-        xml: `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0"><channel><title>Jobs</title>${jobs
-          .map(
-            (job) =>
-              `<item>${Object.entries(job)
-                .map(([name, value]) => `<${name}>${xml(value)}</${name}>`)
-                .join("")}</item>`,
-          )
-          .join("\n")}</channel></rss>\n`,
+        xml: `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0"><channel><title>Jobs</title>${xmlOf(jobs, "item")}</channel></rss>\n`,
+      }),
+    }),
+  },
+  iprogrammatori: {
+    extension: "xml",
+    read: (body) => items.parse(xmlItems(body, { root: "iprogrammatori", item: "job" })),
+    fields: iprogrammatoriFields,
+    // A date is only a day, and many jobs share it.
+    harmless: /^(city|jobtype|date)$/,
+    shapeOf: (raw) => [raw.city],
+    publishedAt: (raw) => turned(text(raw.date), "/", "-"),
+    write: (jobs) => ({
+      "page-1.json": json({
+        xml: `<?xml version="1.0" encoding="utf-8"?>\n<iprogrammatori>${xmlOf(jobs, "job")}</iprogrammatori>\n`,
       }),
     }),
   },

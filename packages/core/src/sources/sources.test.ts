@@ -43,7 +43,12 @@ test("each source has its credit, its last run and how many of its jobs are open
     lastRun: { status: "ok", startedAt, fetched: 10, new: 0, closed: 1 },
   });
   expect(after.get("jobicy")).toMatchObject({ openJobs: 0, lastRun: null });
-  expect([...after.keys()].sort()).toEqual(["jobicy", "remoteok", "weworkremotely"]);
+  expect([...after.keys()].sort()).toEqual([
+    "iprogrammatori",
+    "jobicy",
+    "remoteok",
+    "weworkremotely",
+  ]);
 
   await env.DB.prepare("UPDATE source SET enabled = 0 WHERE key = 'remoteok'").run();
   expect((await list()).get("remoteok")).toMatchObject({ isOn: false, openJobs: 2 });

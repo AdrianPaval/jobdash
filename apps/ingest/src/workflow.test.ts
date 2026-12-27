@@ -10,6 +10,7 @@ import { adapters } from "./adapters/index";
 import page1 from "./adapters/jobicy/fixtures/page-1.json";
 import page2 from "./adapters/jobicy/fixtures/page-2.json";
 import { network } from "./testing/network";
+import { iprogrammatori } from "./adapters/iprogrammatori/index";
 import { jobicy } from "./adapters/jobicy/index";
 import { sourcesIn } from "./run-ingest";
 import worker from "./worker";
@@ -17,6 +18,7 @@ import worker from "./worker";
 const allSources = [...adapters];
 const realCompanies = [...companies];
 const realLimits = jobicy.limits;
+const realItalianLimits = iprogrammatori.limits;
 const FEED = "https://jobicy.com/api/jobs";
 
 /** Starts a run through its binding, without the real waits, and gives what it reports at the end. */
@@ -46,6 +48,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   jobicy.limits = realLimits;
+  iprogrammatori.limits = realItalianLimits;
   adapters.splice(0, adapters.length, ...allSources);
   companies.splice(0, companies.length, ...realCompanies);
 });
@@ -204,6 +207,30 @@ function answerWithBoards({ broken }: { broken?: string } = {}) {
   }
   return asked;
 }
+
+test("iProgrammatori.it's feed closes nothing, however long it is empty or cut off", async () => {
+  iprogrammatori.limits = { requestsPerDay: 100 };
+  adapters.splice(0, adapters.length, iprogrammatori);
+  const whole = await iprogrammatori.recorded(new URL("https://feed.example"), Date.now()).text();
+  const readAs = (body: string) => {
+    network.use(msw.get(/^https:\/\/www\.iprogrammatori\.it\//, () => HttpResponse.text(body)));
+    return run(byHand);
+  };
+  expect(await readAs(whole)).toMatchObject({
+    sources: { iprogrammatori: { status: "ok", fetched: 16, new: 11, invalid: 0 } },
+  });
+  // One more than the runs that a job may be missing from.
+  for (let n = 0; n < 8; n++)
+    expect(
+      await readAs(n % 2 ? whole.slice(0, -200) : "<iprogrammatori></iprogrammatori>"),
+    ).toMatchObject({
+      sources: { iprogrammatori: { status: "failed", problem: "unexpected_answer" } },
+    });
+  const { results } = await env.DB.prepare(
+    "SELECT count(*) AS open FROM posting WHERE source_key = 'iprogrammatori' AND closed_at IS NULL",
+  ).run();
+  expect(results).toEqual([{ open: 11 }]);
+});
 
 test("one broken board fails alone, and the next one of its system waits for it", async () => {
   adapters.splice(0);
