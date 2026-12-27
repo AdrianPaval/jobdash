@@ -21,7 +21,7 @@ export const testHttp = (options: Partial<Parameters<typeof createHttp>[0]> = {}
     clock: { now: () => Date.parse("2026-06-15T10:00:00Z") },
     appUrl: "https://app.example",
     files: env.FILES,
-    rawKey: "raw/test/1/1.json.gz",
+    rawKey: "raw/test/1/1",
     takeRequest: () => Promise.resolve(true),
     send: fetch,
     ...options,

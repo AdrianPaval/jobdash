@@ -148,6 +148,26 @@ test("an empty feed is a page without postings", async () => {
   });
 });
 
+test("asks which postings are still open, and an unknown one is neither open nor closed", async () => {
+  network.use(
+    msw.get(`${FEED}/status`, ({ request }) => {
+      expect(new URL(request.url).searchParams.get("ids")).toBe("1,2,3");
+      const jobs = ["active", "closed", "unknown"].map((status, n) => ({ id: n + 1, status }));
+      return HttpResponse.json({ count: 3, jobs, success: true });
+    }),
+  );
+  expect(await jobicy.checkOpen?.ask(["1", "2", "3"], testHttp())).toEqual({
+    open: ["1"],
+    closed: ["2"],
+  });
+});
+
+test("a status we have never seen fails the check, and closes nothing", async () => {
+  const jobs = [{ id: 1, status: "gone" }];
+  network.use(msw.get(`${FEED}/status`, () => HttpResponse.json({ jobs })));
+  await expect(jobicy.checkOpen?.ask(["1"], testHttp())).rejects.toThrow("unexpected_answer");
+});
+
 test("an answer without a list of jobs fails the page", async () => {
   network.use(msw.get(FEED, () => HttpResponse.json({ success: false, error: "Busy" })));
   await expect(jobicy.fetchPage(null, testHttp())).rejects.toThrow("unexpected_answer");

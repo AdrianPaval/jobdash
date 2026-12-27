@@ -10,6 +10,7 @@ import { network } from "./testing/network";
 import { jobicy } from "./adapters/jobicy/index";
 import worker from "./worker";
 
+const allSources = [...adapters];
 const realLimits = jobicy.limits;
 const FEED = "https://jobicy.com/api/jobs";
 
@@ -26,20 +27,20 @@ async function run(start: () => Promise<unknown>) {
 }
 const byHand = () => env.INGEST.create({ params: { kind: "run", trigger: "manual" } });
 
+/** Jobicy answers with the fixture, dated today: expired jobs aren't stored. */
 const answerWithFixture = () => {
-  network.use(
-    msw.get(FEED, ({ request }) =>
-      HttpResponse.json(new URL(request.url).searchParams.has("cursor") ? page2 : page1),
-    ),
-  );
+  network.use(msw.get(FEED, ({ request }) => jobicy.recorded(new URL(request.url), Date.now())));
 };
 
 beforeEach(() => {
   jobicy.limits = { requestsPerDay: 100 }; // these runs follow each other within seconds
+  adapters.splice(0, adapters.length, jobicy);
+  // Every posting that Jobicy is asked about is still open, unless a test says otherwise.
+  network.use(msw.get(`${FEED}/status`, ({ request }) => jobicy.recorded(new URL(request.url), 0)));
 });
 afterEach(() => {
   jobicy.limits = realLimits;
-  adapters.splice(1); // the sources a test added
+  adapters.splice(0, adapters.length, ...allSources);
 });
 
 test("a run reads every page and stores the jobs, and a second one adds none", async () => {
@@ -65,13 +66,52 @@ test("a source that fails doesn't take the others or the run down", async () => 
       attempts++;
       return Promise.reject(new Error("http_503"));
     },
-    recorded: () => null,
+    closeAfterMissedRuns: null,
+    recorded: () => Response.json(null),
   });
   expect(await run(byHand)).toMatchObject({
     status: "partial",
     sources: { jobicy: { status: "ok" }, broken: { status: "failed", problem: "http_503" } },
   });
   expect(attempts, "one try and three more").toBe(4);
+});
+
+test("a posting that left the feed closes only when Jobicy says so", async () => {
+  answerWithFixture();
+  await run(byHand);
+  const world = testCore(env);
+  const actor = await makeActor(world);
+  const count = async () => {
+    const list = await world.core.as(actor).jobs.search(EVERY_JOB);
+    return list.ok && list.value.total;
+  };
+  expect(await count()).toBe(6);
+
+  const answerStatus = (status: string) => {
+    network.use(
+      msw.get(`${FEED}/status`, ({ request }) => {
+        const ids = new URL(request.url).searchParams.get("ids")?.split(",") ?? [];
+        return HttpResponse.json({ jobs: ids.map((id) => ({ id: Number(id), status })) });
+      }),
+    );
+  };
+  // The second page is gone from the feed, with its three jobs.
+  const feed = (await jobicy.recorded(new URL(FEED), Date.now()).json()) as typeof page1;
+  network.use(msw.get(FEED, () => HttpResponse.json({ ...feed, nextCursor: null })));
+  network.use(msw.get(`${FEED}/status`, () => new HttpResponse(null, { status: 404 })));
+  expect(await run(byHand)).toMatchObject({
+    sources: { jobicy: { status: "failed", problem: "http_404", fetched: 8 } },
+  });
+  answerStatus("unknown");
+  await run(byHand);
+  expect(await count()).toBe(6);
+  answerStatus("closed");
+  expect(await run(byHand)).toMatchObject({ status: "ok" });
+  expect(await count()).toBe(3);
+
+  answerWithFixture();
+  await run(byHand);
+  expect(await count(), "all of them are back in the feed").toBe(6);
 });
 
 test("a page that fails once is read again", async () => {

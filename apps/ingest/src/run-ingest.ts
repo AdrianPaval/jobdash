@@ -4,7 +4,7 @@ import { createDb } from "@jobdash/db/client";
 import type { Adapter } from "./adapters/adapter";
 import { adapters } from "./adapters/index";
 import type { parseEnv } from "./env";
-import { createHttp, problemOf, retryDelay } from "./http";
+import { createHttp, type Http, problemOf, retryDelay } from "./http";
 
 type IngestEnv = ReturnType<typeof parseEnv>;
 type Run = { env: IngestEnv; step: WorkflowStep; runId: number };
@@ -54,7 +54,9 @@ export async function runIngest(
 }
 
 async function runSource(run: Run, adapter: Adapter) {
+  const { checkOpen, closeAfterMissedRuns } = adapter;
   const counts = { fetched: 0, new: 0, updated: 0, invalid: 0 };
+  const checked = { closed: [] as string[], open: [] as string[] };
   let problem: string | null = null;
   try {
     let cursor: string | null = null;
@@ -72,6 +74,19 @@ async function runSource(run: Run, adapter: Adapter) {
       counts.invalid += result.invalid;
       cursor = result.next;
     } while (cursor);
+    if (checkOpen) {
+      const unseen = await run.step.do(`${adapter.key}: unseen`, () =>
+        ingestIn(run.env).unseenPostings({ sourceKey: adapter.key, runId: run.runId }),
+      );
+      for (let from = 0, check = 1; from < unseen.length; from += checkOpen.idsPerRequest) {
+        const ids = unseen.slice(from, from + checkOpen.idsPerRequest);
+        const answer = await askSource(run, adapter, `check-${check++}`, (http) =>
+          checkOpen.ask(ids, http),
+        );
+        checked.closed.push(...answer.closed);
+        checked.open.push(...answer.open);
+      }
+    }
   } catch (error) {
     problem = problemOf(error);
     console.error(`${adapter.key} stopped: ${problem}`, error);
@@ -82,33 +97,46 @@ async function runSource(run: Run, adapter: Adapter) {
       sourceKey: adapter.key,
       counts,
       problem,
+      closeAfterMissedRuns,
+      checked: checkOpen ? { ...checked, closeReason: checkOpen.closeReason } : null,
     }),
   );
   return { status, ...counts, ...(problem && { problem }) };
 }
 
-/** Reads and saves in one step, because a step's result is too small for a page of descriptions. */
-const savePage = (
+/** One request to a source, in a step of its own that is repeated when it can pass. */
+const askSource = <T extends Rpc.Serializable<T>>(
   { env, step, runId }: Run,
-  { key, limits, fetchPage, recorded }: Adapter,
-  page: number,
-  cursor: string | null,
+  { key, limits, recorded }: Adapter,
+  name: string,
+  ask: (http: Http) => Promise<T>,
 ) =>
-  step.do(`${key}: page ${page}`, { retries: { limit: 3, delay: retryDelay } }, async () => {
-    const ingest = ingestIn(env);
-    const http = createHttp({
-      clock: systemClock,
-      appUrl: env.APP_URL,
-      files: env.FILES,
-      rawKey: `raw/${key}/${runId}/${page}.json.gz`,
-      takeRequest: () => ingest.takeRequest({ sourceKey: key, perDay: limits.requestsPerDay }),
-      // Only production reads the live sources, so real postings stay out of everything else.
-      send:
-        env.APP_ENV === "production"
-          ? (url, init) => fetch(url, init)
-          : (url) => Promise.resolve(Response.json(recorded(new URL(url), systemClock.now()))),
+  step.do(`${key}: ${name}`, { retries: { limit: 3, delay: retryDelay } }, () =>
+    ask(
+      createHttp({
+        clock: systemClock,
+        appUrl: env.APP_URL,
+        files: env.FILES,
+        rawKey: `raw/${key}/${runId}/${name}`,
+        takeRequest: () =>
+          ingestIn(env).takeRequest({ sourceKey: key, perDay: limits.requestsPerDay }),
+        // Only production reads the live sources, so real postings stay out of everything else.
+        send:
+          env.APP_ENV === "production"
+            ? (url, init) => fetch(url, init)
+            : (url) => Promise.resolve(recorded(new URL(url), systemClock.now())),
+      }),
+    ),
+  );
+
+/** Reads and saves in one step, because a step's result is too small for a page of descriptions. */
+const savePage = (run: Run, adapter: Adapter, page: number, cursor: string | null) =>
+  askSource(run, adapter, `page-${page}`, async (http) => {
+    const { postings, invalid, skipped, next } = await adapter.fetchPage(cursor, http);
+    const saved = await ingestIn(run.env).savePostings({
+      runId: run.runId,
+      sourceKey: adapter.key,
+      postings,
     });
-    const { postings, invalid, skipped, next } = await fetchPage(cursor, http);
-    const saved = await ingest.savePostings({ runId, sourceKey: key, postings });
     return { ...saved, invalid, next, fetched: postings.length + invalid + skipped };
   });

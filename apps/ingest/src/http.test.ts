@@ -35,9 +35,9 @@ test("says who is asking, without personal details", async () => {
 
 test("keeps a gzipped copy of the raw answer", async () => {
   network.use(msw.get(FEED, () => HttpResponse.text('{"jobs": [1]}')));
-  const rawKey = "raw/source/12/3.json.gz";
+  const rawKey = "raw/source/12/3";
   expect(await testHttp({ rawKey }).getJson(FEED)).toEqual({ jobs: [1] });
-  const copy = await env.FILES.get(rawKey);
+  const copy = await env.FILES.get(`${rawKey}.json.gz`);
   const text = new Response(copy?.body.pipeThrough(new DecompressionStream("gzip"))).text();
   expect(await text).toBe('{"jobs": [1]}');
 });
