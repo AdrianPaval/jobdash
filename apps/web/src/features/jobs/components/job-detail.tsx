@@ -3,6 +3,7 @@ import { ExternalLink } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { ButtonLink } from "@/ui/button";
 import { NewTag, PostedOn, usePlace } from "./job-facts";
+import { SkillChips } from "./skill-chips";
 import { SOURCE_LINK, SourceLinks } from "./source-links";
 
 /** What the detail panel says about a job, below its title. */
@@ -30,6 +31,12 @@ export function JobDetail({ job }: { job: Detail }) {
         <span className="sr-only"> ({t("newTab")})</span>
         <ExternalLink aria-hidden size={16} />
       </ButtonLink>
+      {job.skills.length > 0 && (
+        <>
+          <h3 className="mt-[22px] mb-1.5 text-label font-bold">{t("skills")}</h3>
+          <SkillChips skills={job.skills} />
+        </>
+      )}
       <h3 className="mt-[22px] mb-1.5 text-label font-bold">{t("description")}</h3>
       {job.descriptionHtml ? (
         // Sanitised to an allowlist when it was stored (ADR 0016).
