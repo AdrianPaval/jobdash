@@ -4,8 +4,9 @@ import page2 from "./fixtures/page-2.json";
 
 export function recorded({ pathname, searchParams }: URL, now: number) {
   if (pathname.endsWith("/status")) {
-    const ids = searchParams.get("ids")?.split(",") ?? [];
-    return Response.json({ jobs: ids.map((id) => ({ id: Number(id), status: "active" })) });
+    // Jobicy's ids are numbers. Those of the test catalog aren't.
+    const ids = (searchParams.get("ids")?.split(",") ?? []).map(Number).filter(Number.isInteger);
+    return Response.json({ jobs: ids.map((id) => ({ id, status: "active" })) });
   }
   const page = searchParams.get("cursor") === "page-2" ? page2 : page1;
   const toMove = datesFor(now);

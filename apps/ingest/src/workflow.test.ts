@@ -78,8 +78,11 @@ test("a dictionary step that fails costs only the skills, until the next run", a
   await run(byHand);
   await env.DB.exec("UPDATE job SET skills_status = 'pending'");
   await env.DB.exec("UPDATE app_setting SET value = 'broken'");
-  expect(await run(byHand)).toMatchObject({ status: "ok", skillsRead: null });
-  await env.DB.prepare("UPDATE app_setting SET value = ?").bind(setting?.value).run();
+  try {
+    expect(await run(byHand)).toMatchObject({ status: "ok", skillsRead: null });
+  } finally {
+    await env.DB.prepare("UPDATE app_setting SET value = ?").bind(setting?.value).run();
+  }
   expect(await run(byHand)).toMatchObject({ status: "ok", skillsRead: 6 });
 });
 

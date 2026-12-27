@@ -4,7 +4,8 @@
  *     slug | English label | Italian label | other names | other Italian names
  *
  * The Italian label is left out when it is the same. Labels are names too. A name with a `?` is also an
- * everyday word or means several things: it is stored, but the dictionary skips it. Write a name with all
+ * everyday word or means several things: it is stored, but the dictionary skips it. A name with a `&` says two skills, and stands in
+ * both of their lines. Write a name with all
  * its breaks ("Node.js", not "NodeJS"): it is then found without them too.
  *
  * After a change: raise the version in `index.ts`, then `pnpm taxonomy:migrate <what_changed>`.
@@ -14,7 +15,7 @@ export const SKILLS = {
 javascript | JavaScript | | Java Script, JS, ECMAScript, ES6, Vanilla JS
 typescript | TypeScript | | Type Script
 python | Python | | Python 3
-java | Java | | Java SE, Java 8, Java 11, Java 17, Java 21
+java | Java | | Java SE, Java 8, Java 11, Java 17, Java 21, Java Spring&, Java Spring Boot&
 csharp | C# | | C Sharp, Visual C#
 cpp | C++ | | C/C++, Visual C++
 c | C | | C?, ANSI C, C programming, C language | linguaggio C
@@ -90,8 +91,8 @@ wpf | WPF | | Windows Presentation Foundation
 winforms | WinForms | | Windows Forms, Win Forms
 xamarin | Xamarin
 maui | .NET MAUI | | MAUI?
-spring | Spring | | Spring?, Spring Framework, Spring MVC, Spring Data, Spring Security, Spring Cloud, Java Spring
-spring-boot | Spring Boot
+spring | Spring | | Spring?, Spring Framework, Spring MVC, Spring Data, Spring Security, Spring Cloud, Java Spring&
+spring-boot | Spring Boot | | Java Spring Boot&
 hibernate | Hibernate | | Hibernate ORM
 jpa | JPA | | Java Persistence API
 java-ee | Java EE | | J2EE, JEE, Jakarta EE
@@ -626,11 +627,11 @@ empathy | Empathy | Empatia | empathetic
 cross-functional-collaboration | Cross-functional collaboration | Collaborazione interfunzionale | cross-functional teams, cross-functional, cross-functionally, cross-functional team | team interfunzionali, team cross-funzionali, team multidisciplinari
 `,
   spoken_language: `
-english | English | Inglese | fluent in English, English language | lingua inglese, inglese fluente, inglese tecnico, inglese scritto e parlato, conoscenza dell'inglese
-italian | Italian | Italiano | Italian?, fluent in Italian, fluent Italian, Italian language, native Italian, Italian speaker, Italian and English, English and Italian, Italian speaking, Italian is a plus | italiano?, lingua italiana, italiano fluente, conoscenza dell'italiano, madrelingua italiana, italiano madrelingua
-french | French | Francese | French?, fluent in French, fluent French, French language, native French, French speaker, French and English, English and French | francese?, lingua francese, francese fluente, conoscenza del francese
-german | German | Tedesco | German?, fluent in German, fluent German, German language, native German, German speaker, German and English, English and German | tedesco?, lingua tedesca, tedesco fluente, conoscenza del tedesco
-spanish | Spanish | Spagnolo | Spanish?, fluent in Spanish, fluent Spanish, Spanish language, native Spanish, Spanish speaker, Spanish and English, English and Spanish | spagnolo?, lingua spagnola, spagnolo fluente, conoscenza dello spagnolo
+english | English | Inglese | English language, Italian and English&, English and Italian&, French and English&, English and French&, German and English&, English and German&, Spanish and English&, English and Spanish& | lingua inglese, inglese fluente, inglese tecnico, inglese scritto e parlato, inglese e italiano&, italiano e inglese&, inglese e francese&, francese e inglese&, inglese e tedesco&, tedesco e inglese&, inglese e spagnolo&, spagnolo e inglese&
+italian | Italian | Italiano | Italian?, fluent in Italian, fluent Italian, Italian language, native Italian, Italian speaker, Italian and English&, English and Italian&, Italian speaking, Italian is a plus | italiano?, lingua italiana, italiano fluente, conoscenza dell'italiano, madrelingua italiana, italiano madrelingua, inglese e italiano&, italiano e inglese&
+french | French | Francese | French?, fluent in French, fluent French, French language, native French, French speaker, French and English&, English and French& | francese?, lingua francese, francese fluente, conoscenza del francese, inglese e francese&, francese e inglese&
+german | German | Tedesco | German?, fluent in German, fluent German, German language, native German, German speaker, German and English&, English and German& | tedesco?, lingua tedesca, tedesco fluente, conoscenza del tedesco, inglese e tedesco&, tedesco e inglese&
+spanish | Spanish | Spagnolo | Spanish?, fluent in Spanish, fluent Spanish, Spanish language, native Spanish, Spanish speaker, Spanish and English&, English and Spanish& | spagnolo?, lingua spagnola, spagnolo fluente, conoscenza dello spagnolo, inglese e spagnolo&, spagnolo e inglese&
 portuguese | Portuguese | Portoghese | Portuguese?, fluent in Portuguese, Portuguese language, Portuguese speaker | portoghese?, lingua portoghese
 dutch | Dutch | Olandese | Dutch?, fluent in Dutch, fluent Dutch, Dutch language, Dutch speaker | olandese?, lingua olandese
 polish | Polish | Polacco | Polish?, fluent in Polish, fluent Polish, Polish language | polacco?, lingua polacca

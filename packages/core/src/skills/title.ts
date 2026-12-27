@@ -20,9 +20,9 @@ const LEVELS: [Seniority, RegExp][] = [
     /\b(intern|internship|trainee|working student|tirocini\w*|stagist\w+|apprendist\w+|(?<!(early|late|growth)[ -])stage(?! manager))\b/g,
   ],
   ["junior", /\b(junior|jr|graduate|new grad|entry[ -]level|neolaureat\w+)\b/g],
-  ["mid", /\b(mid|middle|intermediate)\b/g],
+  ["mid", /\b(mid(?![- ]market)|middle(?! (east|office))|intermediate)\b/g],
   ["senior", /\b(senior|sr)\b/g],
-  ["lead", /\b(lead(?! gen)|leader|staff|principal|head|director|responsabile)\b/g],
+  ["lead", /\b(lead(?! gen)|leader|staff|principal|head|(?<!to the )director|responsabile)\b/g],
 ];
 /** Between two levels that a job is open to: "Junior/Mid", "Mid-Senior", "junior o senior". */
 const OR = /^\.?\s*(\/|-|–|,|or|to|o|e|and|&)\s*$/;
@@ -42,6 +42,7 @@ export function seniorityIn(title: string): Seniority {
     const before = levels[at - 1];
     return before && OR.test(text.slice(before.end, start));
   });
-  const [first, ...rest] = levels.sort((a, b) => a.rank - b.rank);
-  return ((isChoice ? first : (rest.at(-1) ?? first)) ?? { level: "unknown" as const }).level;
+  levels.sort((a, b) => a.rank - b.rank);
+  const [lowest, highest] = [levels[0], levels.at(-1)];
+  return (isChoice ? lowest : highest)?.level ?? "unknown";
 }

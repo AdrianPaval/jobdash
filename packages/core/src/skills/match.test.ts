@@ -33,6 +33,9 @@ const dictionary = createDictionary(
     kubernetes: ["Kubernetes", "K8s"],
     go: ["Golang", "Go!"],
     r: ["R!"],
+    bi: ["BI"],
+    spring: ["Spring!", "Java Spring"],
+    "java-of-spring": ["Java Spring"],
   }).flatMap(([id, names]) =>
     names.map((name) => ({ id, alias: name.replace("!", ""), isAmbiguous: name.endsWith("!") })),
   ),
@@ -48,6 +51,10 @@ test.each([
   ["C#/.NET and C++17", ["csharp", "dotnet", "cpp"]],
   ["JavaScript isn't Java", ["javascript", "java"]],
   ["our CI/CD (or CI CD)", ["cicd"]],
+  ["CI / CD", ["cicd"]],
+  ["strumenti di BI", ["bi"]],
+  // One name can say two skills.
+  ["Java Spring", ["spring", "java-of-spring"]],
   ["esperienza nel collaudo del software", ["testing"]],
   ["conoscenza dell’architettura e di Kubernetes.", ["kubernetes"]],
   ["K8S", ["kubernetes"]],
@@ -63,6 +70,7 @@ test.each([
   ["we test our software. Testing matters", "a name doesn't cross a sentence"],
   ["software\ntesting", "nor a line"],
   ["software, testing", "nor a comma"],
+  ["bi-weekly and Bi-annual meetings", "two letters are a skill only in capitals"],
 ])("finds nothing in: %s (%s)", (text) => {
   expect(found(text)).toEqual([]);
 });

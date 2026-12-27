@@ -40,6 +40,10 @@ test.each([
   ["Principal Designer", "lead"],
   ["Tech Lead", "lead"],
   ["Lead Generation Developer", "unknown"],
+  ["Sales Engineer, Mid-Market", "unknown"],
+  ["Cloud Architect Middle East", "unknown"],
+  ["Middle Office Analyst", "unknown"],
+  ["Assistant to the Director", "unknown"],
   // Two levels to choose from: the job is open from the lower one.
   ["Junior/Mid Developer", "junior"],
   ["Mid-Senior Developer", "mid"],

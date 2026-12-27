@@ -26,9 +26,9 @@ const roleLabels = sql<string>`coalesce((
 ), '')`;
 
 /**
- * Every name of every skill, so that "k8s" finds Kubernetes. A name such as "Node.js" goes in whole too:
- * the index would only know "node" and "js", and people type "nodejs". In a fixed order, because the
- * repair compares it.
+ * Every name of every skill, so that "k8s" finds Kubernetes. Every name goes in as one
+ * word too: of "Power BI" the index would only know "power" and "bi", and people type "powerbi". In a fixed
+ * order, because the repair compares it.
  */
 const skillLabels = sql<string>`coalesce((
   select group_concat(name, ' ') from (
@@ -40,7 +40,7 @@ const skillLabels = sql<string>`coalesce((
       inner join ${jobSkill} on ${jobSkill.skillId} = ${skillAlias.skillId} where ${jobSkill.jobId} = ${job.id}
     union select ${skillAlias.matchKey} from ${skillAlias}
       inner join ${jobSkill} on ${jobSkill.skillId} = ${skillAlias.skillId}
-      where ${jobSkill.jobId} = ${job.id} and instr(${skillAlias.alias}, ' ') = 0
+      where ${jobSkill.jobId} = ${job.id}
     order by name)
 ), '')`;
 

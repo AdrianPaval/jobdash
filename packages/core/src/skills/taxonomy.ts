@@ -1,11 +1,10 @@
-import type { SKILL_CATEGORIES } from "@jobdash/db/schema/skills";
+import type { SkillCategory } from "../scoring/config";
 import { countWords, matchKey } from "./match";
 
-type Category = (typeof SKILL_CATEGORIES)[number];
 type Seed = {
   version: number;
   onet: string;
-  skills: Partial<Record<Category, string>>;
+  skills: Partial<Record<SkillCategory, string>>;
   roles: string;
 };
 type TaxonomyAlias = {
@@ -23,8 +22,10 @@ type TaxonomyEntry = {
   labelIt: string | null;
   aliases: TaxonomyAlias[];
 };
-export type TaxonomySkill = TaxonomyEntry & { category: Category };
+export type TaxonomySkill = TaxonomyEntry & { category: SkillCategory };
 export type Taxonomy = { version: number; skills: TaxonomySkill[]; roles: TaxonomyEntry[] };
+
+type Parsed = { entry: TaxonomyEntry; sharedKeys: Set<string> };
 
 const namesIn = (cell = "") =>
   cell
@@ -32,7 +33,8 @@ const namesIn = (cell = "") =>
     .map((name) => name.trim())
     .filter(Boolean);
 
-function parseLine(line: string): TaxonomyEntry {
+/** A name with a `&` says this skill and another one, which has it too. */
+function parseLine(line: string): Parsed {
   const [slug = "", labelEn = "", labelIt = "", names, italianNames] = line
     .split("|")
     .map((cell) => cell.trim());
@@ -40,10 +42,12 @@ function parseLine(line: string): TaxonomyEntry {
     throw new Error(`Not a slug and a label: ${line}`);
   const english = labelIt ? "en" : null;
   const byKey = new Map<string, TaxonomyAlias>();
+  const sharedKeys = new Set<string>();
   const add = (written: string, lang: TaxonomyAlias["lang"]) => {
     const isAmbiguous = written.endsWith("?");
-    const alias = written.replace(/\?$/, "");
+    const alias = written.replace(/[?&]$/, "");
     const key = matchKey(alias);
+    if (written.endsWith("&")) sharedKeys.add(key);
     if (!key) throw new Error(`${slug}: "${alias}" has no letters`);
     const same = byKey.get(key);
     byKey.set(key, {
@@ -58,7 +62,10 @@ function parseLine(line: string): TaxonomyEntry {
   if (labelIt) add(labelIt, "it");
   for (const name of namesIn(names)) add(name, english);
   for (const name of namesIn(italianNames)) add(name, "it");
-  return { slug, labelEn, labelIt: labelIt || null, aliases: [...byKey.values()] };
+  return {
+    entry: { slug, labelEn, labelIt: labelIt || null, aliases: [...byKey.values()] },
+    sharedKeys,
+  };
 }
 
 function parseLines(text: string) {
@@ -69,33 +76,40 @@ function parseLines(text: string) {
 }
 
 /** Refuses what the reader of a list can't see: a slug used twice, or a name of two entries. */
-function check(entries: TaxonomyEntry[]) {
+function check(parsed: Parsed[]) {
   const problems: string[] = [];
   const slugs = new Set<string>();
-  const owners = new Map<string, string>();
-  for (const { slug, aliases } of entries) {
+  const owners = new Map<string, { slug: string; isShared: boolean }>();
+  for (const { entry, sharedKeys } of parsed) {
+    const { slug, aliases } = entry;
     if (slugs.has(slug)) problems.push(`${slug}: listed twice`);
     slugs.add(slug);
     for (const { alias, matchKey: key, isAmbiguous } of aliases) {
       if (isAmbiguous) continue;
+      const isShared = sharedKeys.has(key);
       const owner = owners.get(key);
-      if (owner && owner !== slug) problems.push(`"${alias}" names both ${owner} and ${slug}`);
-      owners.set(key, slug);
+      if (owner && !(isShared && owner.isShared))
+        problems.push(`"${alias}" names both ${owner.slug} and ${slug}`);
+      owners.set(key, { slug, isShared });
     }
   }
   if (problems.length > 0) throw new Error(problems.join("\n"));
 }
 
-/** Reads the seed lists of `@jobdash/db/seed`, whose first file says how a line is written. */
+/** Reads the seed lists of `@jobdash/db/seed`. The first of them says how a line is written. */
 export function parseTaxonomy({ version, skills, roles }: Seed): Taxonomy {
-  const taxonomy = {
+  const parsedSkills = Object.entries(skills).map(([category, text]) => ({
+    category: category as SkillCategory,
+    lines: parseLines(text),
+  }));
+  const parsedRoles = parseLines(roles);
+  check(parsedSkills.flatMap(({ lines }) => lines));
+  check(parsedRoles);
+  return {
     version,
-    skills: Object.entries(skills).flatMap(([category, text]) =>
-      parseLines(text).map((entry) => ({ ...entry, category: category as Category })),
+    skills: parsedSkills.flatMap(({ category, lines }) =>
+      lines.map(({ entry }) => ({ ...entry, category })),
     ),
-    roles: parseLines(roles),
+    roles: parsedRoles.map(({ entry }) => entry),
   };
-  check(taxonomy.skills);
-  check(taxonomy.roles);
-  return taxonomy;
 }

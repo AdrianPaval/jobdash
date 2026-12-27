@@ -289,7 +289,7 @@ test("a search finds a job by its skills and its role, whatever name the posting
     makePosting({
       companyName: "Alias House",
       title: "Programmatore back end",
-      descriptionHtml: "<p>NodeJS, k8s e database relazionali</p>",
+      descriptionHtml: "<p>NodeJS, k8s, PowerBI, Golang e database relazionali</p>",
     }),
     makePosting({ companyName: "Alias House", title: "Beekeeper", descriptionHtml: "<p>Bees</p>" }),
   ]);
@@ -298,6 +298,7 @@ test("a search finds a job by its skills and its role, whatever name the posting
   const found = ["Programmatore back end"];
   for (const query of [
     ...["Kubernetes", "k8s", "Node.js", "nodejs", "node js"],
+    ...["Power BI", "PowerBI", "Go", "Golang"],
     ...["relational databases", "Database relazionali", "Back-end Developer", "sviluppatore"],
   ])
     expect(await find(world, `alias ${query}`), query).toEqual(found);

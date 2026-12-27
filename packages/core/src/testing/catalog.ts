@@ -283,9 +283,9 @@ type Statements = [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]];
 
 /** A statement takes at most 100 parameters, so three of the widest rows. */
 const ROWS = 3;
-const chunksOf = <T>(rows: T[]) =>
-  Array.from({ length: Math.ceil(rows.length / ROWS) }, (_, n) =>
-    rows.slice(n * ROWS, (n + 1) * ROWS),
+const chunksOf = <T>(rows: T[], size = ROWS) =>
+  Array.from({ length: Math.ceil(rows.length / size) }, (_, n) =>
+    rows.slice(n * size, (n + 1) * size),
   );
 
 /** `ON CONFLICT DO UPDATE` with every column of the new row but these. */
@@ -300,8 +300,7 @@ const JOBS_PER_STATEMENT = 200;
 
 /** The skills of the catalog's jobs, in place of those that an older copy gave them. */
 const skillStatements = (db: Db, catalog: FixtureCatalog) =>
-  Array.from({ length: Math.ceil(catalog.length / JOBS_PER_STATEMENT) }, (_, n) => {
-    const jobs = catalog.slice(n * JOBS_PER_STATEMENT, (n + 1) * JOBS_PER_STATEMENT);
+  chunksOf(catalog, JOBS_PER_STATEMENT).flatMap((jobs) => {
     const rows = jobs.flatMap((row) =>
       row.skills.map((slug) => ({ jobId: row.job.id, slug, weight: weightOfSlug(slug) })),
     );
@@ -313,7 +312,7 @@ const skillStatements = (db: Db, catalog: FixtureCatalog) =>
           sql`select value ->> 'jobId', ${skill.id}, 'unspecified', 'dict', ${skill.labelEn}, value ->> 'weight' from json_each(${JSON.stringify(rows)}) inner join ${skill} on ${skill.slug} = value ->> 'slug' where true`,
         ),
     ];
-  }).flat();
+  });
 
 /** Writes the catalog, or brings an older copy of it up to date. */
 export function catalogStatements(db: Db, catalog: FixtureCatalog): Statements {

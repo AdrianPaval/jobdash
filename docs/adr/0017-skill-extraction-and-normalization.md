@@ -106,10 +106,10 @@ Source: [research 05](../planning/research/05-skill-extraction-taxonomy.md). Als
   - every skill is `unspecified`: nothing is marked required;
   - a title that names no known role leaves the role empty.
 - **Room for it:** the CHECK constraints already allow the values of the LLM step, because SQLite can't widen one without rebuilding the table. Nothing writes them. `years`, `extractor_version` and `skills_pending_since` come with [#13](https://github.com/AdrianPaval/jobdash/issues/13).
-- **Words are joined only where a name has a break.** "node js" is Node.js, but "as an a…" isn't Asana. So the lists write a name with all its breaks. A name never crosses a comma, a sentence or a line, and the longest one wins.
+- **Words are joined only where a name has a break.** "node js" is Node.js, but "as an a…" isn't Asana. So the lists write a name with all its breaks. A name never crosses a comma, a sentence or a line, and the longest one wins. So a name that says two skills ("Java Spring", "English and Italian") stands in both lines, marked `&`. A name of two letters counts only in capitals: "BI", not "bi-weekly".
 - **A company's own name isn't a skill of its jobs.**
 - **The lists** are `packages/db/seed/skills.ts` and `roles.ts`, one line per entry. `pnpm taxonomy:migrate` writes the migration, and a test compares the database with the lists. An entry that is gone is retired, never deleted. Names with the origin `owner` survive a new version.
-- **A job that closes before its first reading is read once,** and then stays as it is.
+- **A job that closes before its first reading is read once,** and then stays as it is. The same goes for one whose text changed just before it closed: its skills should fit the text it shows.
 - **The eval set isn't used to write the lists.** Its 100 originals were picked before the lists were written, and a miss in it is no reason to add a name: the scores would only flatter us.
 - **The eval set's labels are skills only.** Importance joins them with [#13](https://github.com/AdrianPaval/jobdash/issues/13).
 

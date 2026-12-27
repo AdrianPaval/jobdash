@@ -1,9 +1,8 @@
-import type { EXTRACTION_METHODS, IMPORTANCES } from "@jobdash/db/schema/jobs";
+import type { IMPORTANCES } from "@jobdash/db/schema/jobs";
 import type { SKILL_CATEGORIES } from "@jobdash/db/schema/skills";
 
 export type Importance = (typeof IMPORTANCES)[number];
 export type SkillCategory = (typeof SKILL_CATEGORIES)[number];
-export type ExtractionMethod = (typeof EXTRACTION_METHODS)[number];
 
 /** Raise it with every change below: the next run then weighs the open jobs again (ADR 0020). */
 export const SCORING_VERSION = 1;

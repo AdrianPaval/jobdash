@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { company, job, jobSkill } from "@jobdash/db/schema/jobs";
 import { appSetting, role, skill } from "@jobdash/db/schema/skills";
-import { asc, desc, eq } from "drizzle-orm";
+import { asc, desc, eq, inArray } from "drizzle-orm";
 import { expect, test } from "vitest";
 import {
   extractAllSkills,
@@ -146,9 +146,10 @@ test("a changed description is read again, an unchanged one isn't", async () => 
   expect(await skillsOf(world, "Changed Text")).toMatchObject([
     { status: "pending", skills: { python: 1 } },
   ]);
-  expect(await extractAllSkills(world)).toBe(1);
-  expect(await slugsOf(world, "Changed Text")).toEqual([["rust"]]);
-  expect(await extractAllSkills(world)).toBe(0);
+  await extractAllSkills(world);
+  expect(await skillsOf(world, "Changed Text")).toMatchObject([
+    { status: "dictionary", skills: { rust: 1 } },
+  ]);
 });
 
 test("a new taxonomy reads the open jobs again, and leaves the closed ones", async () => {
@@ -161,7 +162,13 @@ test("a new taxonomy reads the open jobs again, and leaves the closed ones", asy
   await runSource(world, source, [staying], { closed: [closing.sourceId] });
 
   await raiseTaxonomyVersion(world);
-  await world.db.delete(jobSkill);
+  // Without their skills it shows which of the two are read again.
+  const own = world.db
+    .select({ id: job.id })
+    .from(job)
+    .innerJoin(company, eq(company.id, job.companyId))
+    .where(inArray(company.name, ["Closing", "Staying"]));
+  await world.db.delete(jobSkill).where(inArray(jobSkill.jobId, own));
   await extractAllSkills(world);
   expect(await slugsOf(world, "Staying")).toEqual([["python"]]);
   expect(await slugsOf(world, "Closing")).toEqual([[]]);

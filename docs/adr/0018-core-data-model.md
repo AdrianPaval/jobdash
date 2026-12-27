@@ -137,7 +137,7 @@ Unique `(kind, match_key)`. The admin page shows `open` rows with `seen_count â‰
 
 The taxonomy version (with its source versions) lives in `app_setting`, under `taxonomy`.
 
-**Until the LLM step exists** (2026-12-27, [#13](https://github.com/AdrianPaval/jobdash/issues/13)): `dictionary` is a final status, `job_skill` has no `years`, and `unmapped_term` isn't built.
+**Until the LLM step exists** (2026-12-27, [#13](https://github.com/AdrianPaval/jobdash/issues/13)): `dictionary` is a final status, `job_skill` has no `years`, and `unmapped_term` isn't built. The indexes on `role_id` and `skills_status` come with the first query that needs them: the dictionary step reads about 1,200 jobs once a day.
 
 ### Users and access
 

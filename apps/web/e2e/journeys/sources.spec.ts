@@ -106,12 +106,19 @@ test("jobs from companies' own boards and the Italian feed are found with Italy 
   messages: { ingest, jobs, runs },
 }) => {
   await signInAs("admin");
-  await page.goto("/admin");
+  const row = page.getByRole("row").filter({ hasText: "Harbour Software Engineer" });
+  const italian = page.getByRole("row").filter({ hasText: "Sviluppatore Lanterne Harbour" });
   // Outside production the companies are fictional too.
   await expect(async () => {
-    await page.getByRole("button", { name: ingest.start }).press("Enter");
     await page.goto("/admin");
-    await expect(page.locator("summary")).toHaveCount(4, { timeout: 1_000 });
+    await page.getByRole("button", { name: ingest.start }).press("Enter");
+    // The jobs say that this run is done. The lines may be those of another journey's run.
+    await page.goto("/jobs?scope=italy");
+    await expect(row).toHaveCount(1, { timeout: 1_000 });
+    await expect(italian).toHaveCount(1, { timeout: 1_000 });
+    await page.goto("/admin");
+    const done = page.locator("summary").filter({ hasText: runs.status.ok });
+    await expect(done).toHaveCount(4, { timeout: 1_000 });
   }).toPass({ timeout: 30_000, intervals: [2_000] });
 
   // One line for each board, which opens to its runs.
@@ -127,7 +134,6 @@ test("jobs from companies' own boards and the Italian feed are found with Italy 
   await expectBigTargets(page.getByRole("main"));
 
   await page.goto("/jobs?scope=remote-italy");
-  const row = page.getByRole("row").filter({ hasText: "Harbour Software Engineer" });
   await expect(row).toHaveCount(0);
   await page.getByRole("button", { name: jobs.remote, exact: true }).press("Space");
   await expect(page).toHaveURL("/jobs?scope=italy");
@@ -136,7 +142,6 @@ test("jobs from companies' own boards and the Italian feed are found with Italy 
     "href",
     /^https:\/\/jobs\.ashby\.example\/velaria\//,
   );
-  const italian = page.getByRole("row").filter({ hasText: "Sviluppatore Lanterne Harbour" });
   await expect(italian.getByRole("link", { name: /^iProgrammatori\.it/ })).toHaveAttribute(
     "href",
     /^https:\/\/iprogrammatori\.example\/lavoro\//,

@@ -5,6 +5,7 @@ import { eq, isNull } from "drizzle-orm";
 import { expect, test } from "vitest";
 import { testCore } from "../testing/index";
 import { taxonomyVersion } from "./dictionary";
+import { createDictionary, findMentions } from "./match";
 import { parseTaxonomy } from "./taxonomy";
 import { taxonomySql } from "./taxonomy-sql";
 
@@ -69,8 +70,35 @@ test("two spellings of one name are kept as the one with the most breaks", () =>
   expect(node?.aliases).toMatchObject([{ alias: "Node.js", matchKey: "nodejs" }]);
 });
 
+test("a name that says two skills is marked in both", () => {
+  const line = "java | Java | | Java Spring&\nspring | Spring | | Java Spring&";
+  const { skills } = parseTaxonomy(seedOf(line));
+  expect(skills.map(({ aliases }) => aliases.map(({ alias }) => alias))).toEqual([
+    ["Java", "Java Spring"],
+    ["Spring", "Java Spring"],
+  ]);
+});
+
+test("the lists find every skill of a pair", () => {
+  const dictionary = createDictionary(
+    parseTaxonomy(SEED).skills.flatMap(({ slug, aliases }) =>
+      aliases.map((alias) => ({ ...alias, id: slug })),
+    ),
+  );
+  const found = (text: string) =>
+    findMentions(dictionary, text)
+      .map(({ id }) => id)
+      .sort();
+  expect(found("Java Spring Boot developer")).toEqual(["java", "spring-boot"]);
+  expect(found("Java Spring and Hibernate")).toEqual(["hibernate", "java", "spring"]);
+  expect(found("Fluent in English and Italian")).toEqual(["english", "italian"]);
+  expect(found("French and English")).toEqual(["english", "french"]);
+  expect(found("inglese e tedesco")).toEqual(["english", "german"]);
+});
+
 test.each([
   ["a | Alpha\na | Beta", "a: listed twice"],
+  ["a | Alpha\nb | Beta | | Alpha&", '"Alpha" names both a and b'],
   ["a | Alpha\nb | Beta | | alpha", '"alpha" names both a and b'],
   ["Not A Slug | Alpha", "slug"],
 ])("a seed with a mistake is refused: %s", (skills, problem) => {
