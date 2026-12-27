@@ -102,7 +102,7 @@ Decided in [Decide the testing strategy](../planning/issues/21-testing-strategy.
   4. **Reset sandbox:** confirm → data reseeded, AI usage unchanged.
   5. **Account:** data export downloads JSON; after deleting the account, sign-in gives the generic failure.
   6. **Owner admin:** TOTP sign-in → review queue (map one term) → issue an invite (code shown once) → user list shows "deletes on". A guest on `/admin` gets 404.
-  7. **Language and theme:** the EN/IT switch persists through the cookie; the dark theme passes axe.
+  7. **Language and theme:** the EN/IT switch and the theme persist through their cookies; both themes pass axe; nothing is cut off at DESIGN.md's five widths; the rail and the tab bar work by keyboard.
   8. **CV form, as a member:** no CV, so Search shows "—" → create a CV → it becomes active → add skills with the picker, by keyboard → match % and ✓/✗ chips appear on Search. Repeated once at phone width.
   9. **CV form, as a guest:** remove a skill from the demo CV → a job that asks for it shows a lower match % and a ✗ chip → Reset sandbox brings the skill back.
 - Each later-phase implementation ticket (insights, CV builder, tracker, AI) adds its own journey.
@@ -154,7 +154,7 @@ Decided in [Decide the testing strategy](../planning/issues/21-testing-strategy.
 2. Time Travel bookmark ([0012](0012-expand-contract-migrations.md)).
 3. Production migrations.
 4. `wrangler deploy` both Workers.
-5. **Production smoke** (read-only): home 200, headers and CSP present, sign-in page renders, no test route.
+5. **Production smoke** (read-only): sign-in page 200 (2026-12-27; `/` only redirects), headers and CSP present, sign-in page renders, no test route.
 
 If the smoke fails, the job fails loudly. Rollback is a deliberate manual `wrangler rollback`, since migrations are expand-only.
 

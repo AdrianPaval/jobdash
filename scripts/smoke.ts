@@ -4,7 +4,8 @@
  * SMOKE_ATTEMPTS and SMOKE_DELAY_MS allow for a new deploy that isn't live everywhere yet.
  * CF_ACCESS_CLIENT_ID and CF_ACCESS_CLIENT_SECRET let it through Cloudflare Access.
  */
-const PATHS = ["/", "/sign-in", "/api/health"];
+/** Not `/`, which only redirects. */
+const PATHS = ["/sign-in", "/api/health"];
 /** Exists only in the build the journeys run on. */
 const TEST_ONLY_PATH = "/api/test/sign-in";
 

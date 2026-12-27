@@ -4,5 +4,74 @@
     "sign_in_again": "Sign in again to do this. It needs a sign-in from the last 15 minutes.",
     "invalid_input": "Some of what you entered isn't valid. Check it and try again.",
     "unexpected": "Something went wrong. Try again."
+  },
+  "signIn": {
+    "signIn": "Sign in",
+    "email": "Email",
+    "password": "Password",
+    "continue": "Continue",
+    "code": "6-digit code",
+    "codeHelp": "Enter the code your authenticator app shows for this account.",
+    "backupCode": "Backup code",
+    "useBackupCode": "Use a backup code",
+    "useApp": "Use the authenticator app",
+    "setUpTitle": "Set up two-factor authentication",
+    "setUpIntro": "This account needs a second step at every sign-in. Enter your password to start.",
+    "addKey": "Scan this code with your authenticator app, or add an account with this key:",
+    "openApp": "Or open it in an app on this device",
+    "saveCodes": "Save these backup codes somewhere safe. Each one works once, if you lose your authenticator. They aren't shown again.",
+    "codesSaved": "I've saved the backup codes",
+    "finish": "Finish",
+    "wrongPassword": "Invalid email or password.",
+    "wrongCode": "That code isn't valid. Try the current one, or start again.",
+    "tooMany": "Too many attempts. Wait a few minutes, then try again.",
+    "failed": "Something went wrong. Try again.",
+    "qrCode": "QR code with the key",
+    "keyTitle": "1. Add the account",
+    "codesTitle": "2. Save the backup codes",
+    "codeTitle": "3. Enter the code"
+  },
+  "shell": {
+    "skipToContent": "Skip to content",
+    "mainNavigation": "Main",
+    "search": "Search",
+    "applyNext": "Apply next",
+    "applications": "Applications",
+    "insights": "Market insights",
+    "cvs": "CVs",
+    "more": "More",
+    "later": "later",
+    "activeCv": "Active CV",
+    "noCv": "No CV yet",
+    "language": "Language",
+    "theme": "Theme",
+    "system": "System",
+    "light": "Light",
+    "dark": "Dark",
+    "signOut": "Sign out",
+    "signOutFailed": "Signing out failed. Try again.",
+    "signedInAs": "Signed in as {name}"
+  },
+  "jobs": {
+    "emptyTitle": "No jobs yet",
+    "empty": "New jobs will appear here every day."
+  },
+  "applyNext": {
+    "emptyTitle": "Nothing saved yet",
+    "empty": "Jobs you save from Search will wait here, in the order you plan to apply."
+  },
+  "cvs": {
+    "emptyTitle": "No CV yet",
+    "empty": "Your active CV will show how well you match each job, and what you’re missing."
+  },
+  "admin": {
+    "title": "Owner pages",
+    "emptyTitle": "Nothing to manage yet",
+    "empty": "Sources, invites and users will be managed here."
+  },
+  "notFound": {
+    "title": "Page not found",
+    "text": "This address doesn’t exist, or the page has moved.",
+    "home": "Go to the home page"
   }
 }

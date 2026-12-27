@@ -1,11 +1,6 @@
-import { APP_NAME } from "@/brand";
+import { redirect } from "next/navigation";
 
+/** Without a session, `/jobs` goes on to the sign-in page. */
 export default function HomePage() {
-  return (
-    <main>
-      <h1>{APP_NAME}</h1>
-      <p>The app is running.</p>
-      <p lang="it">L’app è attiva.</p>
-    </main>
-  );
+  redirect("/jobs");
 }

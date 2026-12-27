@@ -1,6 +1,6 @@
 import { expect, test as base } from "@playwright/test";
-import { signInMessages } from "../../src/features/sign-in/messages";
 import { expectAccessible, watchCsp } from "../checks";
+import { messages as all } from "../messages";
 
 /** Read-only checks in a real browser against a deployed Preview, behind Cloudflare Access. */
 const test = base.extend<{ behindAccess: undefined }>({
@@ -33,22 +33,20 @@ const test = base.extend<{ behindAccess: undefined }>({
   ],
 });
 
-for (const [language, locale] of [
-  ["en", "en-GB"],
-  ["it", "it-IT"],
+for (const [language, locale, messages] of [
+  ["en", "en-GB", all.en.signIn],
+  ["it", "it-IT", all.it.signIn],
 ] as const) {
   test.describe(language, () => {
     test.use({ locale });
 
     test("the sign-in page renders and is accessible", async ({ page }) => {
-      const messages = signInMessages[language];
       await page.goto("/sign-in");
       await expect(page.getByRole("heading", { name: messages.signIn })).toBeVisible();
       await expectAccessible(page);
     });
 
     test("a wrong password is refused", async ({ page }) => {
-      const messages = signInMessages[language];
       await page.goto("/sign-in");
       await page.getByLabel(messages.email).fill("nobody@example.com");
       await page.getByLabel(messages.password).fill("not-a-password");

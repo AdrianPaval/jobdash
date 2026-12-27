@@ -4,7 +4,7 @@ for (const role of ["user", "member", "admin"] as const) {
   test(`the test-only route signs in as ${role}`, async ({ page, signInAs, messages }) => {
     await signInAs(role);
     await page.goto("/jobs");
-    await expect(page.getByText(messages.signedInAs)).toBeVisible();
+    await expect(page.getByRole("heading", { name: messages.shell.search })).toBeVisible();
   });
 }
 

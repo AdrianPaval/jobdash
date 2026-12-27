@@ -4,5 +4,7 @@ packages:
 
 # Install scripts are blocked unless listed here.
 allowBuilds:
+  "@parcel/watcher": false
+  "@swc/core": false
   esbuild: true
   workerd: true

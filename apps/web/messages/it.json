@@ -4,5 +4,74 @@
     "sign_in_again": "Accedi di nuovo per farlo. Serve un accesso degli ultimi 15 minuti.",
     "invalid_input": "Alcuni dati inseriti non sono validi. Controllali e riprova.",
     "unexpected": "Qualcosa è andato storto. Riprova."
+  },
+  "signIn": {
+    "signIn": "Accedi",
+    "email": "Email",
+    "password": "Password",
+    "continue": "Continua",
+    "code": "Codice di 6 cifre",
+    "codeHelp": "Inserisci il codice che l’app di autenticazione mostra per questo account.",
+    "backupCode": "Codice di riserva",
+    "useBackupCode": "Usa un codice di riserva",
+    "useApp": "Usa l’app di autenticazione",
+    "setUpTitle": "Configura l’autenticazione a due fattori",
+    "setUpIntro": "Questo account richiede un secondo passaggio a ogni accesso. Inserisci la password per iniziare.",
+    "addKey": "Scansiona questo codice con la tua app di autenticazione, oppure aggiungi un account con questa chiave:",
+    "openApp": "Oppure aprila in un’app su questo dispositivo",
+    "saveCodes": "Salva questi codici di riserva in un posto sicuro. Ognuno funziona una volta, se perdi l’app di autenticazione. Non verranno più mostrati.",
+    "codesSaved": "Ho salvato i codici di riserva",
+    "finish": "Fine",
+    "wrongPassword": "Email o password non valide.",
+    "wrongCode": "Codice non valido. Prova con quello attuale o ricomincia.",
+    "tooMany": "Troppi tentativi. Aspetta qualche minuto e riprova.",
+    "failed": "Qualcosa è andato storto. Riprova.",
+    "qrCode": "Codice QR con la chiave",
+    "keyTitle": "1. Aggiungi l’account",
+    "codesTitle": "2. Salva i codici di riserva",
+    "codeTitle": "3. Inserisci il codice"
+  },
+  "shell": {
+    "skipToContent": "Vai al contenuto",
+    "mainNavigation": "Principale",
+    "search": "Cerca",
+    "applyNext": "Da candidarsi",
+    "applications": "Candidature",
+    "insights": "Tendenze di mercato",
+    "cvs": "CV",
+    "more": "Altro",
+    "later": "presto",
+    "activeCv": "CV attivo",
+    "noCv": "Nessun CV",
+    "language": "Lingua",
+    "theme": "Tema",
+    "system": "Sistema",
+    "light": "Chiaro",
+    "dark": "Scuro",
+    "signOut": "Esci",
+    "signOutFailed": "Uscita non riuscita. Riprova.",
+    "signedInAs": "Accesso effettuato come {name}"
+  },
+  "jobs": {
+    "emptyTitle": "Ancora nessun annuncio",
+    "empty": "Ogni giorno troverai qui i nuovi annunci."
+  },
+  "applyNext": {
+    "emptyTitle": "Ancora nessun annuncio salvato",
+    "empty": "Gli annunci che salvi da Cerca ti aspettano qui, nell’ordine in cui pensi di candidarti."
+  },
+  "cvs": {
+    "emptyTitle": "Ancora nessun CV",
+    "empty": "Il CV attivo mostrerà quanto corrispondi a ogni annuncio e che cosa ti manca."
+  },
+  "admin": {
+    "title": "Pagine del proprietario",
+    "emptyTitle": "Ancora niente da gestire",
+    "empty": "Qui si gestiranno fonti, inviti e utenti."
+  },
+  "notFound": {
+    "title": "Pagina non trovata",
+    "text": "Questo indirizzo non esiste, oppure la pagina è stata spostata.",
+    "home": "Vai alla pagina iniziale"
   }
 }

@@ -1,33 +1,41 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
-import type { Messages } from "../messages";
-import { authClient, errorMessage } from "./auth-client";
+import { Checkbox } from "@/ui/checkbox";
+import { authClient, errorReason } from "./auth-client";
 import { AuthForm, field } from "./auth-form";
 import { CodeField, PasswordField } from "./fields";
+import { QrCode } from "./qr-code";
 
 type Enrolment = { totpURI: string; backupCodes: string[] };
 
-export function SetUpTwoFactor({ messages }: { messages: Messages }) {
+const HEADING = "font-display text-[17px] leading-[1.2] font-bold outline-none";
+
+/** Outside the component, so that React calls it once and not after every render. */
+const focusOnArrival = (heading: HTMLElement | null) => heading?.focus();
+
+export function SetUpTwoFactor() {
+  const t = useTranslations("signIn");
   const [enrolment, setEnrolment] = useState<Enrolment>();
 
   if (!enrolment) {
     return (
       <AuthForm
         key="password"
-        submitLabel={messages.continue}
-        failedMessage={messages.failed}
+        submitLabel={t("continue")}
+        errorText={t}
         onSubmit={async (fields) => {
           const { data, error } = await authClient.twoFactor.enable({
             password: field(fields, "password"),
           });
-          if (error) return errorMessage(error, messages, messages.wrongPassword);
-          if (!("totpURI" in data)) return messages.failed;
+          if (error) return errorReason(error, "wrongPassword");
+          if (!("totpURI" in data)) return "failed";
           setEnrolment(data);
         }}
       >
-        <p>{messages.setUpIntro}</p>
-        <PasswordField messages={messages} />
+        <p className="text-mute">{t("setUpIntro")}</p>
+        <PasswordField />
       </AuthForm>
     );
   }
@@ -36,34 +44,49 @@ export function SetUpTwoFactor({ messages }: { messages: Messages }) {
   return (
     <AuthForm
       key="code"
-      submitLabel={messages.finish}
-      failedMessage={messages.failed}
+      submitLabel={t("finish")}
+      errorText={t}
       onSubmit={async (fields) => {
         const { error } = await authClient.twoFactor.verifyTotp({ code: field(fields, "code") });
-        if (error) return errorMessage(error, messages, messages.wrongCode);
+        if (error) return errorReason(error, "wrongCode");
         window.location.assign("/jobs");
       }}
     >
-      <p>
-        {messages.addKey} <code>{key.match(/.{1,4}/g)?.join(" ")}</code>
-      </p>
-      <p>
-        <a href={enrolment.totpURI}>{messages.openApp}</a>
-      </p>
-      <p>{messages.saveCodes}</p>
-      <ul>
-        {enrolment.backupCodes.map((code) => (
-          <li key={code}>
-            <code>{code}</code>
-          </li>
-        ))}
-      </ul>
-      <p>
-        <label>
-          <input type="checkbox" required /> {messages.codesSaved}
-        </label>
-      </p>
-      <CodeField messages={messages} />
+      <section>
+        <h2 ref={focusOnArrival} tabIndex={-1} className={`${HEADING} mb-1`}>
+          {t("keyTitle")}
+        </h2>
+        <p className="mb-3 text-mute">{t("addKey")}</p>
+        <div className="flex flex-wrap items-start gap-4">
+          <QrCode text={enrolment.totpURI} label={t("qrCode")} />
+          <div className="min-w-0 flex-1 basis-40">
+            <p>
+              <code className="[word-spacing:0.2em]">{key.match(/.{1,4}/g)?.join(" ")}</code>
+            </p>
+            <p className="mt-3">
+              <a href={enrolment.totpURI} className="font-semibold underline underline-offset-2">
+                {t("openApp")}
+              </a>
+            </p>
+          </div>
+        </div>
+      </section>
+      <section>
+        <h2 className={`${HEADING} mb-1`}>{t("codesTitle")}</h2>
+        <p className="mb-3 text-mute">{t("saveCodes")}</p>
+        <ul className="mb-3 grid grid-cols-2 gap-x-4 gap-y-1 rounded-control border border-line bg-ground px-3 py-2">
+          {enrolment.backupCodes.map((code) => (
+            <li key={code}>
+              <code>{code}</code>
+            </li>
+          ))}
+        </ul>
+        <Checkbox label={t("codesSaved")} required />
+      </section>
+      <section>
+        <h2 className={`${HEADING} mb-3`}>{t("codeTitle")}</h2>
+        <CodeField />
+      </section>
     </AuthForm>
   );
 }

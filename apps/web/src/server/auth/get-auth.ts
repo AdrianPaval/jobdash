@@ -1,7 +1,7 @@
 import "server-only";
 import { createDb } from "@jobdash/db/client";
 import { headers } from "next/headers";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { getEnv, getVars } from "@/env";
 import { createAuth, type AuthDeps } from "./create-auth";
@@ -31,5 +31,17 @@ export const getCurrentSignInState = cache(async () => {
 export async function requireSignedIn() {
   const state = await getCurrentSignInState();
   if (state.status !== "signed-in") redirect("/sign-in");
+  return state.user;
+}
+
+/**
+ * The owner, with the second factor passed. Everyone else sees the 404 of an address that
+ * doesn't exist, signed out too (what the raw answer still shows: ADR 0021). An owner who still has to
+ * set up the second factor is sent to do that.
+ */
+export async function requireOwner() {
+  const state = await getCurrentSignInState();
+  if (state.status === "must-set-up-2fa") redirect("/sign-in");
+  if (state.status !== "signed-in" || state.user.role !== "admin") notFound();
   return state.user;
 }

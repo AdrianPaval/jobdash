@@ -4,8 +4,8 @@ import { hashPassword } from "better-auth/crypto";
 import { createTestHarness } from "wrangler";
 import { network, refusedRequests } from "../../../testing/no-internet";
 import { addUser, PASSWORD } from "../src/server/auth/testing/accounts";
-import { signInMessages, type Messages } from "../src/features/sign-in/messages";
 import { watchCsp } from "./checks";
+import { messages, type Messages } from "./messages";
 
 type App = { url: string; DB: D1Database };
 
@@ -18,7 +18,7 @@ type TestFixtures = {
   messages: Messages;
   /** Skips the sign-in pages. Only the journeys about signing in go through them. */
   signInAs: (role: Role) => Promise<void>;
-  /** The one owner, with a password and no 2FA yet. */
+  /** The one owner, with a password, no 2FA yet and every sign-in attempt left. */
   owner: { email: string; password: string };
   /** What the Content Security Policy blocked so far. */
   violations: string[];
@@ -53,7 +53,7 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
 
   baseURL: async ({ app }, use) => use(app.url),
 
-  messages: async ({ locale }, use) => use(signInMessages[locale?.startsWith("it") ? "it" : "en"]),
+  messages: async ({ locale }, use) => use(messages[locale?.startsWith("it") ? "it" : "en"]),
 
   signInAs: async ({ page, app }, use) => {
     await use(async (role) => {
@@ -66,6 +66,7 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
   owner: async ({ app }, use) => {
     const email = "owner@example.com";
     await removeOwner(app);
+    await app.DB.exec("DELETE FROM rate_limit"); // the journey before this one may have signed in too
     await addUser(app, await hashPassword(PASSWORD), email, "admin");
     await use({ email, password: PASSWORD });
   },

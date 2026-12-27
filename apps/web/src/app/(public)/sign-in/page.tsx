@@ -1,29 +1,31 @@
+import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
 import { SetUpTwoFactor } from "@/features/sign-in/components/set-up-two-factor";
 import { SignInForm } from "@/features/sign-in/components/sign-in-form";
 import { SignOutButton } from "@/features/sign-in/components/sign-out-button";
-import { signInMessages } from "@/features/sign-in/messages";
 import { getCurrentSignInState } from "@/server/auth/get-auth";
-import { getLocale } from "@/server/locale";
+
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslations("signIn"))("signIn") };
+}
 
 export default async function SignInPage() {
-  const [{ status }, locale] = await Promise.all([getCurrentSignInState(), getLocale()]);
+  const [{ status }, t] = await Promise.all([getCurrentSignInState(), getTranslations("signIn")]);
   if (status === "signed-in") redirect("/jobs");
 
-  const messages = signInMessages[locale];
-  if (status === "must-set-up-2fa") {
-    return (
-      <main lang={locale}>
-        <h1>{messages.setUpTitle}</h1>
-        <SetUpTwoFactor messages={messages} />
-        <SignOutButton messages={messages} />
-      </main>
-    );
-  }
+  const mustSetUp = status === "must-set-up-2fa";
   return (
-    <main lang={locale}>
-      <h1>{messages.signIn}</h1>
-      <SignInForm messages={messages} />
-    </main>
+    <>
+      <h1 className="mb-4 font-display text-title font-bold">
+        {mustSetUp ? t("setUpTitle") : t("signIn")}
+      </h1>
+      {mustSetUp ? <SetUpTwoFactor /> : <SignInForm />}
+      {mustSetUp && (
+        <div className="mt-6 border-t border-line-soft pt-4">
+          <SignOutButton place="page" />
+        </div>
+      )}
+    </>
   );
 }
