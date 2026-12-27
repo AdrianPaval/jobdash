@@ -85,7 +85,7 @@ Decided in [Decide the testing strategy](../planning/issues/21-testing-strategy.
   - invalid output → one retry, and both calls settled in `ai_usage`;
   - cap reached and guest pool exhausted (no call made);
   - rate-limited.
-- **`pnpm test:ai-live`:** opt-in contract tests. Each task's schema round-trips once per provider through the **preview** AI Gateway (about $2 cap, cheap tier). Run only by hand (`workflow_dispatch`), never on PRs or a schedule.
+- **`pnpm test:ai-live`:** opt-in contract tests. Each task's schema round-trips once per provider through the **preview** AI Gateway (about $2 cap, cheap tier). Run only by hand (`workflow_dispatch`), never on PRs or a schedule. (2026-12-26: `pnpm check:ai` came first. It tests the pinned AI SDK, the gateway and one batch per provider, and no task's schema.)
 - **Extraction eval (0017) is an eval, not a test.** `pnpm skills:eval`:
   - **Dictionary stage:** runs in CI and fails if precision or recall drops more than **2 points** below the committed `baseline.json`. It works as a ratchet: an improvement updates the baseline in the same PR.
   - **LLM stage:** runs by hand against real models through the preview Gateway. Its report is committed and quoted in the README.
@@ -122,7 +122,7 @@ Decided in [Decide the testing strategy](../planning/issues/21-testing-strategy.
   - **Target size:** a 24px check on the job table and the toolbar.
 - **i18n:** `pnpm i18n:check` (key parity), plus the IT Playwright project. Any missing-message warning fails the test.
 - **Headers and CSP:** a journey asserts ADR 0015's headers on the built app. A shared Playwright fixture fails any test that logs a `securitypolicyviolation`.
-- **Job-match latency:** **not a CI gate**. `pnpm bench:match` on the 20k catalog, run on local and remote preview D1 in Phase 0, and again by hand whenever scoring SQL changes. The numbers are recorded in ADR 0020.
+- **Job-match latency:** **not a CI gate**. `pnpm bench:match` on the 20k catalog, run on local and remote preview D1 in [#11](https://github.com/AdrianPaval/jobdash/issues/11), and again by hand whenever scoring SQL changes. The numbers are recorded in ADR 0020.
 - **Visual regression:** none for now.
 
 ### Preview mechanism (amends 0010 and 0011)

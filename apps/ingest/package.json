@@ -10,8 +10,11 @@
     "typecheck": "wrangler types && tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@ai-sdk/anthropic": "4.0.128",
+    "@ai-sdk/openai": "4.0.144",
     "@jobdash/core": "workspace:*",
     "@jobdash/db": "workspace:*",
+    "ai": "7.1.20",
     "zod": "4.6.7"
   },
   "devDependencies": {

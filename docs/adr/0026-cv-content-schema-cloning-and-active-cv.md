@@ -1,6 +1,6 @@
 # 0026. CVs: a plain-text, versioned content schema, skills only in `cv_skill`, full-copy clones, and the active CV in `user_pref`
 
-- Status: Accepted, pending verification in Phase 0 (extended by [0027](0027-ai-feature-catalogue-and-guardrails.md): `user_pref.ai_provider_override` and `ai_notice_seen_at`, `ai_result` cascade, AI suggestions in the export, import redaction placeholders; import amended by [0028](0028-cv-import-pipeline.md): originals deleted with their draft or CV, `other` language, text limit; proposed CV, changing the CV sent and `cv.tailored_for_job_id` decided in [0029](0029-application-tracker.md); amended 2026-12-25 by [Decide how a CV gets into P1](../planning/issues/34-p1-cv.md): a CV form ships in P1, the headline follows the role until edited, settings and skills are editable on phone; 2026-12-25: the market-fit card ships in P2)
+- Status: Accepted, pending verification in later build tickets (extended by [0027](0027-ai-feature-catalogue-and-guardrails.md): `user_pref.ai_provider_override` and `ai_notice_seen_at`, `ai_result` cascade, AI suggestions in the export, import redaction placeholders; import amended by [0028](0028-cv-import-pipeline.md): originals deleted with their draft or CV, `other` language, text limit; proposed CV, changing the CV sent and `cv.tailored_for_job_id` decided in [0029](0029-application-tracker.md); amended 2026-12-25 by [Decide how a CV gets into P1](../planning/issues/34-p1-cv.md): a CV form ships in P1, the headline follows the role until edited, settings and skills are editable on phone; 2026-12-25: the market-fit card ships in P2)
 - Date: 2026-12-23
 
 ## Context
@@ -365,9 +365,16 @@ Decided in [Decide how a CV gets into P1](../planning/issues/34-p1-cv.md) on 202
   - the export round trip against the generated JSON Schema;
   - a CV created by the P1 form passes `parseCvContent` and raises only completeness warnings;
   - the headline follows the role and the language until the user edits it.
-- **To verify in Phase 0:**
-  - `INSERT … ON CONFLICT DO NOTHING` followed by an `UPDATE … SET cv_snapshot_id = (SELECT …)` in one D1 `batch()` (fallback: compute the hash and look up first, accepting a duplicate row on a race);
-  - the conditional `INSERT … SELECT … WHERE (SELECT COUNT(*)…) < ?`, followed by `cv_skill` inserts that select from it, in one batch;
-  - `z.toJSONSchema(CvContent)` output with the transforms and refinements (fallback: a hand-kept JSON Schema checked by a test);
+- **To verify, first thing in the ticket named:**
+  - `INSERT … ON CONFLICT DO NOTHING` followed by an `UPDATE … SET cv_snapshot_id = (SELECT …)` in one D1 `batch()` (fallback: compute the hash and look up first, accepting a duplicate row on a race): [#28](https://github.com/AdrianPaval/jobdash/issues/28);
+  - ~~the conditional `INSERT … SELECT … WHERE (SELECT COUNT(*)…) < ?`, followed by `cv_skill` inserts that select from it, in one batch~~ **Yes** (2026-12-26), see Verified below;
+  - `z.toJSONSchema(CvContent)` output with the transforms and refinements (fallback: a hand-kept JSON Schema checked by a test): [#16](https://github.com/AdrianPaval/jobdash/issues/16);
   - ~~a per-module schema export plus an ESLint import rule that enforces table ownership cheaply (fallback: a code-review checklist item)~~ **Yes** (2026-12-26): one `@jobdash/db/schema/<module>` entry per owner, and `jobdash/import-boundaries` lets only that core module import it. A schema file without a named owner is refused. Drizzle's `db.query` is refused in `core`, because it reaches every table without an import. Raw SQL that names another module's table isn't caught, so that part is in the review checklist (CONTRIBUTING.md);
-  - from the CV builder prototype: `@react-pdf/renderer` lazy-loaded in the OpenNext client build (chunk size, first render of a two-page CV with both registered font families on a mid-range phone, the Italian hyphenation callback), and `field-sizing: content` support with the auto-grow fallback.
+  - from the CV builder prototype: `@react-pdf/renderer` lazy-loaded in the OpenNext client build (chunk size, first render of a two-page CV with both registered font families on a mid-range phone, the Italian hyphenation callback): [#26](https://github.com/AdrianPaval/jobdash/issues/26); and `field-sizing: content` support with the auto-grow fallback: [#24](https://github.com/AdrianPaval/jobdash/issues/24).
+
+## Verified (2026-12-26)
+
+- **The capped insert holds under parallel calls: yes.** Of two calls for the last free slot, one goes in and the other gets `cap_reached`, on workerd's local D1. The cap is never passed, and no child row is written without its parent. The fallback isn't needed.
+- **It is one helper,** `insertCapped` in `packages/core`, with a kept test on two test-only tables shaped like `cv` and `cv_skill`. [#11](https://github.com/AdrianPaval/jobdash/issues/11) uses it for the real ones.
+- **A refused insert doesn't stop the batch.** Zero rows isn't an error, so every child insert carries its own `WHERE EXISTS` on the parent.
+- **Drizzle can't put `db.run(sql)` in a D1 `batch()`;** `db.insert(table).select(sql)` works.

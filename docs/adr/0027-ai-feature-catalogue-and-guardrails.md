@@ -1,6 +1,6 @@
 # 0027. AI features: six user-started features, item-level proposals checked against the source, no trace beyond the providers' own retention
 
-- Status: Accepted, pending verification in Phase 0 (import amended by [0028](0028-cv-import-pipeline.md): 16k output, its own retry and time limits, agreement before a whole file is sent; unclear calls settle at the reserved amount; undo, cache lookup and copy amended by [Prototype the AI features UI](../planning/issues/31-prototype-ai-features-ui.md); a tailored copy remembers its job, [0029](0029-application-tracker.md))
+- Status: Accepted, pending verification in later build tickets (import amended by [0028](0028-cv-import-pipeline.md): 16k output, its own retry and time limits, agreement before a whole file is sent; unclear calls settle at the reserved amount; undo, cache lookup and copy amended by [Prototype the AI features UI](../planning/issues/31-prototype-ai-features-ui.md); a tailored copy remembers its job, [0029](0029-application-tracker.md))
 - Date: 2026-12-24
 
 ## Context
@@ -137,7 +137,7 @@ Decided in [Decide the AI feature catalogue and its guardrails](../planning/issu
   - the name and city are sent;
   - **text first:** the text path is used whenever it yields usable text, and native PDF input (unredactable) is the fallback for scanned or failed extractions. The user agrees before a whole file is sent. Thresholds: [0028](0028-cv-import-pipeline.md).
 - **OpenAI `store: false` on every call,** set in `getModel` (`providerOptions.openai.store: false`), with a unit test across all tasks. We stay on the Responses API.
-- **Gateway logging for user tasks: `cf-aig-collect-log-payload: false`,** which keeps metadata (model, tokens, cost, status) and drops bodies. **This amends [0014](0014-observability.md)'s `collectLog: false`.** If Phase 0 shows `ai-gateway-provider` can't send the header, even raw, `collectLog: false` applies. System tasks over public postings keep full logs. **No Logpush job, ever.** The gateway is created on or after 2026-09-24 (7-day Workers Logs), with authentication on.
+- **Gateway logging for user tasks: `cf-aig-collect-log-payload: false`,** which keeps metadata (model, tokens, cost, status) and drops bodies. **This amends [0014](0014-observability.md)'s `collectLog: false`.** Our own `fetch` adds the header ([0007](0007-ai-sdk-gateway-byok-spend-cap.md)). If [#31](https://github.com/AdrianPaval/jobdash/issues/31) shows that bodies are logged anyway, `collectLog: false` (`cf-aig-collect-log: false`) applies. System tasks over public postings keep full logs. **No Logpush job, ever.** The gateway is created on or after 2026-09-24 (7-day Workers Logs), with authentication on. *2026-12-26:* the preview gateway exists with authentication on, Cache Responses off, no Logpush job and a $2 monthly policy. Its settings page counts retention in logs (100,000) and shows no 7-day limit, so [#13](https://github.com/AdrianPaval/jobdash/issues/13) settles the real retention before user data goes through a gateway.
 - **Inline base64 only.** No provider Files API, and no Batch, for any user task. Batch stays for system extraction (0017).
 - **No automatic cross-provider retry anywhere,** import included: a second processor sees data only when the user chooses it.
 - **Processing location:**
@@ -320,9 +320,9 @@ Decided in [Decide the AI feature catalogue and its guardrails](../planning/issu
   - the Tailor entry in the job detail panel and the copy dialog;
   - AI hidden on needs-repair CVs;
   - the EN/IT state copy above.
-- **To verify in Phase 0:**
+- **To verify in [#31](https://github.com/AdrianPaval/jobdash/issues/31), except where another ticket is named:**
   - the pinned AI SDK accepts `claude-sonnet-5-6` and `claude-haiku-5-5` with effort `low` (and OpenAI's reasoning-effort option) on workerd through AI Gateway;
   - a Sonnet 5.6 `schema_enforcement_failed` stop surfaces as a catchable error that `ai.generate` can retry on `claude-sonnet-5-5`;
-  - `elementStream` through AI Gateway on workerd reaches the client element by element, for both providers;
+  - `elementStream` through AI Gateway on workerd reaches the client element by element, for both providers: [#36](https://github.com/AdrianPaval/jobdash/issues/36);
   - the eval gateway exists with the production settings (auth on, Cache Responses off, no Logpush) and $5/month caps on its provider keys.
-  - Research 28's checks (`store: false`, the payload-skip header, no cache hits, inline 5 MB PDFs, the contracts) are already on the map.
+  - Research 28's checks (`store: false`, the payload-skip header, no cache hits), plus inline 5 MB PDFs ([#35](https://github.com/AdrianPaval/jobdash/issues/35)) and the contracts ([#32](https://github.com/AdrianPaval/jobdash/issues/32)).

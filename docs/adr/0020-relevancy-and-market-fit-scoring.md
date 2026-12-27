@@ -1,6 +1,6 @@
 # 0020. Scoring: weighted skill coverage for job match and market-fit, computed live from precomputed weights
 
-- Status: Accepted, pending verification in Phase 0 (scoring config moves to `core/scoring` per [0022](0022-module-boundaries-and-folder-layout.md); pool counting amended by [0025](0025-market-insights-catalogue-and-aggregation.md); `target_title` dropped and scoring takes a `CvProfile` value per [0026](0026-cv-content-schema-cloning-and-active-cv.md))
+- Status: Accepted (verified 2026-12-26, see Verified below; scoring config moves to `core/scoring` per [0022](0022-module-boundaries-and-folder-layout.md); pool counting amended by [0025](0025-market-insights-catalogue-and-aggregation.md); `target_title` dropped and scoring takes a `CvProfile` value per [0026](0026-cv-content-schema-cloning-and-active-cv.md))
 - Date: 2026-12-23
 
 ## Context
@@ -47,11 +47,11 @@ Decided in [Decide relevancy and market-fit scoring](../planning/issues/14-relev
 ### Where scores are computed
 - **Job match: live SQL with no per-CV cache.**
   - At extraction time, the ingest Workflow writes `job_skill.weight` and, on `job`: `skill_weight_total`, `skill_count` and `scoring_version`.
-  - At read time, one aggregate reads only the matched rows through the existing `(skill_id)` index: `SELECT job_id, SUM(weight) … WHERE skill_id IN (<active CV's skills>) GROUP BY job_id`, divided by `skill_weight_total`.
+  - At read time, one aggregate reads only the matched rows through the `(skill_id, job_id, weight)` index: `SELECT job_id, SUM(weight) … WHERE skill_id IN (<active CV's skills>) GROUP BY job_id`, divided by `skill_weight_total`.
   - A CV skill list over ~90 IDs is passed as a JSON array (`json_each`) so the statement stays under 100 bound parameters.
   - Nothing needs invalidating when a CV changes. Search sort, the Apply next list and "Re-sort by match" all use the same query.
   - When `scoring_version` changes, the next nightly run recomputes the weights over open jobs, in chunked `db.batch()` writes. Closed jobs keep their frozen weights.
-  - **Fallback**, only if Phase 0 measures the query as too slow: a `job_cv_score` cache table keyed `(cv_id, job_id)`, refreshed when a CV's skills change and nightly for new jobs.
+  - The fallback, a `job_cv_score` cache table keyed `(cv_id, job_id)`, isn't used: the query is fast enough (2026-12-26, see Verified below).
 - **Market-fit: on request from `market_stat`.**
   - The daily aggregation step writes **`skill_demand`** (the weighted share), **`skill_required_share`** (per role × skill × scope) and **`pool_size`** (per role × scope, `skill_id` = 0), all over the rolling 90 days.
   - A request reads at most a few hundred rows and computes the score in TypeScript. Nothing is stored per CV.
@@ -76,4 +76,21 @@ Decided in [Decide relevancy and market-fit scoring](../planning/issues/14-relev
 - [0018](0018-core-data-model.md) gains, through an expand migration: `job_skill.weight` REAL; and on `job`: `skill_weight_total` REAL, `skill_count` INT and `scoring_version` INT.
 - The market insights catalogue **must** include `skill_demand`, `skill_required_share` and `pool_size` per role × skill × scope over a rolling 90 days.
 - Golden-fixture unit tests cover the scoring config and both formulas. They run in CI.
-- **To verify in Phase 0:** the job-match aggregate's latency on local and remote D1 with a realistic seed (~20k open jobs, a 40-skill CV), sorted and paginated over an FTS result set. If it is too slow, adopt the `job_cv_score` fallback.
+- **Decided 2026-12-26: no cache table.** The latency check passed once the index covered the query, see below. [#11](https://github.com/AdrianPaval/jobdash/issues/11) repeats it on the fixture catalog.
+
+## Verified (2026-12-26)
+
+The query above, sorted by match and paginated over an FTS5 result, with the total count. The seed was made up and is deleted: 20,000 open jobs, 250,356 `job_skill` rows and a 40-skill CV. Remote is the preview D1 (region WEUR). Times are SQL time (`meta.duration`), the median of 5 to 7 runs.
+
+| Search | Hits | `rows_read` | Remote, index `(skill_id)` | Remote, index `(skill_id, job_id, weight)` | Local, `(skill_id)` | Local, wider index |
+|---|---|---|---|---|---|---|
+| none | 20,000 | 358,212 | 281 ms | **131 ms** | 533 ms | 202 ms |
+| "developer" | 5,962 | 294,213 | 258 ms | **113 ms** | 426 ms | 84 ms |
+| "frontend" | 4,519 | 285,671 | 226 ms | **108 ms** | 514 ms | 101 ms |
+| "security analyst" | 83 | 259,051 | 216 ms | **91 ms** | 508 ms | 53 ms |
+
+- **The index decides it.** With `(skill_id)` alone, every matched row needs a second lookup in the table. The local figures for the wider index also had `WITHOUT ROWID`; the remote ones didn't, so it isn't needed.
+- **With `(skill_id)` alone, D1 refused searches sent back to back:** "D1 DB is overloaded. Too many resources consumed within a 10 second window". With the wider index, 25 in a row passed.
+- **A 120-skill CV** takes 143 to 211 ms on remote with the wider index.
+- **The whole call** took about 100 ms more than the SQL, measured from Italy and not from a Worker.
+- **Narrow searches can be faster still.** Reading only the found jobs' own skills took 4 ms and 24,664 rows for "security analyst", but it reads more rows than the query above for a broad search. Not adopted: one query is simpler, and fast enough.

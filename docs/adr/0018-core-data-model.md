@@ -123,7 +123,7 @@ How a job gets its role and seniority:
 
 **`job_skill`**
 `job_id` FK (cascade), `skill_id` FK, `importance` (required | preferred | unspecified), `years` null, `method` (dict | llm | both), `mention`.
-PK `(job_id, skill_id)`. Index `(skill_id)`, for insights and scoring.
+PK `(job_id, skill_id)`. Index `(skill_id, job_id, weight)`, for insights and scoring: it holds everything the job match reads (2026-12-26, measured in [0020](0020-relevancy-and-market-fit-scoring.md)).
 
 **`unmapped_term`**: one owner review queue for skills and roles.
 `id`, `kind` (skill | role), `match_key`, `sample_text`, `seen_count`, `example_job_ids` JSON (≤5), `status` (open | mapped | ignored), `resolved_to_id` null, `first_seen_at`, `last_seen_at`.
@@ -304,4 +304,4 @@ The application states are final, fixed by [0029](0029-application-tracker.md).
 - Build-time task: curate the `role` seed list (~40–80 families with EN/IT aliases), alongside the skill seed list.
 - The `job_fts` migration and its upkeep are hand-written SQL, covered by integration tests against local D1.
 - Every user-owned query goes through the data-access layer. A lint rule or code-review check rejects direct table access from routes.
-- Still to finish, in their own designs: the CV `content` schema is settled in [0026](0026-cv-content-schema-cloning-and-active-cv.md); final application states and ordering are settled in [0029](0029-application-tracker.md); the `market_stat` metric catalogue; sandbox seeding is settled in [0023](0023-recruiter-sandbox-and-guest-lifetime.md) (invite expiry and roles in [0021](0021-roles-capabilities-and-invites.md)). Scoring is settled in [0020](0020-relevancy-and-market-fit-scoring.md). It adds `job_skill.weight` and `job.skill_weight_total`/`skill_count`/`scoring_version`, plus three required `market_stat` metrics. It adds no cache table unless Phase 0 needs one.
+- Still to finish, in their own designs: the CV `content` schema is settled in [0026](0026-cv-content-schema-cloning-and-active-cv.md); final application states and ordering are settled in [0029](0029-application-tracker.md); the `market_stat` metric catalogue; sandbox seeding is settled in [0023](0023-recruiter-sandbox-and-guest-lifetime.md) (invite expiry and roles in [0021](0021-roles-capabilities-and-invites.md)). Scoring is settled in [0020](0020-relevancy-and-market-fit-scoring.md). It adds `job_skill.weight` and `job.skill_weight_total`/`skill_count`/`scoring_version`, plus three required `market_stat` metrics. It adds no cache table (settled 2026-12-26).

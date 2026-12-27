@@ -82,7 +82,7 @@ Every injected seam has two adapters (production and test); nothing else gets a 
   ```
   The raw schema and mapper are internal seams, tested through fixtures. `http` owns the generic User-Agent, `Retry-After`, the request-budget counter and saving raw responses to R2, so no adapter can skip them.
 - `NormalizedPosting` and the Workflow payload schema live in `core/ingest`.
-- **`web` starts ingest work through a cross-script Workflow binding** (`script_name` on the `workflows` binding), with a typed payload `{ kind: "run" | "purge" | "backfill", … }`. The manual run, purge source and the LLM backfill always run inside the Workflow. Adapters never enter the `web` bundle. Workflow names are unique per account, so preview `web` binds to a separately named preview ingest Workflow.
+- **`web` starts ingest work through a cross-script Workflow binding** (`script_name` on the `workflows` binding), with a typed payload `{ kind: "run" | "purge" | "backfill" | "ai-check", … }`. The manual run, purge source and the LLM backfill always run inside the Workflow. Adapters never enter the `web` bundle. Workflow names are unique per account, so preview `web` binds to a separately named preview ingest Workflow.
 
 ### Web: routes thin, features in folders
 
@@ -188,7 +188,7 @@ messages/en.json, messages/it.json
   - ADR 0018's "a lint rule or code-review check rejects direct table access from routes" is now the `exports` maps plus `no-restricted-imports`.
 - The ingest Wrangler config gains no binding; the web Wrangler config gains a `workflows` binding with `script_name` pointing at the ingest Worker, per environment.
 - Testing tiers (unit tests of `core` in workerd with Miniflare, adapter fixture tests, Playwright on the built app) build on these seams; the details belong to [Decide the testing strategy](../planning/issues/21-testing-strategy.md).
-- **To verify in Phase 0:**
+- **Verified:**
   - ~~the cross-script Workflow binding works in local dev with both Workers running~~ **Yes** (2026-12-25): two processes, with `wrangler dev` for ingest and either `next dev` or `wrangler dev` for web. A run started from web completed in ingest;
   - ~~preview `web` binds to a separately named preview ingest Workflow~~ **Yes** (2026-12-25), see [0010](0010-environments.md);
   - ~~the `defineAction` ESLint rule handles Next.js 16's `"use server"` file shapes~~ **Yes** (2026-12-26). The rule was compared with a real `next build` on every shape:
