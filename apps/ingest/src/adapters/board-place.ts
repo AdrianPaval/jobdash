@@ -10,6 +10,14 @@ export type Place = {
   isRemote: boolean;
 };
 
+/** Cities that a board may name without their country. In "Rome, Georgia" there is more to read. */
+const ITALIAN_CITIES = new Set(
+  (
+    "bari bergamo bologna brescia cagliari catania firenze florence genoa genova milan milano naples " +
+    "napoli padova padua palermo pisa roma rome torino trento trieste turin venezia venice verona"
+  ).split(" "),
+);
+
 const WORK_MODE_WORDS = /\b(remote|hybrid|on-?site)\b/gi;
 
 /** The parts of "Rome, Italy" or "Remote - Germany", without the words about the work mode. */
@@ -25,6 +33,9 @@ const partsOf = (text: string) =>
  */
 export function placeIn(text: string, isRemote = /\bremote\b/i.test(text)): Place {
   const parts = partsOf(text);
+  const [only = ""] = parts;
+  if (parts.length === 1 && ITALIAN_CITIES.has(only.toLowerCase()))
+    return { text: text.trim(), city: only, countries: ["IT"], isRemote };
   return {
     text: text.trim(),
     city: parts.length > 1 ? (parts[0] ?? null) : null,
@@ -34,6 +45,14 @@ export function placeIn(text: string, isRemote = /\bremote\b/i.test(text)): Plac
 }
 
 const isInItaly = ({ countries }: Place) => countries?.length === 1 && countries[0] === "IT";
+
+/** The places in a text such as "Italy, Spain, Remote", or the one place that it is. */
+export function placesIn(text: string): Place[] {
+  const whole = placeIn(text);
+  const each = partsOf(text).map((part) => placeIn(part, whole.isRemote));
+  const isList = each.every(({ city, countries }) => city === null && countries !== null);
+  return isList && each.some(isInItaly) ? each : [whole];
+}
 
 type WhereItIs = Pick<
   NormalizedPosting,
@@ -59,12 +78,14 @@ export function openToItaly(
     : [...new Set(remote.flat())];
   const isRemote = remote.length > 0 && (eligible.length === 0 || eligible.includes("IT"));
   const italian = places.find(isInItaly);
+  // A remote job with a place we can't read has no country, so it is never linked (ADR 0016).
+  const isPartlyRead = isRemote && places.some(({ countries }) => countries === null);
   if (!italian && !isRemote) return "skipped";
   return {
     workMode: isRemote ? "remote" : officeMode,
     eligibleCountries: isRemote ? eligible : null,
     locationText: places.map(({ text }) => text).join("; ") || null,
     city: italian?.city ?? null,
-    country: italian ? "IT" : null,
+    country: italian && !isPartlyRead ? "IT" : null,
   };
 }

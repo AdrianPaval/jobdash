@@ -1,7 +1,7 @@
 import { eligibleCountriesIn } from "@jobdash/core";
 import { z } from "zod";
 import type { Adapter } from "../adapter";
-import { boardAdapter, someName } from "../board";
+import { boardAdapter, mostName } from "../board";
 import { categoryOfOpening } from "../board-category";
 import { openToItaly, placeIn, type Place } from "../board-place";
 import { NO_SALARY, salaryFrom } from "../board-salary";
@@ -113,7 +113,7 @@ export const ashby = (company: Company): Adapter =>
     url: `${BOARD}/${company.slug}?includeCompensation=true`,
     itemsOf: (answer) => answerSchema.safeParse(answer).data?.jobs ?? null,
     areOurs: (items) =>
-      someName(
+      mostName(
         items.map((item) => textSchema.safeParse(item).data?.descriptionPlain ?? ""),
         company,
       ),

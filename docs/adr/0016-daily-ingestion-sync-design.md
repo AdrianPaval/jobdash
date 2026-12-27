@@ -45,7 +45,7 @@
 
 ### Dedup: link, don't merge
 - `(source, source_id)` is unique. Source records are grouped under one canonical job by a deterministic fingerprint: normalized company + normalized title + location bucket, within 30 days of first being seen. The rules around it (2026-12-27) all prefer two rows to a wrong merge:
-  - The location bucket is exact: the same set of countries for a remote job, the same city and country for another. A posting whose place isn't known, or only in part ("Austin, USA"), is never linked. A company board names the country in a field of its own, so its remote job in "Milan" is one in Italy.
+  - The location bucket is exact: the same set of countries for a remote job, the same city and country for another. A posting whose place isn't known, or only in part ("Austin, USA"), is never linked. A company board's adapter fills in the country only when it could read every place of a remote job, so a remote job in "Milan" is one in Italy, and one in "Milan; Lantern Bay" is never linked.
   - Two postings of the same source are never one job, even with the same title: a source lists different openings that way.
   - A posting that fits more than one job gets a job of its own.
   - A posting whose company, title or place changes leaves its job.

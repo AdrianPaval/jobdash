@@ -85,7 +85,7 @@ test("the owner sees the last 14 runs of each source, the newest first", async (
   ]);
 });
 
-test("the boards of companies stand under the system that hosts them", async () => {
+test("the boards of companies stand under the ATS that hosts them", async () => {
   const world = testCore(env);
   // The database takes only one owner, and another test has it.
   const { sources } = world.core.as({
@@ -105,7 +105,7 @@ test("the boards of companies stand under the system that hosts them", async () 
   const list = await sources.list();
   if (!list.ok) throw new Error(list.error.code);
   // Lever's only board has left the company list.
-  expect(list.value.systems).toEqual([
+  expect(list.value.ats).toEqual([
     {
       key: "ashby",
       name: "Ashby",
@@ -132,7 +132,7 @@ test("the boards of companies stand under the system that hosts them", async () 
 
   const runs = await sources.runs();
   if (!runs.ok) throw new Error(runs.error.code);
-  const shown = runs.value.systems.map(({ name, boards }) => [
+  const shown = runs.value.ats.map(({ name, boards }) => [
     name,
     boards.map((board) => [board.name, board.isRemoved, board.runs.map(({ status }) => status)]),
   ]);

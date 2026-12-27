@@ -183,6 +183,40 @@ test("a board that is cut off closes nothing", async () => {
   expect(await titlesOf(world, board)).toEqual(titles);
 });
 
+test("a job that a board still has isn't closed because we can't read it", async () => {
+  const world = testCore(env);
+  const titles = Array.from({ length: 10 }, (_, n) => `Job ${n}`);
+  const board = newBoard(titles);
+  const rest = board.postings.slice(1);
+  await runBoards(world, { [board.key]: board.postings });
+  for (let day = 0; day < 4; day++) {
+    world.clock.advance(DAY);
+    const { statuses } = await runBoards(world, { [board.key]: { postings: rest, invalid: 1 } });
+    expect(statuses, "one of ten is no reason to doubt the board").toEqual({ [board.key]: "ok" });
+  }
+  expect(await titlesOf(world, board)).toEqual(titles);
+  // From here on the board can be read, and the job has really gone.
+  for (let day = 0; day < 2; day++) {
+    expect(await titlesOf(world, board)).toEqual(titles);
+    world.clock.advance(DAY);
+    await runBoards(world, { [board.key]: rest });
+  }
+  expect(await titlesOf(world, board)).toEqual(titles.slice(1));
+});
+
+test("a board that is cut off by less than half closes many jobs only if it says so twice", async () => {
+  const world = testCore(env);
+  const titles = Array.from({ length: 26 }, (_, n) => `Job ${n + 10}`);
+  const board = newBoard(titles);
+  await runBoards(world, { [board.key]: { postings: board.postings, skipped: 60 } });
+  world.clock.advance(DAY);
+  const cutOff = { postings: board.postings.slice(0, 11), skipped: 39 };
+  await runBoards(world, { [board.key]: cutOff });
+  world.clock.advance(DAY);
+  await runBoards(world, { [board.key]: board.postings });
+  expect(await titlesOf(world, board)).toEqual(titles);
+});
+
 test("a board that fails is alone in it, and closes nothing", async () => {
   const world = testCore(env);
   const [broken, healthy] = [newBoard(["One", "Two"]), newBoard(["One", "Two"])];

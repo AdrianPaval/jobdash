@@ -8,7 +8,7 @@ import { inList } from "./in-list";
 import type { CloseReason } from "./lifecycle";
 
 /** Above this share of invalid items, the source has probably changed (ADR 0016). */
-const MAX_INVALID_SHARE = 0.2;
+export const MAX_INVALID_SHARE = 0.2;
 /** With fewer open postings than this, an empty feed can be true (ADR 0016). */
 const MIN_OPEN_TO_DOUBT_EMPTY = 3;
 /** A renamed board is empty too, and one with a single job is as real as any (ADR 0019). */
@@ -100,6 +100,8 @@ export async function finishSource({ db, clock }: Deps, input: FinishSource) {
     wasDoubted,
   });
   const status = problem ? "failed" : doubt ? "degraded" : "ok";
+  // A job we couldn't read is still on the board, and we don't know which one it was (ADR 0019).
+  const isUnsure = isBoard(sourceKey) && counts.invalid > 0;
   const saidClosed = new Set(
     checked && (wasDoubted || !isTooManyClosed(checked)) ? checked.closed : [],
   );
@@ -112,7 +114,7 @@ export async function finishSource({ db, clock }: Deps, input: FinishSource) {
       isSeen: row.lastSeenRunId === runId || saidOpen.has(row.sourceId),
       saidClosed: checked && saidClosed.has(row.sourceId) ? checked.closeReason : null,
     }),
-    { now, isOk: status === "ok", closeAfterMissedRuns },
+    { now, isOk: status === "ok" && !isUnsure, closeAfterMissedRuns },
   );
   await db.batch([
     db.insert(sourceRun).values({

@@ -84,6 +84,9 @@ test.each<[string, object]>([
     { workMode: "remote", city: null, country: null, locationText: "Paris, France; EMEA, Remote" },
   ],
   ["Milan, Lombardy, Italy", { city: "Milan", country: "IT" }],
+  ["Milan", { city: "Milan", country: "IT" }],
+  ["Italy, Spain, Remote", { workMode: "remote", eligibleCountries: ["IT", "ES"], country: "IT" }],
+  ["Spain, Italy", { workMode: "unknown", city: null, country: "IT" }],
 ])("a job in '%s' is open to Italy", async (name, expected) => {
   expect((await read({ location: { name } })).postings).toMatchObject([expected]);
 });
@@ -92,6 +95,7 @@ test.each([
   "Rome, Georgia, USA, Remote",
   "Georgia, USA, Remote",
   "Naples, Florida, USA",
+  "Naples, FL, USA",
   "Germany, Remote",
   "Remote",
 ])("a job in '%s' isn't", async (name) => {
@@ -103,7 +107,10 @@ test.each([
 });
 
 test("a place without a country we know is counted as unreadable", async () => {
-  expect(await read({ location: { name: "Rome" } })).toMatchObject({ postings: [], invalid: 1 });
+  expect(await read({ location: { name: "Lantern Bay" } })).toMatchObject({
+    postings: [],
+    invalid: 1,
+  });
 });
 
 test("a board of another company fails, whatever its jobs", async () => {

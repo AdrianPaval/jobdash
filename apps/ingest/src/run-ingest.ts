@@ -7,7 +7,7 @@ import type { Adapter } from "./adapters/adapter";
 import { boardsOf } from "./adapters/boards";
 import { adapters } from "./adapters/index";
 import type { parseEnv } from "./env";
-import { createHttp, type Http, problemOf, retryDelay } from "./http";
+import { asFinal, createHttp, type Http, problemOf, retryDelay } from "./http";
 
 type IngestEnv = ReturnType<typeof parseEnv>;
 type Run = { env: IngestEnv; step: WorkflowStep; runId: number };
@@ -29,7 +29,7 @@ export const sourcesIn = (appEnv: IngestEnv["APP_ENV"]) => [
 
 /**
  * One daily run: the sources side by side, and one that fails costs only itself (ADR 0016). The boards
- * of one system follow each other, so that it never gets two requests at once (ADR 0019).
+ * of one ATS follow each other, so that it never gets two requests at once (ADR 0019).
  */
 export async function runIngest(
   env: IngestEnv,
@@ -43,7 +43,7 @@ export async function runIngest(
       trigger,
       sources: sources.map(({ key, board, limits }) => ({
         key,
-        adapter: board?.system ?? key,
+        adapter: board?.ats ?? key,
         ...(board && { name: board.company }),
         // The recorded pages can be read as often as we like.
         ...(env.APP_ENV === "production" && { minutesBetweenRuns: limits.minutesBetweenRuns }),
@@ -55,7 +55,7 @@ export async function runIngest(
 
   const queues = Map.groupBy(
     sources.filter(({ key }) => sourceKeys.includes(key)),
-    ({ key, board }) => board?.system ?? key,
+    ({ key, board }) => board?.ats ?? key,
   );
   const reports = await Promise.all(
     [...queues.values()].map(async (queue) => {
@@ -147,7 +147,9 @@ const askSource = <T extends Rpc.Serializable<T>>(
             ? (url, init) => fetch(url, init)
             : (url) => Promise.resolve(recorded(new URL(url), systemClock.now())),
       }),
-    ),
+    ).catch((error: unknown) => {
+      throw asFinal(error);
+    }),
   );
 
 /** Reads and saves in one step, because a step's result is too small for a page of descriptions. */

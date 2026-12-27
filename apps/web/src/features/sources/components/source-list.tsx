@@ -7,9 +7,9 @@ const ENTRY = "px-4 py-3.5 md:px-[26px]";
 
 /**
  * Every source, with the link it asks for and what its last run found. The boards of companies stand
- * under the system that hosts them.
+ * under the ATS that hosts them.
  */
-export function SourceList({ sources: { feeds, systems } }: { sources: Sources }) {
+export function SourceList({ sources: { feeds, ats } }: { sources: Sources }) {
   const t = useTranslations("sources");
   return (
     <ul className="max-w-[720px] divide-y divide-line-soft rounded-sheet border border-line bg-sheet">
@@ -20,9 +20,9 @@ export function SourceList({ sources: { feeds, systems } }: { sources: Sources }
           <SourceCounts source={source} />
         </li>
       ))}
-      {systems.map(({ boards, ...system }) => (
-        <li key={system.key} className={ENTRY}>
-          <Credit source={system} />
+      {ats.map(({ boards, ...host }) => (
+        <li key={host.key} className={ENTRY}>
+          <Credit source={host} />
           <p className="text-meta text-mute">{t("boards")}</p>
           <ul className="mt-2.5 divide-y divide-line-soft border-t border-line-soft">
             {boards.map((board) => (

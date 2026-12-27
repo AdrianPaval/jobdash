@@ -3,6 +3,7 @@ import { finishSource, unseenPostings } from "./finish-source";
 import { finishRun, startRun, takeRequest } from "./runs";
 import { savePostings } from "./save-postings";
 
+export { MAX_INVALID_SHARE } from "./finish-source";
 export type { CloseReason } from "./lifecycle";
 export { eligibleCountriesIn } from "./location";
 export {

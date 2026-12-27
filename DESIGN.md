@@ -524,7 +524,7 @@ A plain semantic `<table>`: the database sorts and pages, so there is no table l
 ### Data sources page
 `/sources`, for everybody who is signed in (2026-12-27). One line says where the jobs come from. Below it is a white sheet, at most 720px wide, with one entry for each source:
 - its name in Row title, as an underlined link with the external-link icon: this is the credit. Never a logo;
-- a Meta line with the last run and how it went ("Last read: 27 Dec 2026, 04:17 · complete"), "Not read yet", or, for a source that is switched off, "No longer read. Its jobs close as they expire.";
+- a Meta line with the last run and how it went ("Last read: 27 Dec 2026, 04:17 · complete"), "Not read yet", or, for a source that is switched off, "No longer read. Its jobs close when they expire, or after 60 days.";
 - open jobs, then what the last run read, added and closed, as label over value: four in a row, two by two on phone.
 
 The sites that host companies' own boards (Ashby, Greenhouse, Lever) come after the others, one entry each, once they have a board: the name as above, "Hosts the job boards of these companies:", then each company between Faint Ruling hairlines, with its name at weight 600, the same Meta line and the same four numbers.

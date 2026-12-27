@@ -5,7 +5,11 @@ import { companyListSchema, type Company } from "./company";
 import { greenhouse } from "./greenhouse/index";
 import { lever } from "./lever/index";
 
-const SYSTEMS: Record<Company["ats"], (company: Company) => Adapter> = { ashby, greenhouse, lever };
+const ADAPTERS: Record<Company["ats"], (company: Company) => Adapter> = {
+  ashby,
+  greenhouse,
+  lever,
+};
 
 /**
  * An adapter for each company on the list. None at all when the list can't be read: then no board is
@@ -17,5 +21,5 @@ export function boardsOf(list: unknown): Adapter[] {
     console.error("The company list can't be read", z.prettifyError(companies.error));
     return [];
   }
-  return companies.data.map((company) => SYSTEMS[company.ats](company));
+  return companies.data.map((company) => ADAPTERS[company.ats](company));
 }

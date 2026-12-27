@@ -1,9 +1,10 @@
+import { KNOWN_ATS } from "@jobdash/core";
 import { z } from "zod";
 
 /** One line of the company list: a company whose own job board we read (ADR 0019). */
 export const companySchema = z.strictObject({
   /** The applicant tracking system that hosts the board. */
-  ats: z.enum(["ashby", "greenhouse", "lever"]),
+  ats: z.enum(KNOWN_ATS.map(({ key }) => key)),
   /** The company's name in the board's address. */
   slug: z.string().regex(/^[\w.-]+$/),
   /** As we show it. */

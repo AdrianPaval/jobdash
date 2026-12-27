@@ -134,7 +134,7 @@
     "boards": "Hosts the job boards of these companies:",
     "lastRun": "Last read:",
     "never": "Not read yet",
-    "off": "No longer read. Its jobs close as they expire.",
+    "off": "No longer read. Its jobs close when they expire, or after 60 days.",
     "status": {
       "ok": "complete",
       "degraded": "incomplete",

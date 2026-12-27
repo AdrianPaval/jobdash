@@ -1,6 +1,6 @@
 import { source } from "@jobdash/db/schema/ingest";
 import { company, job, posting } from "@jobdash/db/schema/jobs";
-import { sql } from "drizzle-orm";
+import { sql, type SQLWrapper } from "drizzle-orm";
 import { z } from "zod";
 import { attributionFor, type Attribution } from "./attribution";
 
@@ -22,10 +22,14 @@ export type JobRow = {
 };
 const NEW_FOR_MS = 24 * 60 * 60 * 1000;
 
+/** The name of a board's company, by the source's key. */
+const companyNameOf = (sourceKey: SQLWrapper) =>
+  sql<string | null>`(select ${source.name} from ${source} where ${source.key} = ${sourceKey})`;
+
 const otherPostings = sql<string>`(
   select json_group_array(json_object(
     'key', other.source_key,
-    'company', (select ${source.name} from ${source} where ${source.key} = other.source_key),
+    'company', ${companyNameOf(sql`other.source_key`)},
     'url', other.url) order by other.id)
   from ${posting} as other
   where other.job_id = ${job.id} and other.closed_at is null and other.id <> ${job.representativePostingId}
@@ -53,9 +57,7 @@ export const JOB_ROW = {
   applyUrl: posting.applyUrl,
   url: posting.url,
   sourceKey: posting.sourceKey,
-  sourceCompany: sql<
-    string | null
-  >`(select ${source.name} from ${source} where ${source.key} = ${posting.sourceKey})`,
+  sourceCompany: companyNameOf(posting.sourceKey),
   otherPostings,
 };
 

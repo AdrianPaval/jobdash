@@ -40,7 +40,7 @@ Confirm a ticket's seams with the owner, then write the test first. Tests sit ne
 - `apps/web/src/server`, `scripts`, `eslint-rules`, `*.test.ts`: Node.
 - `apps/web/e2e/journeys`, `*.spec.ts`: the built app, in English and Italian. Import `test` from `e2e/fixtures.ts`: it fails on a CSP violation or a request to the internet. `signInAs(role)` skips the sign-in pages.
 
-In the workerd tier, create rows with the factories and assert only on those; never `reset()`. Outside production a run reads `apps/ingest/src/adapters/<source>/fixtures/`, never the live source; `pnpm fixtures:record` makes them. Company boards read the fictional companies' own, and `pnpm check:fixtures` refuses a fixture that names a real one. Mock only `clock`, `ids`, the AI models, and `fetch` through MSW. Every facade method needs a case in `packages/core/src/isolation.test.ts`, or the type check fails.
+In the workerd tier, create rows with the factories and assert only on those; never `reset()`. Outside production a run reads `apps/ingest/src/adapters/<source>/fixtures/`, never the live source; `pnpm fixtures:record` makes the feeds'. Company boards read the fictional companies' own, which are written by hand, and `pnpm check:fixtures` refuses a fixture that names a real one. Mock only `clock`, `ids`, the AI models, and `fetch` through MSW. Every facade method needs a case in `packages/core/src/isolation.test.ts`, or the type check fails.
 
 `*.e2e.ts` files are routes only in an `E2E=1` build. `pnpm check:bundle` proves that the deployed build has none.
 

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Adapter } from "../adapter";
-import { boardAdapter, someName } from "../board";
+import { boardAdapter, mostName } from "../board";
 import { categoryOfOpening } from "../board-category";
 import { openToItaly, placeIn } from "../board-place";
 import { NO_SALARY, salaryFrom } from "../board-salary";
@@ -58,7 +58,9 @@ type Item = z.infer<typeof itemSchema>;
 
 function placesOf({ categories, country }: Item, isRemote: boolean) {
   const first = placeIn(categories.location ?? "", isRemote);
-  const known = country ? { ...first, city: first.text || null, countries: [country] } : first;
+  // "Milan, Italy" has its city apart, "Italy" has none, and a place we don't know is a city.
+  const city = first.city ?? (first.countries ? null : first.text || null);
+  const known = country ? { ...first, city, countries: [country] } : first;
   const others = categories.allLocations.filter((name) => name.trim() !== first.text);
   return [known, ...others.map((name) => placeIn(name, isRemote))];
 }
@@ -114,7 +116,7 @@ export const lever = (company: Company): Adapter =>
     url: `${HOSTS[company.hostRegion ?? "other"]}/v0/postings/${company.slug}?mode=json`,
     itemsOf: (answer) => z.array(z.unknown()).safeParse(answer).data ?? null,
     areOurs: (items) =>
-      someName(
+      mostName(
         items.map((item) => {
           const { data } = textSchema.safeParse(item);
           return data ? `${data.descriptionPlain} ${data.additionalPlain}` : "";

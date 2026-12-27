@@ -3,7 +3,7 @@ import { posting } from "@jobdash/db/schema/jobs";
 import { and, count, desc, eq, inArray, isNull, lte, max, sql } from "drizzle-orm";
 import { can, type Actor } from "../access/index";
 import type { Deps } from "../create-core";
-import { KNOWN_SOURCES, KNOWN_SYSTEMS, sourceName, systemOf } from "../jobs/attribution";
+import { companyOf, KNOWN_SOURCES, KNOWN_ATS, sourceName, atsOf } from "../jobs/attribution";
 import { fail, ok, type Result } from "../result";
 
 const RUNS_SHOWN = 14;
@@ -23,11 +23,11 @@ export type SourceState = {
 };
 /** A name with the link that credits it. */
 type Credited = { key: string; name: string; url: string; rel: string };
-/** Every source we read. The boards of companies stand under the system that hosts them. */
+/** Every source we read. The boards of companies stand under the ATS that hosts them. */
 export type SourceList = {
   feeds: (SourceState & Credited)[];
   /** Only those with a board. */
-  systems: (Credited & { boards: SourceState[] })[];
+  ats: (Credited & { boards: SourceState[] })[];
 };
 
 /** One source's part of its last runs, for the owner. */
@@ -45,17 +45,17 @@ export type SourceRuns = {
 /** The runs of every source that has run, in the same groups. */
 export type RunList = {
   feeds: SourceRuns[];
-  systems: { key: string; name: string; boards: SourceRuns[] }[];
+  ats: { key: string; name: string; boards: SourceRuns[] }[];
 };
 
-/** Boards under the system that hosts them, both in the order of their names. */
-const bySystem = <T extends { key: string; name: string }>(boards: T[]) =>
-  KNOWN_SYSTEMS.map((system) => ({
-    ...system,
+/** Boards under the ATS that hosts them, both in the order of their names. */
+const byAts = <T extends { key: string; name: string }>(boards: T[]) =>
+  KNOWN_ATS.map((ats) => ({
+    ...ats,
     boards: boards
-      .filter(({ key }) => systemOf(key) === system.key)
+      .filter(({ key }) => atsOf(key) === ats.key)
       .sort((a, b) => a.name.localeCompare(b.name, "en")),
-  })).filter((system) => system.boards.length > 0);
+  })).filter(({ boards: hosted }) => hosted.length > 0);
 
 async function listSources({ db }: Deps): Promise<SourceList> {
   const newest = db
@@ -95,8 +95,12 @@ async function listSources({ db }: Deps): Promise<SourceList> {
   });
   return {
     feeds: KNOWN_SOURCES.map((known) => ({ ...known, ...stateOf(known.key) })),
-    systems: bySystem(
-      stored.map(({ key, company }) => ({ key, name: company ?? key, ...stateOf(key) })),
+    ats: byAts(
+      stored.map(({ key, company }) => ({
+        key,
+        name: companyOf({ key, company }),
+        ...stateOf(key),
+      })),
     ),
   };
 }
@@ -130,7 +134,7 @@ async function listRuns({ db }: Deps): Promise<RunList> {
     const key = run.sourceKey;
     const known = bySource.get(key) ?? {
       key,
-      name: company ?? sourceName({ key, company }),
+      name: atsOf(key) ? companyOf({ key, company }) : sourceName({ key, company }),
       isRemoved: removedAt !== null,
       runs: [],
     };
@@ -138,7 +142,7 @@ async function listRuns({ db }: Deps): Promise<RunList> {
     bySource.set(key, known);
   }
   const all = [...bySource.values()];
-  return { feeds: all.filter(({ key }) => systemOf(key) === null), systems: bySystem(all) };
+  return { feeds: all.filter(({ key }) => atsOf(key) === null), ats: byAts(all) };
 }
 
 export const createSources = (deps: Deps, actor: Actor) => ({

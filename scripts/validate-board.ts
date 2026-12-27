@@ -10,13 +10,12 @@ import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { unstable_readConfig as readConfig } from "wrangler";
 import type { Http } from "../apps/ingest/src/http.ts";
+import { userAgent } from "../apps/ingest/src/user-agent.ts";
 import "./bundler-imports.ts";
 
 const { companies } = await import("../apps/ingest/config/companies.ts");
+const { MAX_INVALID_SHARE } = await import("../packages/core/src/index.ts");
 const { boardsOf } = await import("../apps/ingest/src/adapters/boards.ts");
-
-/** As in a run, where more than this makes the board "degraded". */
-const MAX_INVALID_SHARE = 0.2;
 
 const { values: options, positionals: keys } = parseArgs({
   allowPositionals: true,
@@ -38,7 +37,7 @@ const { vars } = readConfig({ config: "apps/ingest/wrangler.jsonc" });
 async function getJson(url: string): Promise<unknown> {
   if (file) return JSON.parse(readFileSync(file, "utf8")) as unknown;
   const response = await fetch(url, {
-    headers: { Accept: "application/json", "User-Agent": `JobDashboard/1.0 (+${vars.APP_URL})` },
+    headers: { Accept: "application/json", "User-Agent": userAgent(String(vars.APP_URL)) },
     signal: AbortSignal.timeout(30_000),
   });
   if (!response.ok) throw new Error(`http_${response.status}`);
@@ -47,7 +46,7 @@ async function getJson(url: string): Promise<unknown> {
 const http: Http = { getJson, getXml: () => Promise.reject(new Error("No board is XML")) };
 
 const PROBLEMS: Record<string, string> = {
-  wrong_company: "its jobs don't name the company: is it another one's board?",
+  wrong_company: "most of its jobs don't name the company: is it another one's board?",
   unexpected_answer: "the answer isn't a whole board",
   http_404: "there is no such board",
 };

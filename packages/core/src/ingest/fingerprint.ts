@@ -13,7 +13,7 @@ type Opening = Pick<
  */
 function placeOf({ workMode, eligibleCountries, locationText, city, country }: Opening) {
   if (workMode === "remote") {
-    // A country of its own is a field that the source fills in. Without one there is only the text.
+    // A source that fills in a country has read every place of the job. Otherwise there is only the text.
     const isKnown = country !== null || isAllUnderstood(locationText ?? "");
     if (!eligibleCountries || !isKnown) return null;
     return `remote:${[...eligibleCountries].sort().join(",") || "*"}`;

@@ -46,8 +46,11 @@ test("keeps the jobs that are ours and open to Italy, from the EU's host in one 
 
 test("a company outside the EU's host is read from the other one", async () => {
   answerWith(fixture, "api.lever.co");
-  const { hostRegion: _, ...elsewhere } = company;
-  const { postings } = await lever(elsewhere).fetchPage(null, testHttp());
+  const { ats, slug, name, domain, addedAt } = company;
+  const { postings } = await lever({ ats, slug, name, domain, addedAt }).fetchPage(
+    null,
+    testHttp(),
+  );
   expect(postings).toHaveLength(3);
 });
 
@@ -71,7 +74,7 @@ test("maps every field of a job, with the whole description", async () => {
       eligibleCountries: ["IT"],
       locationText: "Milano; London",
       city: "Milano",
-      country: "IT",
+      country: null, // we don't know where London is
       salaryMin: 40_000,
       salaryMax: 55_000,
       salaryCurrency: "EUR",
@@ -116,7 +119,7 @@ test("a remote job without a country is kept when its place is Europe", async ()
 test.each<[string, object]>([
   ["a new work mode", { workplaceType: "sometimes" }],
   ["a country that isn't a code", { country: "Italy" }],
-  ["a city and no country", { country: null }],
+  ["a place we don't know and no country", { ...at("Lantern Bay"), country: null }],
   ["no title", { text: "" }],
 ])("is counted as unreadable: %s", async (_name, fields) => {
   expect(await read(fields)).toMatchObject({ postings: [], invalid: 1 });
@@ -130,10 +133,47 @@ test.each<[string, object, object]>([
   expect(postings).toMatchObject([expected]);
 });
 
+test("a remote job with a place we can't read has no country, so it is never linked", async () => {
+  const whole = await read({ ...at("Milano", ["Milano", "Germany"]), country: "IT" });
+  expect(whole.postings[0]).toMatchObject({ eligibleCountries: ["IT", "DE"], country: "IT" });
+  const part = await read({ ...at("Milano", ["Milano", "Lantern Bay"]), country: "IT" });
+  expect(part.postings[0]).toMatchObject({ eligibleCountries: ["IT"], country: null });
+});
+
+test("a job is kept when its place in Italy isn't the first one", async () => {
+  const { postings } = await read({
+    ...at("Lantern Bay", ["Lantern Bay", "Milan"]),
+    country: "ES",
+    workplaceType: "hybrid",
+  });
+  expect(postings).toMatchObject([{ workMode: "hybrid", city: "Milan", country: "IT" }]);
+});
+
+test.each([
+  ["Milan, Italy", "Milan"],
+  ["Italy", null],
+  ["Lantern Bay", "Lantern Bay"],
+])("the city of %s, in Italy, is %s", async (location, city) => {
+  const { postings } = await read({ ...at(location), country: "IT" });
+  expect(postings).toMatchObject([{ city, country: "IT" }]);
+});
+
 test("a board whose jobs never name the company is another company's", async () => {
   const text = { descriptionPlain: "Tessera builds roofs.", additionalPlain: "" };
   answerWith(fixture.map((job) => ({ ...job, ...text })));
   await expect(board.fetchPage(null, testHttp())).rejects.toThrow("wrong_company");
+});
+
+test("a company named like a common word is not found in other words, or in one job of many", async () => {
+  const ondaBoard = lever({ ...company, name: "Onda" });
+  const about = (text: string) => ({ ...first, descriptionPlain: text, additionalPlain: "" });
+  const other = about("La seconda onda: Ondaline builds roofs.");
+  answerWith([other, other]);
+  await expect(ondaBoard.fetchPage(null, testHttp())).rejects.toThrow("wrong_company");
+  answerWith([about("Onda is a client of ours."), other]);
+  await expect(ondaBoard.fetchPage(null, testHttp())).rejects.toThrow("wrong_company");
+  answerWith([about("At Onda we mend boats."), about("Onda, by the sea."), other]);
+  expect((await ondaBoard.fetchPage(null, testHttp())).postings).toHaveLength(3);
 });
 
 test("an empty board is a page without postings, and another answer fails", async () => {

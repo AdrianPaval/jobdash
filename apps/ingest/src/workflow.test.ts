@@ -237,6 +237,22 @@ test("one broken board fails alone, and the next one of its system waits for it"
   expect(asked).toHaveLength(7);
 });
 
+test("a board that now belongs to another company is asked for once a day", async () => {
+  adapters.splice(0);
+  companies.push(...fictionalCompanies.slice(0, 1).map((one) => ({ ...one, slug: "passed-on" })));
+  let requests = 0;
+  network.use(
+    msw.get(/^https:\/\/api\.ashbyhq\.com\//, () => {
+      requests++;
+      return HttpResponse.json({ jobs: [{ descriptionPlain: "Tessera builds roofs." }] });
+    }),
+  );
+  expect(await run(byHand)).toMatchObject({
+    sources: { "ashby:passed-on": { status: "failed", problem: "wrong_company" } },
+  });
+  expect(requests).toBe(1);
+});
+
 test("a list that can't be read costs the boards one run, and no job", async () => {
   adapters.splice(0);
   const world = testCore(env);

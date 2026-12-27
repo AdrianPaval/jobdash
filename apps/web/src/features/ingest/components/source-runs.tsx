@@ -14,13 +14,13 @@ const SHEET = "rounded-sheet border border-line bg-sheet";
  * The last runs of each source, to read only: a table, or on a phone a list. A company's board is one
  * line that opens to its runs, because there can be a hundred of them.
  */
-export function RunsBySource({ sources: { feeds, systems } }: { sources: RunList }) {
+export function RunsBySource({ sources: { feeds, ats } }: { sources: RunList }) {
   const t = useTranslations("runs");
   return (
     <section className="mt-6">
       <h2 className="font-display text-[17px] leading-[1.2] font-bold">{t("title")}</h2>
       <p className="mt-1 max-w-[65ch] text-pretty text-mute">
-        {t(feeds.length + systems.length > 0 ? "about" : "none")}
+        {t(feeds.length + ats.length > 0 ? "about" : "none")}
       </p>
       {feeds.map(({ key, name, runs }) => (
         <section key={key} aria-labelledby={`runs-${key}`} className="mt-4">
@@ -32,7 +32,7 @@ export function RunsBySource({ sources: { feeds, systems } }: { sources: RunList
           </div>
         </section>
       ))}
-      {systems.map(({ key, name, boards }) => (
+      {ats.map(({ key, name, boards }) => (
         <section key={key} aria-labelledby={`runs-${key}`} className="mt-4">
           <h3 id={`runs-${key}`} className="mb-1.5 text-row-title font-bold">
             {name}

@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Adapter } from "../adapter";
 import { boardAdapter } from "../board";
 import { categoryOfOpening } from "../board-category";
-import { openToItaly, placeIn } from "../board-place";
+import { openToItaly, placesIn } from "../board-place";
 import { NO_SALARY } from "../board-salary";
 import type { Company } from "../company";
 import type { Mapped } from "../read-items";
@@ -41,7 +41,7 @@ const mapItem =
     const parsed = itemSchema.safeParse(raw);
     if (!parsed.success || !parsed.data.title.trim()) return "invalid";
     const item = parsed.data;
-    const places = item.location.name.split(";").map((text) => placeIn(text));
+    const places = item.location.name.split(";").flatMap((text) => placesIn(text));
     const place = openToItaly(places, "unknown");
     if (typeof place === "string") return place;
     const category = categoryOfOpening(

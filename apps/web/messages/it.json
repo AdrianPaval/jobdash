@@ -134,7 +134,7 @@
     "boards": "Ospita le pagine di lavoro di queste aziende:",
     "lastRun": "Ultima lettura:",
     "never": "Non ancora letta",
-    "off": "Non più letta. I suoi annunci si chiudono alla scadenza.",
+    "off": "Non più letta. I suoi annunci si chiudono alla scadenza, o dopo 60 giorni.",
     "status": {
       "ok": "completa",
       "degraded": "incompleta",

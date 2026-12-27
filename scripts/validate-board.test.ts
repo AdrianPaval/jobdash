@@ -25,7 +25,7 @@ test("fails another company's board, an empty one and one that we can't read", a
   const [other, empty, unreadable] = await Promise.all([
     validate({ jobs: named("Tessera") }),
     validate({ jobs: [] }),
-    validate({ jobs: named(company?.name).map(({ isListed: _, ...job }) => job) }),
+    validate({ jobs: named(company?.name).map((job) => ({ ...job, isListed: undefined })) }),
   ]);
   expect([other.code, empty.code, unreadable.code]).toEqual([1, 1, 1]);
   expect(other.output).toContain("another one's board");
