@@ -14,6 +14,31 @@ export async function expectAccessible(page: Page) {
   await page.emulateMedia({ colorScheme: null });
 }
 
+/** DESIGN.md's five layouts, from a wide screen down to a phone, and the narrowest phone. */
+const WIDTHS = [1680, 1366, 1100, 820, 390, 320];
+
+/** Fails when something is wider than its box in any layout: clipped text, or a page that scrolls sideways. */
+export async function expectNothingCutOff(page: Page) {
+  const before = page.viewportSize();
+  for (const width of WIDTHS) {
+    await page.setViewportSize({ width, height: 800 });
+    const cutOff = await page.evaluate(() =>
+      [document.documentElement, ...document.body.querySelectorAll("*")]
+        .filter((element) => {
+          // An inline element has no width of its own.
+          if (element.clientWidth === 0) return false;
+          if (element.scrollWidth <= element.clientWidth + 1) return false;
+          const { clip, clipPath } = getComputedStyle(element);
+          const isForScreenReaders = clip !== "auto" || clipPath !== "none";
+          return !isForScreenReaders;
+        })
+        .map((element) => element.outerHTML.slice(0, 200)),
+    );
+    expect(cutOff, `cut off at ${width}px`).toEqual([]);
+  }
+  if (before) await page.setViewportSize(before);
+}
+
 /** Lists everything the Content Security Policy blocks in this browser, from the first byte on. */
 export async function watchCsp(context: BrowserContext) {
   const violations: string[] = [];

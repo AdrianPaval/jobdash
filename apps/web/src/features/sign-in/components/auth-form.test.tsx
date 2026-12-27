@@ -1,10 +1,15 @@
 import axe from "axe-core";
 import { expect, test } from "vitest";
 import { render } from "vitest-browser-react";
+import type { ErrorReason } from "./auth-client";
 import { AuthForm } from "./auth-form";
 
-const form = (onSubmit: () => Promise<string | undefined>) => (
-  <AuthForm submitLabel="Send" failedMessage="Something went wrong." onSubmit={onSubmit}>
+type Texts = Partial<Record<ErrorReason, string>>;
+const TEXTS: Texts = { wrongPassword: "Wrong password.", failed: "Something went wrong." };
+const ITALIAN: Texts = { wrongPassword: "Password errata." };
+
+const form = (onSubmit: () => Promise<ErrorReason | undefined>, texts = TEXTS) => (
+  <AuthForm submitLabel="Send" errorText={(reason) => texts[reason] ?? reason} onSubmit={onSubmit}>
     <label>
       Name <input name="name" />
     </label>
@@ -12,14 +17,23 @@ const form = (onSubmit: () => Promise<string | undefined>) => (
 );
 
 test("shows why it was refused, and has no accessibility errors", async () => {
-  const screen = await render(form(() => Promise.resolve("Wrong password.")));
+  const screen = await render(form(() => Promise.resolve("wrongPassword")));
   await screen.getByRole("button", { name: "Send" }).click();
   await expect.element(screen.getByRole("alert")).toHaveTextContent("Wrong password.");
   expect((await axe.run(screen.container)).violations).toEqual([]);
 });
 
+test("an error on the page follows a change of language", async () => {
+  const refuse = () => Promise.resolve("wrongPassword" as const);
+  const screen = await render(form(refuse));
+  await screen.getByRole("button", { name: "Send" }).click();
+  await expect.element(screen.getByRole("alert")).toHaveTextContent("Wrong password.");
+  await screen.rerender(form(refuse, ITALIAN));
+  await expect.element(screen.getByRole("alert")).toHaveTextContent("Password errata.");
+});
+
 test("can't be sent again until the first answer arrives", async () => {
-  let answer: (message?: string) => void = () => undefined;
+  let answer: (reason?: "wrongPassword") => void = () => undefined;
   const screen = await render(
     form(
       () =>

@@ -4,7 +4,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages } from "next-intl/server";
 import type { ReactNode } from "react";
 import { APP_NAME } from "@/brand";
-import { getTheme } from "@/server/preferences";
+import { getTheme } from "@/server/display-settings";
 import "./globals.css";
 
 // Downloaded by the build and served from our own address (ADR 0015).

@@ -1,13 +1,11 @@
 import type { Locator, Page } from "@playwright/test";
-import { expectAccessible } from "../checks";
+import { expectAccessible, expectNothingCutOff } from "../checks";
 import { expect, test } from "../fixtures";
 import { messages as allMessages } from "../messages";
 
 const { en, it } = allMessages;
 
 const PAGES = ["/jobs", "/apply-next", "/cvs", "/more"];
-/** DESIGN.md's five layouts, from a wide screen down to a phone, and the narrowest phone. */
-const WIDTHS = [1680, 1366, 1100, 820, 390, 320];
 const GROUND = { light: "rgb(238, 242, 247)", dark: "rgb(14, 21, 38)" };
 
 const pageColor = (page: Page) =>
@@ -100,7 +98,7 @@ test("the theme follows the browser until one is chosen, and the choice survives
   await expect.poll(() => pageColor(page)).toBe(GROUND.dark);
 });
 
-test("every page passes axe in both themes, and nothing is cut off at any width", async ({
+test("every page of the shell passes axe in both themes, and nothing is cut off at any width", async ({
   page,
   signInAs,
 }) => {
@@ -108,22 +106,7 @@ test("every page passes axe in both themes, and nothing is cut off at any width"
   await signInAs("user");
   for (const path of PAGES) {
     await page.goto(path);
-    for (const width of WIDTHS) {
-      await page.setViewportSize({ width, height: 800 });
-      const cutOff = await page.evaluate(() =>
-        [document.documentElement, ...document.body.querySelectorAll("*")]
-          .filter((element) => {
-            const { clip, clipPath } = getComputedStyle(element);
-            const forScreenReaders = clip !== "auto" || clipPath !== "none";
-            // An inline element has no width of its own.
-            return !forScreenReaders && element.clientWidth > 0
-              ? element.scrollWidth > element.clientWidth + 1
-              : false;
-          })
-          .map((element) => element.outerHTML.slice(0, 200)),
-      );
-      expect(cutOff, `${path} at ${width}px`).toEqual([]);
-    }
+    await expectNothingCutOff(page);
     for (const width of [1366, 820, 390]) {
       await page.setViewportSize({ width, height: 800 });
       await expectAccessible(page);
@@ -193,6 +176,11 @@ test("pages that aren't built yet are visible, marked and not links to anywhere"
       await expect(item).toBeVisible();
       await expect(item).toBeDisabled();
       await expect(item).not.toHaveAttribute("href");
+      if (width !== 820) continue;
+      await item.focus();
+      await expect(page.getByRole("tooltip"), "its name, by keyboard").toHaveText(
+        `${name} · ${shell.later}`,
+      );
     }
   }
 });

@@ -68,13 +68,14 @@ export function RailItems() {
 
 type LaterItemProps = { name: string; later: string; icon: LucideIcon; onRail?: boolean };
 
-/** A page that isn't built yet: visible, but it goes nowhere. */
+/** A page that isn't built yet: visible, but it goes nowhere. On the rail it takes the focus, for its tooltip. */
 function LaterItem({ name, later, icon: Icon, onRail, ...fromTooltip }: LaterItemProps) {
   const hidden = onRail ? "max-xl:sr-only" : "";
   return (
     <span
       role="link"
       aria-disabled
+      tabIndex={onRail ? 0 : undefined}
       className={`opacity-70 ${onRail ? RAIL_ITEM : "flex items-center gap-[11px] px-4 py-3 font-semibold"}`}
       {...fromTooltip}
     >

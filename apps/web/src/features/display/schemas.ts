@@ -5,8 +5,8 @@ import { LOCALES, THEMES } from "./options";
 export const localeSchema = z.enum(LOCALES);
 export const themeSchema = z.enum(THEMES);
 
-/** What `/api/preferences` takes: one choice, or both. */
-export const preferencesSchema = z.strictObject({
-  locale: localeSchema.optional(),
-  theme: themeSchema.optional(),
-});
+/** What `/api/display` takes: one choice at a time. */
+export const displaySettingSchema = z.union([
+  z.strictObject({ locale: localeSchema }),
+  z.strictObject({ theme: themeSchema }),
+]);

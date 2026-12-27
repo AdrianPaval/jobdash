@@ -1,6 +1,6 @@
 import { qrPixels, readQrCode } from "../../src/features/sign-in/testing/read-qr-code";
 import { totp } from "../../src/server/auth/testing/accounts";
-import { expectAccessible } from "../checks";
+import { expectAccessible, expectNothingCutOff } from "../checks";
 import { expect, test } from "../fixtures";
 
 test("the owner sets up two-factor authentication, then signs in with a code", async ({
@@ -9,6 +9,7 @@ test("the owner sets up two-factor authentication, then signs in with a code", a
   owner,
   messages,
 }) => {
+  test.slow(); // it checks every sign-in page on the way, in both themes and at every width
   const enterPassword = async (password: string) => {
     await page.getByLabel(messages.signIn.email).fill(owner.email);
     await page.getByLabel(messages.signIn.password).fill(password);
@@ -26,6 +27,7 @@ test("the owner sets up two-factor authentication, then signs in with a code", a
   await expect(page).toHaveURL("/sign-in");
   await expect(page.getByRole("heading", { name: messages.signIn.signIn })).toBeVisible();
   await expectAccessible(page);
+  await expectNothingCutOff(page);
 
   await enterPassword("not-the-password");
   await expect(page.getByText(messages.signIn.wrongPassword)).toBeVisible();
@@ -34,12 +36,14 @@ test("the owner sets up two-factor authentication, then signs in with a code", a
   await enterPassword(owner.password);
   await expect(page.getByRole("heading", { name: messages.signIn.setUpTitle })).toBeVisible();
   await expectAccessible(page);
+  await expectNothingCutOff(page);
   await page.getByLabel(messages.signIn.password).fill(owner.password);
   await page.getByRole("button", { name: messages.signIn.continue }).click();
   const key = await page.getByRole("link", { name: messages.signIn.openApp }).getAttribute("href");
   const qrCode = page.getByRole("img", { name: messages.signIn.qrCode });
   expect(readQrCode(await qrCode.evaluate(qrPixels)), "the QR code").toBe(key);
   await expectAccessible(page);
+  await expectNothingCutOff(page);
   await page.getByLabel(messages.signIn.codesSaved).check();
   await page.getByLabel(messages.signIn.code).fill(totp(key ?? ""));
   await page.getByRole("button", { name: messages.signIn.finish }).click();
@@ -49,12 +53,14 @@ test("the owner sets up two-factor authentication, then signs in with a code", a
   expect([...requests, ...logs].join("\n"), "the secret stays on the page").not.toContain(secret);
   await expect(page.getByRole("heading", { name: messages.shell.search })).toBeVisible();
   await expectAccessible(page);
+  await expectNothingCutOff(page);
 
   await page.getByRole("button", { name: messages.shell.signOut }).click();
   await expect(page).toHaveURL("/sign-in");
   await enterPassword(owner.password);
   await expect(page.getByText(messages.signIn.codeHelp)).toBeVisible();
   await expectAccessible(page);
+  await expectNothingCutOff(page);
   // In a second tab, because a fourth password would meet the sign-in limit.
   const secondTab = await context.newPage();
   await secondTab.goto("/jobs");

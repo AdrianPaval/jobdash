@@ -6,6 +6,7 @@ colors:
   rail-raised: "#22408A"
   rail-text: "#C9D3EA"
   rail-line: "#3D5AA0"
+  on-rail: "#FFFFFF"
   ground: "#EEF2F7"
   sheet: "#FFFFFF"
   ink: "#141A26"
@@ -318,7 +319,7 @@ Decided in [Prototype the market insights page](docs/planning/issues/24-prototyp
 ### Hierarchy
 - **Display** (700, 46px, line-height 1): the detail panel's match figure. The % sign is set at 22px.
 - **Headline** (700, 26px, line-height 1.2, -0.005em): page titles, 22px on phone. The same size and weight sets the position numbers in the Apply next list.
-- **Title** (700, 23px, line-height 1.2): the job title in the detail panel. The wordmark uses 21px, and empty-state heads use 17px.
+- **Title** (700, 23px, line-height 1.2): the job title in the detail panel. The wordmark uses 21px (19px in the phone's top bar), and empty-state heads use 17px.
 - **Row title** (Source Sans 3 700, 15px, line-height 1.3): job titles in table rows and queue items. Once a row has been seen, its title drops to 600 and a slightly muted ink.
 - **Body** (400, 15px, line-height 1.45): base UI text.
 - **Meta** (400, 13px): company, location, posted date and folded sub-lines.

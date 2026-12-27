@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { preferencesSchema } from "@/features/preferences/schemas";
+import { displaySettingSchema } from "@/features/display/schemas";
 import { getVars } from "@/env";
 
 const ONE_YEAR = 365 * 24 * 60 * 60; // in seconds
@@ -10,12 +10,10 @@ const ONE_YEAR = 365 * 24 * 60 * 60; // in seconds
  * cookie after 7 days.
  */
 export async function POST(request: Request) {
-  const body = preferencesSchema.safeParse(await request.json().catch(() => null));
+  const body = displaySettingSchema.safeParse(await request.json().catch(() => null));
   if (!body.success) return new Response(null, { status: 400 });
   const jar = await cookies();
-  for (const name of ["locale", "theme"] as const) {
-    const value = body.data[name];
-    if (!value) continue;
+  for (const [name, value] of Object.entries(body.data))
     jar.set(name, value, {
       httpOnly: true,
       maxAge: ONE_YEAR,
@@ -23,6 +21,5 @@ export async function POST(request: Request) {
       sameSite: "lax",
       secure: getVars().APP_ENV !== "local",
     });
-  }
   return new Response(null, { status: 204 });
 }

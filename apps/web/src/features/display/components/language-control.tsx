@@ -3,14 +3,14 @@
 import { useLocale, useTranslations } from "next-intl";
 import { ToggleGroup, ToggleGroupItem } from "@/ui/toggle-group";
 import { LOCALES } from "../options";
-import { usePreference } from "./use-preference";
+import { useDisplaySetting } from "./use-display-setting";
 
 const NAMES = { en: "English", it: "Italiano" };
 
 /** EN or IT, on an ink surface. */
 export function LanguageControl({ className }: { className?: string }) {
   const t = useTranslations("shell");
-  const [locale, choose] = usePreference("locale", useLocale());
+  const [locale, choose] = useDisplaySetting("locale", useLocale());
   return (
     <ToggleGroup
       label={t("language")}

@@ -11,7 +11,7 @@ export function Checkbox({
       <span className="relative mt-0.5 grid size-[18px] flex-none place-items-center">
         <input
           type="checkbox"
-          className="peer absolute inset-0 appearance-none rounded-tag border-[1.6px] border-mute bg-sheet checked:border-button-ink checked:bg-button-ink"
+          className="peer absolute inset-0 appearance-none rounded-tag border-[1.5px] border-mute bg-sheet checked:border-button-ink checked:bg-button-ink"
           {...input}
         />
         <Check

@@ -2,6 +2,7 @@
 
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { Button } from "@/ui/button";
+import type { ErrorReason } from "./auth-client";
 
 const never = () => () => undefined;
 /** False in the server's HTML, true once the page's script runs. */
@@ -14,22 +15,23 @@ const useScriptRuns = () =>
 
 type Props = {
   submitLabel: string;
-  /** Returns the message to show, or nothing when it worked. */
-  onSubmit: (fields: FormData) => Promise<string | undefined>;
-  failedMessage: string;
+  /** Returns why it was refused, or nothing when it worked. A crash counts as "failed". */
+  onSubmit: (fields: FormData) => Promise<ErrorReason | undefined>;
+  /** The text for a reason. Asked at every render, so it follows a change of language. */
+  errorText: (reason: ErrorReason) => string;
   children: ReactNode;
 };
 
 /** A form that shows one error and can't be sent twice at once. */
-export function AuthForm({ submitLabel, onSubmit, failedMessage, children }: Props) {
-  const [error, setError] = useState<string>();
+export function AuthForm({ submitLabel, onSubmit, errorText, children }: Props) {
+  const [error, setError] = useState<ErrorReason>();
   const [pending, setPending] = useState(false);
   const ready = useScriptRuns();
 
   async function submit(fields: FormData) {
     setPending(true);
     setError(undefined);
-    setError(await onSubmit(fields).catch(() => failedMessage));
+    setError(await onSubmit(fields).catch(() => "failed" as const));
     setPending(false);
   }
 
@@ -47,7 +49,7 @@ export function AuthForm({ submitLabel, onSubmit, failedMessage, children }: Pro
       {children}
       {error && (
         <p role="alert" className="font-semibold">
-          {error}
+          {errorText(error)}
         </p>
       )}
       <Button type="submit" variant="ink" disabled={pending || !ready} className="self-start">

@@ -1,7 +1,9 @@
+import type { Page } from "@playwright/test";
+import { expectAccessible, expectNothingCutOff } from "../checks";
 import { expect, test } from "../fixtures";
 
 /** What a visitor can see of an answer: its status, its title and its text. */
-const look = async (page: import("@playwright/test").Page, path: string) => {
+const look = async (page: Page, path: string) => {
   const response = await page.goto(path);
   return {
     status: response?.status(),
@@ -11,7 +13,7 @@ const look = async (page: import("@playwright/test").Page, path: string) => {
 };
 
 for (const role of ["user", "member", undefined] as const) {
-  test(`${role ?? "a signed-out visitor"} can't tell /admin from an address that doesn't exist`, async ({
+  test(`${role ?? "a signed-out visitor"} sees the same page at /admin as at an address that doesn't exist`, async ({
     page,
     signInAs,
     messages,
@@ -20,6 +22,8 @@ for (const role of ["user", "member", undefined] as const) {
     const missing = await look(page, "/no-such-page");
     expect(missing.status).toBe(404);
     expect(missing.text).toContain(messages.notFound.title);
+    await expectAccessible(page);
+    await expectNothingCutOff(page);
     expect(await look(page, "/admin")).toEqual(missing);
     // Nor does the page's own text travel along unseen.
     expect(await page.content()).not.toContain(messages.admin.empty);
@@ -31,6 +35,8 @@ test("the owner sees it", async ({ page, signInAs, messages }) => {
   const { status, text } = await look(page, "/admin");
   expect(status).toBe(200);
   expect(text).toContain(messages.admin.empty);
+  await expectAccessible(page);
+  await expectNothingCutOff(page);
 });
 
 test("the owner who hasn't set up the second factor is sent to do that", async ({

@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
-import { ThemeControl } from "@/features/preferences/components/theme-control";
+import { ThemeControl } from "@/features/display/components/theme-control";
 import { LaterItems } from "@/features/shell/components/nav-items";
 import { PageHeader } from "@/features/shell/components/page-header";
 import { SignOutButton } from "@/features/sign-in/components/sign-out-button";
 import { requireSignedIn } from "@/server/auth/get-auth";
-import { getTheme } from "@/server/preferences";
+import { getTheme } from "@/server/display-settings";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations("shell"))("more") };

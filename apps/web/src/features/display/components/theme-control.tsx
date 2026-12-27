@@ -6,10 +6,11 @@ import { useSyncExternalStore } from "react";
 import { ToggleGroup, ToggleGroupItem } from "@/ui/toggle-group";
 import { Tooltip } from "@/ui/tooltip";
 import { THEMES, type Theme } from "../options";
-import { usePreference } from "./use-preference";
+import { useDisplaySetting } from "./use-display-setting";
 
 const ICONS = { system: Monitor, light: Sun, dark: Moon };
 
+/** Below the `xl` breakpoint, where the `max-xl:` classes stack the rail. */
 const ICON_RAIL = "(width < 80rem)";
 
 /** On the icon rail the choices are stacked, so a tooltip above one would cover the next. */
@@ -35,7 +36,7 @@ type Props = {
 
 export function ThemeControl({ theme, place, className }: Props) {
   const t = useTranslations("shell");
-  const [value, choose] = usePreference("theme", theme);
+  const [value, choose] = useDisplaySetting("theme", theme);
   const isStacked = useIsStacked();
   const onRail = place === "rail";
   return (

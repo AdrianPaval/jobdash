@@ -154,7 +154,7 @@ Decided in [Decide the testing strategy](../planning/issues/21-testing-strategy.
 2. Time Travel bookmark ([0012](0012-expand-contract-migrations.md)).
 3. Production migrations.
 4. `wrangler deploy` both Workers.
-5. **Production smoke** (read-only): home 200, headers and CSP present, sign-in page renders, no test route.
+5. **Production smoke** (read-only): sign-in page 200 (2026-12-27; `/` only redirects), headers and CSP present, sign-in page renders, no test route.
 
 If the smoke fails, the job fails loudly. Rollback is a deliberate manual `wrangler rollback`, since migrations are expand-only.
 

@@ -1,5 +1,5 @@
 import { getRequestConfig } from "next-intl/server";
-import { getLocale } from "@/server/preferences";
+import { getLocale } from "@/server/display-settings";
 import en from "../../messages/en.json";
 import it from "../../messages/it.json";
 

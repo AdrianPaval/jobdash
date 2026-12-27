@@ -35,9 +35,9 @@ export async function requireSignedIn() {
 }
 
 /**
- * The owner, with the second factor passed. Everyone else gets the 404 of an address that doesn't
- * exist, signed out too: a redirect would tell them that it does. An owner who still has to set up
- * the second factor is sent to do that.
+ * The owner, with the second factor passed. Everyone else sees the 404 of an address that
+ * doesn't exist, signed out too (what the raw answer still shows: ADR 0021). An owner who still has to
+ * set up the second factor is sent to do that.
  */
 export async function requireOwner() {
   const state = await getCurrentSignInState();

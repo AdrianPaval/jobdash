@@ -1,7 +1,7 @@
 import "server-only";
 import { cookies, headers } from "next/headers";
-import type { Locale, Theme } from "@/features/preferences/options";
-import { localeSchema, themeSchema } from "@/features/preferences/schemas";
+import type { Locale, Theme } from "@/features/display/options";
+import { localeSchema, themeSchema } from "@/features/display/schemas";
 
 /** The language chosen in the app, or else the browser's first one. */
 export async function getLocale(): Promise<Locale> {

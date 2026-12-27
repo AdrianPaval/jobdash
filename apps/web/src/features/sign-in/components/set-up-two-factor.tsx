@@ -3,14 +3,14 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Checkbox } from "@/ui/checkbox";
-import { authClient, errorKey } from "./auth-client";
+import { authClient, errorReason } from "./auth-client";
 import { AuthForm, field } from "./auth-form";
 import { CodeField, PasswordField } from "./fields";
 import { QrCode } from "./qr-code";
 
 type Enrolment = { totpURI: string; backupCodes: string[] };
 
-const HEADING = "mb-1 font-display text-[17px] leading-[1.2] font-bold outline-none";
+const HEADING = "font-display text-[17px] leading-[1.2] font-bold outline-none";
 
 /** Outside the component, so that React calls it once and not after every render. */
 const focusOnArrival = (heading: HTMLElement | null) => heading?.focus();
@@ -24,13 +24,13 @@ export function SetUpTwoFactor() {
       <AuthForm
         key="password"
         submitLabel={t("continue")}
-        failedMessage={t("failed")}
+        errorText={t}
         onSubmit={async (fields) => {
           const { data, error } = await authClient.twoFactor.enable({
             password: field(fields, "password"),
           });
-          if (error) return t(errorKey(error, "wrongPassword"));
-          if (!("totpURI" in data)) return t("failed");
+          if (error) return errorReason(error, "wrongPassword");
+          if (!("totpURI" in data)) return "failed";
           setEnrolment(data);
         }}
       >
@@ -45,15 +45,15 @@ export function SetUpTwoFactor() {
     <AuthForm
       key="code"
       submitLabel={t("finish")}
-      failedMessage={t("failed")}
+      errorText={t}
       onSubmit={async (fields) => {
         const { error } = await authClient.twoFactor.verifyTotp({ code: field(fields, "code") });
-        if (error) return t(errorKey(error, "wrongCode"));
+        if (error) return errorReason(error, "wrongCode");
         window.location.assign("/jobs");
       }}
     >
       <section>
-        <h2 ref={focusOnArrival} tabIndex={-1} className={HEADING}>
+        <h2 ref={focusOnArrival} tabIndex={-1} className={`${HEADING} mb-1`}>
           {t("keyTitle")}
         </h2>
         <p className="mb-3 text-mute">{t("addKey")}</p>
@@ -72,7 +72,7 @@ export function SetUpTwoFactor() {
         </div>
       </section>
       <section>
-        <h2 className={HEADING}>{t("codesTitle")}</h2>
+        <h2 className={`${HEADING} mb-1`}>{t("codesTitle")}</h2>
         <p className="mb-3 text-mute">{t("saveCodes")}</p>
         <ul className="mb-3 grid grid-cols-2 gap-x-4 gap-y-1 rounded-control border border-line bg-ground px-3 py-2">
           {enrolment.backupCodes.map((code) => (

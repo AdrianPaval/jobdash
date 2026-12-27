@@ -57,7 +57,7 @@ export function ToggleGroupItem({ className = "", ...props }: Radix.ToggleGroupI
   const tone = useContext(Tone);
   return (
     <Radix.Item
-      className={`inline-flex min-h-7 items-center justify-center gap-[7px] rounded-[5px] px-3 py-1 font-semibold ${TONES[tone].item} ${className}`}
+      className={`inline-flex min-h-7 items-center justify-center gap-[7px] rounded-chip px-3 py-1 font-semibold ${TONES[tone].item} ${className}`}
       {...props}
     />
   );

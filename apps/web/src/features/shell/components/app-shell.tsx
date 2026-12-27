@@ -1,9 +1,9 @@
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { APP_NAME, APP_NAME_SHORT } from "@/brand";
-import { LanguageControl } from "@/features/preferences/components/language-control";
-import { ThemeControl } from "@/features/preferences/components/theme-control";
-import type { Theme } from "@/features/preferences/options";
+import { LanguageControl } from "@/features/display/components/language-control";
+import { ThemeControl } from "@/features/display/components/theme-control";
+import type { Theme } from "@/features/display/options";
 import { SignOutButton } from "@/features/sign-in/components/sign-out-button";
 import { RailItems, TabItems } from "./nav-items";
 
@@ -49,18 +49,18 @@ function Rail({ theme }: { theme: Theme }) {
         <RailItems />
       </nav>
       <div className="mt-auto flex flex-col gap-3.5 text-label max-xl:items-center xl:px-2.5">
-        <p className="max-xl:hidden">
+        <p className="font-semibold max-xl:hidden">
           {t("activeCv")}
-          <span className="block text-row-title font-semibold text-on-rail">{t("noCv")}</span>
+          <span className="block text-row-title text-on-rail">{t("noCv")}</span>
         </p>
         <div>
-          <p aria-hidden className="mb-1 max-xl:hidden">
+          <p aria-hidden className="mb-1 font-semibold max-xl:hidden">
             {t("language")}
           </p>
           <LanguageControl className="max-xl:flex-col" />
         </div>
         <div>
-          <p aria-hidden className="mb-1 max-xl:hidden">
+          <p aria-hidden className="mb-1 font-semibold max-xl:hidden">
             {t("theme")}
           </p>
           <ThemeControl theme={theme} place="rail" className="max-xl:flex-col" />
@@ -74,7 +74,7 @@ function Rail({ theme }: { theme: Theme }) {
 function TopBar() {
   const t = useTranslations("shell");
   return (
-    <header className="on-ink sticky top-0 z-10 flex items-center gap-2.5 px-4 py-2.5 md:hidden">
+    <header className="on-ink sticky top-0 z-10 flex items-center gap-2.5 px-[max(16px,env(safe-area-inset-left),env(safe-area-inset-right))] py-2.5 md:hidden">
       <Wordmark />
       <p className="ml-auto min-w-0 text-meta font-semibold text-on-rail">
         <span className="sr-only">{t("activeCv")}: </span>
@@ -97,7 +97,7 @@ function Wordmark() {
 export function PublicShell({ children }: { children: ReactNode }) {
   return (
     <>
-      <header className="on-ink flex items-center justify-between gap-2.5 px-4 py-2.5">
+      <header className="on-ink flex items-center justify-between gap-2.5 px-[max(16px,env(safe-area-inset-left),env(safe-area-inset-right))] py-2.5">
         <Wordmark />
         <LanguageControl />
       </header>
