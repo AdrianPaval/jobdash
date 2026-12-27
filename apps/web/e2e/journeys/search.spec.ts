@@ -153,9 +153,97 @@ for (const width of [820, 390])
     await expect(sheet).toBeVisible();
     await expectBigTargets(sheet);
     await expectAccessible(page);
+    const slides = () => sheet.evaluate((element) => getComputedStyle(element).animationName);
+    expect(await slides()).toBe("sheet-slide");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    expect(await slides(), "with reduced motion").toBe("none");
     await page.goBack();
     await expect(sheet, "the phone's own Back closes it too").toBeHidden();
+    await expect(opener).toBeFocused();
   });
+
+test("the browser's Back closes a job beside the list and goes back to its row", async ({
+  page,
+  messages,
+}) => {
+  const { openers, panel } = partsOf(page, messages);
+  await page.goto("/jobs?scope=global");
+  await openers.nth(3).press("Enter");
+  await expect(panel).toBeFocused();
+  await page.goBack();
+  await expect(panel).toContainText(messages.jobs.pickOne);
+  await expect(openers.nth(3)).toBeFocused();
+});
+
+test.describe("while the server is slow", () => {
+  /** Answers every search a second late. */
+  const slowDown = (page: Page) =>
+    page.route(
+      (url) => url.pathname === "/jobs",
+      async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        await route.continue().catch(() => undefined); // the page may have given up on it
+      },
+    );
+  /** The next request for a search with this in its address. */
+  const asks = (page: Page, part: string) =>
+    page.waitForRequest((request) => new URL(request.url()).search.includes(part));
+
+  test("the list is of what the box says, also when it is cleared too soon", async ({
+    page,
+    messages,
+  }) => {
+    const { box, openers } = partsOf(page, messages);
+    await page.goto("/jobs?scope=global", { waitUntil: "networkidle" });
+    await slowDown(page);
+    const asked = asks(page, "q=qualita");
+    await box.pressSequentially("qualita");
+    await asked;
+    await box.fill("");
+    await page.waitForTimeout(3000); // both answers are in by now
+    await expect(box).toHaveValue("");
+    await expect(page).toHaveURL("/jobs?scope=global");
+    await expect(openers).toHaveCount(25);
+  });
+
+  for (const when of ["before", "after"] as const)
+    test(`a sort pressed ${when} the typed words are asked for keeps them`, async ({
+      page,
+      messages,
+    }) => {
+      const { box, openers } = partsOf(page, messages);
+      await page.goto("/jobs?scope=global", { waitUntil: "networkidle" });
+      await slowDown(page);
+      const asked = asks(page, "q=qualita");
+      await box.pressSequentially("qualita");
+      if (when === "after") await asked;
+      const byTitle = page.getByRole("columnheader", { name: messages.jobs.title });
+      await byTitle.getByRole("link", { name: messages.jobs.title }).click();
+      await page.waitForTimeout(3000);
+      await expect(page).toHaveURL("/jobs?q=qualita&scope=global&sort=title&dir=asc");
+      await expect(box).toHaveValue("qualita");
+      await expect(openers).toHaveText([QUALITY]);
+    });
+
+  test("letters typed after Back stay", async ({ page, messages }) => {
+    const { box, openers, panel } = partsOf(page, messages);
+    await page.goto("/jobs?scope=global", { waitUntil: "networkidle" });
+    await openers.first().click();
+    await expect(panel).toBeFocused();
+    await page.goBack();
+    await expect(panel).toContainText(messages.jobs.pickOne);
+    await slowDown(page);
+    const asked = asks(page, "q=qua");
+    await box.pressSequentially("qua");
+    await asked;
+    await page.waitForTimeout(850); // so that the answer comes in the pause after the next letters
+    await box.pressSequentially("lita");
+    await page.waitForTimeout(3000);
+    await expect(box).toHaveValue("qualita");
+    await expect(page).toHaveURL("/jobs?q=qualita&scope=global");
+    await expect(openers).toHaveText([QUALITY]);
+  });
+});
 
 test("the columns sort both ways, and a sorted search keeps its order on the next page", async ({
   page,
@@ -164,7 +252,8 @@ test("the columns sort both ways, and a sorted search keeps its order on the nex
   const { openers } = partsOf(page, messages);
   await page.goto("/jobs?scope=global");
   const byTitle = page.getByRole("columnheader", { name: messages.jobs.title });
-  await byTitle.getByRole("link").press("Enter");
+  const sortByTitle = byTitle.getByRole("link", { name: messages.jobs.title });
+  await sortByTitle.press("Enter");
   await expect(byTitle).toHaveAttribute("aria-sort", "ascending");
   const first = await openers.allInnerTexts();
   await page.getByRole("link", { name: messages.jobs.next, exact: true }).click();
@@ -173,8 +262,21 @@ test("the columns sort both ways, and a sorted search keeps its order on the nex
   expect(all).toHaveLength(40);
   const lower = all.map((title) => title.toLowerCase());
   expect(lower).toEqual([...lower].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)));
-  await byTitle.getByRole("link").press("Enter");
+  await sortByTitle.press("Enter");
   await expect(byTitle).toHaveAttribute("aria-sort", "descending");
+
+  // On a laptop the company has no column, and on a wide screen it has.
+  await page.getByRole("link", { name: messages.jobs.company }).click();
+  await expect(page).toHaveURL("/jobs?scope=global&sort=company&dir=asc");
+  await expect(page.getByRole("link", { name: messages.jobs.company })).toContainText(
+    messages.jobs.ascending,
+  );
+  await page.setViewportSize({ width: 1680, height: 900 });
+  await expect(page.getByRole("columnheader", { name: messages.jobs.company })).toHaveAttribute(
+    "aria-sort",
+    "ascending",
+  );
+  await expect(page.getByRole("link", { name: messages.jobs.company })).toHaveCount(1);
 });
 
 test("a search without results, a job that is gone and late data each say so", async ({

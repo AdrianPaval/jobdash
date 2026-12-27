@@ -343,7 +343,7 @@ Breakpoints:
 - **≥1600px:** all six columns show (title, company, where, salary, match, posted), plus the postmark column.
 - **1280–1599px:** company and location fold under the title as a meta sub-line.
 - **1024–1279px:** the rail collapses to a 72px icon rail, which stays down to 768px, with the wordmark shortened to "jd" and the count badge pinned to the icon. Each icon shows its name in a tooltip on hover and on keyboard focus. The active-CV select moves into the page header. The detail plane narrows to 360px.
-- **768–1023px:** the detail becomes a right slide-over sheet, `min(440px, 92vw)` wide, over a scrim of ink at 35%. Escape or a Back button closes it. The salary column hides.
+- **768–1023px:** the detail becomes a right slide-over sheet, `min(440px, 92vw)` wide, over a scrim of ink at 35% (black at 55% in dark). Escape or a Back button closes it. The salary column hides.
 - **<768px:** an ink top bar holds the wordmark, the CV select and EN/IT. A four-slot bottom tab bar sits on a sheet, inset for the safe area. Table rows render as a list, with the title and chips on the left and the match on the right. Sort headers become a row of pills, which wraps. The detail opens as a full-screen sheet. Production should render a `<ul>` of rows here, not CSS-blocked table cells.
 
 ### Market insights page
@@ -512,7 +512,7 @@ Chips are custom Badge variants (ok, gap, opt). A chip shows a skill's state by 
 
 ### Job table
 A plain semantic `<table>`: the database sorts and pages, so there is no table library (2026-12-27, was TanStack Table). It sits on a white sheet with an 8px radius and a Ruling border.
-- **Headers:** 12.5px, weight 600, Franking Grey. Each is a link to the sorted list, in a header cell with `aria-sort`. Title, company and posted sort; where is free text, so it doesn't. Pressing the sorted column turns the order round. The sorted column turns Letter Ink and shows a chevron, and unsorted chevrons appear only on hover.
+- **Headers:** 12.5px, weight 600, Franking Grey. Each is a link to the sorted list, in a header cell with `aria-sort`. Title, company and posted sort; where is free text, so it doesn't. Below 1600px, where the company stands under the title, its sort link stands beside the title's in the same header cell. Pressing the sorted column turns the order round. The sorted column turns Letter Ink and shows a chevron, and unsorted chevrons appear only on hover.
 - **Rows:** hover takes Hover Wash, selection takes Selected Blue, and focus draws an inset 2px ring. The focus itself is on the title, which is a link to the job, and the row draws its ring. The list is one tab stop (roving tabindex): ↑ ↓ Home End move between rows, Enter or Space opens the detail, and Tab goes on to that row's source and Apply. A click anywhere on a row opens it too.
 - **Match cell:** a fixed grid with the meter right-aligned in 64px and the % in 3.2em, weight 700.
 - **Source:** a line of its own under the title (and under the meta sub-line where that shows): "Source:" in Franking Grey, then the source's name as an underlined Letter Ink link, weight 600. Every row has it at every width, because the sources require the credit.

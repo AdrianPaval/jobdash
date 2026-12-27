@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import {
   createContext,
   useContext,
@@ -10,6 +9,7 @@ import {
   type MouseEvent,
   type ReactNode,
 } from "react";
+import { SearchLink } from "./search-navigation";
 
 /** The one row whose links are in the tab order. */
 const CurrentRow = createContext<number | null>(null);
@@ -74,10 +74,11 @@ export function JobRows({ ids, openJob, children }: RowsProps) {
 const useTabIndex = (job: number) => (useContext(CurrentRow) === job ? 0 : -1);
 
 /** The title of a row, which opens its job. The row draws the focus ring. */
-export function OpenJobLink({ job, ...props }: ComponentProps<typeof Link> & { job: number }) {
-  return (
-    <Link data-job={job} tabIndex={useTabIndex(job)} scroll={false} prefetch={false} {...props} />
-  );
+export function OpenJobLink({
+  job,
+  ...props
+}: ComponentProps<typeof SearchLink> & { job: number }) {
+  return <SearchLink data-job={job} tabIndex={useTabIndex(job)} {...props} />;
 }
 
 /** Any other link in a row: Tab reaches it only from its own row. */

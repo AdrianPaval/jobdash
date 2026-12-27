@@ -2,7 +2,6 @@
 
 import * as Dialog from "@radix-ui/react-dialog";
 import { ArrowLeft, X } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import {
   startTransition,
@@ -14,6 +13,7 @@ import {
   type ReactNode,
 } from "react";
 import { focusRow } from "./job-rows";
+import { useSearchNavigation } from "./search-navigation";
 
 /** Tailwind's `lg`, from which the panel sits beside the list. */
 const WIDE = "(width >= 64rem)";
@@ -30,17 +30,15 @@ const useIsWide = () =>
   );
 
 type Props = {
-  job: number | null;
-  /** The same list with no job open. */
-  closeHref: string;
   title: string;
   children: ReactNode;
 };
 
 /** The job being read: beside the list on a wide screen, or else a sheet over it. */
-export function DetailPanel({ job, closeHref, title, children }: Props) {
+export function DetailPanel({ title, children }: Props) {
   const t = useTranslations("jobs");
-  const router = useRouter();
+  const { search, go } = useSearchNavigation();
+  const { job, page } = search;
   const isWide = useIsWide();
   const [isOpen, showOpen] = useOptimistic(job !== null);
   const panel = useRef<HTMLElement>(null);
@@ -48,19 +46,36 @@ export function DetailPanel({ job, closeHref, title, children }: Props) {
   const close = () => {
     startTransition(() => {
       showOpen(false);
-      router.replace(closeHref, { scroll: false });
+      go({ page, job: null }, "replace");
     });
   };
 
   // Opening a job moves the focus into it, to read on by keyboard. Loading a page with one doesn't.
   const lastJob = useRef(job);
+  const lastRead = useRef(job);
   useEffect(() => {
     if (job !== null && job !== lastJob.current) {
       panel.current?.scrollTo(0, 0);
       panel.current?.focus();
     }
     lastJob.current = job;
+    if (job !== null) lastRead.current = job;
   }, [job]);
+
+  // Beside the list, Back closes the job without a key or button of ours. A sheet does this by itself.
+  const wentBack = useRef(false);
+  useEffect(() => {
+    const onPopState = () => {
+      const focused = document.activeElement;
+      wentBack.current = focused === document.body || !!panel.current?.contains(focused);
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+  useEffect(() => {
+    if (wentBack.current && isWide && job === null) focusRow(lastRead.current);
+    wentBack.current = false;
+  }, [job, isWide]);
 
   const onEscape = useEffectEvent((event: KeyboardEvent) => {
     if (event.key !== "Escape" || event.defaultPrevented || !isWide || !isOpen) return;
@@ -111,7 +126,7 @@ export function DetailPanel({ job, closeHref, title, children }: Props) {
           aria-describedby={undefined}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
-            focusRow(lastJob.current);
+            focusRow(lastRead.current);
           }}
           className="sheet-slide fixed inset-y-0 right-0 z-20 w-full overflow-y-auto bg-sheet px-[max(16px,env(safe-area-inset-left))] pt-[max(12px,env(safe-area-inset-top))] pb-[max(24px,env(safe-area-inset-bottom))] shadow-plane outline-none md:w-[min(440px,92vw)] md:px-[26px]"
         >

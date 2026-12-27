@@ -6,8 +6,19 @@ export type SearchAddress = JobSearch & { job: number | null };
 /** The order each column starts with: the newest jobs, or A to Z. */
 export const FIRST_DIRECTION = { posted: "desc", title: "asc", company: "asc" } as const;
 
-export const SCOPES = ["remote-italy", "remote", "italy", "global"] as const;
-export const scopeName = ({ remote, italy }: Scope): (typeof SCOPES)[number] =>
+export const MAX_QUERY_LENGTH = 200;
+
+/** The scopes by their name in the address. */
+export const SCOPES = {
+  "remote-italy": { remote: true, italy: true },
+  remote: { remote: true, italy: false },
+  italy: { remote: false, italy: true },
+  global: { remote: false, italy: false },
+} satisfies Record<string, Scope>;
+export type ScopeName = keyof typeof SCOPES;
+export const SCOPE_NAMES = Object.keys(SCOPES) as ScopeName[];
+
+export const scopeName = ({ remote, italy }: Scope): ScopeName =>
   remote ? (italy ? "remote-italy" : "remote") : italy ? "italy" : "global";
 
 /** The address of a search. It always names the scope, so that everyone who opens it sees the same. */

@@ -14,6 +14,7 @@ const DB = "packages/db/src/client.ts";
 const COMPONENT = "apps/web/src/features/jobs/components/job-row.tsx";
 const CV = "packages/core/src/cv/index.ts";
 const JOBS = "packages/core/src/jobs/index.ts";
+const INGEST = "packages/core/src/ingest/runs.ts";
 
 const REFUSED: [string, string, string][] = [
   ["a deep import into core", ROUTE, "@jobdash/core/src/health/index"],
@@ -36,6 +37,9 @@ const REFUSED: [string, string, string][] = [
   ["another module's user data", JOBS, "@jobdash/db/schema/cv"],
   ["sessions and passwords outside access", JOBS, "@jobdash/db/schema/auth"],
   ["the shared jobs in another module", CV, "@jobdash/db/schema/jobs"],
+  ["the search index in another module", CV, "@jobdash/db/schema/job-fts"],
+  ["the search index in ingest", INGEST, "@jobdash/db/schema/job-fts"],
+  ["another module's preferences", JOBS, "@jobdash/db/schema/account"],
   ["tables nobody owns yet", JOBS, "@jobdash/db/schema/brand-new"],
   ["another workspace through @/", ROUTE, "@/../../../packages/db/src/schema/auth"],
   ["core's test helpers by path", "packages/core/src/create-core.ts", "./testing/index"],
@@ -58,7 +62,9 @@ for (const [what, file, specifier] of REFUSED) {
 
 const ALLOWED: [string, string, string][] = [
   ["the shared jobs in their module", JOBS, "@jobdash/db/schema/jobs"],
-  ["the shared jobs in ingest", "packages/core/src/ingest/runs.ts", "@jobdash/db/schema/jobs"],
+  ["the shared jobs in ingest", INGEST, "@jobdash/db/schema/jobs"],
+  ["the search index in the jobs module", JOBS, "@jobdash/db/schema/job-fts"],
+  ["the sources in the jobs module", JOBS, "@jobdash/db/schema/ingest"],
   ["core in an app", ROUTE, "@jobdash/core"],
   ["core's schemas in an app", WORKFLOW, "@jobdash/core/schemas"],
   ["the database client factory in an app", ROUTE, "@jobdash/db/client"],

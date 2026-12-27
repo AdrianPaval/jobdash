@@ -104,13 +104,16 @@ test("Remote and Italy combine as AND, and a job with an unknown place needs bot
 
 test("a list says how many jobs are open in all, found or not", async () => {
   const world = testCore(env);
-  await runSource(world, newSource(), [makePosting()]);
   const { jobs } = world.core.as(await makeActor(world));
-  const open = (await listAllJobs(world)).length;
-  expect(await jobs.search({ ...EVERY_JOB, query: "nothing has this word" })).toMatchObject({
-    ok: true,
-    value: { total: 0, openJobs: open, jobs: [], pages: 1 },
-  });
+  const openJobs = async () => {
+    const list = await jobs.search({ ...EVERY_JOB, query: "nothing has this word" });
+    if (!list.ok) throw new Error(list.error.code);
+    expect(list.value).toMatchObject({ total: 0, pages: 1, jobs: [] });
+    return list.value.openJobs;
+  };
+  const before = await openJobs();
+  await runSource(world, newSource(), [makePosting(), makePosting()]);
+  expect((await openJobs()) - before).toBe(2);
 });
 
 /** Closing arrives with issue #8: until then only a test closes a job. */
@@ -215,20 +218,22 @@ test("pages of 25 hold every job once in every order, also when many share a dat
   const world = testCore(env, { now: NOW });
   const catalog = buildFixtureCatalog({ count: 60, seed: 1, now: NOW }).map((row) => ({
     ...row,
+    company: { ...row.company, name: "Pager Works", nameKey: "pager works" },
     job: { ...row.job, postedAt: NOW },
   }));
   await world.db.batch(catalogStatements(world.db, catalog));
   const { jobs } = world.core.as(await makeActor(world));
-  const total = (await listAllJobs(world)).length;
-  const list = await jobs.search({ ...EVERY_JOB, page: 2 });
-  expect(list).toMatchObject({ ok: true, value: { total, from: 26, to: 50 } });
-  const pastTheEnd = await jobs.search({ ...EVERY_JOB, page: 99 });
-  expect(pastTheEnd).toMatchObject({ ok: true, value: { total, jobs: [] } });
+  const page = (n: number) => jobs.search({ ...EVERY_JOB, query: "pager", page: n });
+  expect(await page(1)).toMatchObject({ value: { total: 60, pages: 3, from: 1, to: 25 } });
+  expect(await page(3)).toMatchObject({ value: { total: 60, pages: 3, from: 51, to: 60 } });
+  expect(await page(4), "after the last page").toMatchObject({ value: { pages: 3, jobs: [] } });
   for (const sort of ["posted", "title", "company"] as const)
     for (const direction of ["asc", "desc"] as const) {
-      const ids = (await listAllJobs(world, { sort, direction })).map(({ id }) => id);
-      expect(new Set(ids).size, `${sort} ${direction}`).toBe(total);
-      expect(ids).toHaveLength(total);
+      const ids = (await listAllJobs(world, { query: "pager", sort, direction })).map(
+        ({ id }) => id,
+      );
+      expect(ids).toHaveLength(60);
+      expect(new Set(ids).size, `${sort} ${direction}`).toBe(60);
     }
 });
 

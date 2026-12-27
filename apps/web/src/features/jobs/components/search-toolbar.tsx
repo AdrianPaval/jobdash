@@ -1,57 +1,32 @@
 "use client";
 
 import { Search } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { startTransition, useEffect, useOptimistic, useRef, type FormEvent } from "react";
+import { startTransition, useEffect, useOptimistic, type FormEvent } from "react";
 import { Toggle } from "@/ui/toggle";
 import { saveScope } from "../actions";
-import { changed, scopeName, type SearchAddress } from "../address";
+import { MAX_QUERY_LENGTH, scopeName } from "../address";
+import { useSearchNavigation } from "./search-navigation";
 
 const TYPING_PAUSE_MS = 300;
 
 /** The query box and the two scope toggles. What they show is in the address, so the page reloads it. */
-export function SearchToolbar({ search }: { search: SearchAddress }) {
+export function SearchToolbar() {
   const t = useTranslations("jobs");
-  const router = useRouter();
-  const box = useRef<HTMLInputElement>(null);
-  const pause = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const { search, box, latest, go, find } = useSearchNavigation();
   const [scope, showScope] = useOptimistic({ remote: search.remote, italy: search.italy });
+  useSlashKey(box);
 
-  const typed = () => box.current?.value.trim() ?? "";
-  const find = () => {
-    clearTimeout(pause.current);
-    if (typed() === search.query) return;
-    router.replace(changed(search, { ...scope, query: typed() }), { scroll: false });
-  };
-  const switchScope = (change: Partial<typeof scope>) => {
-    clearTimeout(pause.current);
-    const next = { ...scope, ...change };
+  const flip = (filter: "remote" | "italy") => {
+    const { remote, italy } = latest();
+    const next = { remote, italy, [filter]: !{ remote, italy }[filter] };
     startTransition(() => {
       showScope(next);
-      router.push(changed(search, { ...next, query: typed() }), { scroll: false });
+      go(next, "push");
     });
     // The address already has the choice. If this fails, only the next visit starts without it.
     void saveScope(next).catch(() => undefined);
   };
-
-  useEffect(() => () => clearTimeout(pause.current), []);
-  useSlashKey(box);
-
-  // Shows a query that changed by a link or the Back button, and never overwrites what is being typed.
-  const wentBack = useRef(false);
-  useEffect(() => {
-    const onPopState = () => {
-      wentBack.current = true;
-    };
-    window.addEventListener("popstate", onPopState);
-    return () => window.removeEventListener("popstate", onPopState);
-  }, []);
-  useEffect(() => {
-    if (box.current && (wentBack.current || document.activeElement !== box.current))
-      box.current.value = search.query;
-    wentBack.current = false;
-  }, [search.query]);
 
   return (
     <form
@@ -73,22 +48,19 @@ export function SearchToolbar({ search }: { search: SearchAddress }) {
           type="search"
           name="q"
           defaultValue={search.query}
-          maxLength={200}
+          maxLength={MAX_QUERY_LENGTH}
           placeholder={t("query")}
           autoComplete="off"
           enterKeyHint="search"
-          onChange={() => {
-            clearTimeout(pause.current);
-            pause.current = setTimeout(find, TYPING_PAUSE_MS);
-          }}
-          className="min-w-0 flex-1 bg-transparent py-2 text-ellipsis outline-none placeholder:text-mute"
+          onChange={() => find(TYPING_PAUSE_MS)}
+          className="min-w-0 flex-1 bg-transparent py-[9px] text-ellipsis outline-none placeholder:text-mute"
         />
       </label>
       <div role="group" aria-label={t("scope")} className="flex gap-2.5">
-        <Toggle isPressed={scope.remote} onClick={() => switchScope({ remote: !scope.remote })}>
+        <Toggle isPressed={scope.remote} onClick={() => flip("remote")}>
           {t("remote")}
         </Toggle>
-        <Toggle isPressed={scope.italy} onClick={() => switchScope({ italy: !scope.italy })}>
+        <Toggle isPressed={scope.italy} onClick={() => flip("italy")}>
           {t("italy")}
         </Toggle>
       </div>

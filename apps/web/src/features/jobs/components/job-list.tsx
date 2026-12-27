@@ -1,11 +1,12 @@
 import type { JobRow } from "@jobdash/core";
 import { ChevronDown, ChevronUp, ExternalLink } from "lucide-react";
-import Link from "next/link";
 import { useTranslations } from "next-intl";
+import type { ReactNode } from "react";
 import { buttonClass } from "@/ui/button";
-import { addressOf, changed, FIRST_DIRECTION, type SearchAddress } from "../address";
+import { FIRST_DIRECTION, type SearchAddress } from "../address";
 import { NewTag, PostedOn, usePlace } from "./job-facts";
 import { JobRows, OpenJobLink, RowLink } from "./job-rows";
+import { SearchLink } from "./search-navigation";
 
 type Props = { jobs: JobRow[]; search: SearchAddress };
 
@@ -45,7 +46,9 @@ function JobTable({ jobs, search }: Props) {
         <caption className="sr-only">{t("caption")}</caption>
         <thead>
           <tr>
-            <SortHead by="title" search={search} />
+            <SortHead by="title" search={search}>
+              <FoldedCompanySort search={search} />
+            </SortHead>
             <SortHead by="company" search={search} className="max-2xl:hidden" />
             <th className={`${HEAD} max-2xl:hidden`}>{t("where")}</th>
             <SortHead by="posted" search={search} />
@@ -80,18 +83,23 @@ function JobTable({ jobs, search }: Props) {
 
 type SortKey = SearchAddress["sort"];
 
-/** Where a sort control leads: the column's own first order, or the other way if it is on already. */
+/** What a sort control changes: to the column's own first order, or the other way if it is on already. */
 function sortBy(by: SortKey, search: SearchAddress) {
   const isOn = search.sort === by;
   const direction = !isOn ? FIRST_DIRECTION[by] : search.direction === "asc" ? "desc" : "asc";
-  return { isOn, href: changed(search, { sort: by, direction }) };
+  return { isOn, changes: { sort: by, direction } as const };
 }
 
-type SortHeadProps = { by: SortKey; search: SearchAddress; className?: string };
+type SortHeadProps = {
+  by: SortKey;
+  search: SearchAddress;
+  className?: string;
+  children?: ReactNode;
+};
 
-function SortHead({ by, search, className = "" }: SortHeadProps) {
+function SortHead({ by, search, className = "", children }: SortHeadProps) {
   const t = useTranslations("jobs");
-  const { isOn, href } = sortBy(by, search);
+  const { isOn, changes } = sortBy(by, search);
   const isUp = isOn ? search.direction === "asc" : FIRST_DIRECTION[by] === "asc";
   const Chevron = isUp ? ChevronUp : ChevronDown;
   return (
@@ -99,10 +107,8 @@ function SortHead({ by, search, className = "" }: SortHeadProps) {
       aria-sort={isOn ? (isUp ? "ascending" : "descending") : undefined}
       className={`${HEAD} ${className}`}
     >
-      <Link
-        href={href}
-        scroll={false}
-        prefetch={false}
+      <SearchLink
+        changes={changes}
         className={`group inline-flex min-h-7 items-center gap-1 ${isOn ? "text-ink" : ""}`}
       >
         {t(by)}
@@ -113,8 +119,37 @@ function SortHead({ by, search, className = "" }: SortHeadProps) {
             isOn ? "" : "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"
           }
         />
-      </Link>
+      </SearchLink>
+      {children}
     </th>
+  );
+}
+
+/** Sorts by company where the company has no column of its own and stands below the title. */
+function FoldedCompanySort({ search }: { search: SearchAddress }) {
+  const t = useTranslations("jobs");
+  const { isOn, changes } = sortBy("company", search);
+  return (
+    <SearchLink
+      changes={changes}
+      aria-current={isOn ? "true" : undefined}
+      className="ml-4 inline-flex min-h-7 items-center gap-1 aria-[current=true]:text-ink 2xl:hidden"
+    >
+      {t("company")}
+      {isOn && <SortedNote direction={search.direction} />}
+    </SearchLink>
+  );
+}
+
+/** The order of a sorted column, for controls that aren't a header of their own. */
+function SortedNote({ direction }: { direction: SearchAddress["direction"] }) {
+  const t = useTranslations("jobs");
+  const Chevron = direction === "asc" ? ChevronUp : ChevronDown;
+  return (
+    <>
+      <Chevron aria-hidden size={14} />
+      <span className="sr-only">, {t(direction === "asc" ? "ascending" : "descending")}</span>
+    </>
   );
 }
 
@@ -124,27 +159,17 @@ function SortPills({ search }: { search: SearchAddress }) {
   return (
     <div role="group" aria-label={t("sortBy")} className="mb-2.5 flex flex-wrap gap-2 md:hidden">
       {(["posted", "title", "company"] as const).map((by) => {
-        const { isOn, href } = sortBy(by, search);
-        const Chevron = search.direction === "asc" ? ChevronUp : ChevronDown;
+        const { isOn, changes } = sortBy(by, search);
         return (
-          <Link
+          <SearchLink
             key={by}
-            href={href}
-            scroll={false}
-            prefetch={false}
+            changes={changes}
             aria-current={isOn ? "true" : undefined}
             className="inline-flex min-h-8 flex-none items-center gap-1 rounded-pill border border-line bg-sheet px-3 text-label font-semibold text-mute aria-[current=true]:border-button-ink aria-[current=true]:text-ink"
           >
             {t(by)}
-            {isOn && (
-              <>
-                <Chevron aria-hidden size={14} />
-                <span className="sr-only">
-                  , {t(search.direction === "asc" ? "ascending" : "descending")}
-                </span>
-              </>
-            )}
-          </Link>
+            {isOn && <SortedNote direction={search.direction} />}
+          </SearchLink>
         );
       })}
     </div>
@@ -163,7 +188,7 @@ function JobTitle({ job, search, hasColumns }: TitleProps) {
       <p className="text-row-title font-bold break-words">
         <OpenJobLink
           job={job.id}
-          href={addressOf({ ...search, job: job.id })}
+          changes={{ page: search.page, job: job.id }}
           replace={search.job !== null}
           aria-current={search.job === job.id ? "true" : undefined}
           className="py-1 outline-none"
