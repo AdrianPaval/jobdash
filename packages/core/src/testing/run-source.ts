@@ -16,6 +16,20 @@ type Outcome = {
   open?: string[];
 };
 
+/** The dictionary step, the way the Workflow repeats it. Gives how many jobs it read. */
+export async function extractAllSkills({ core }: TestCore) {
+  let read = 0;
+  let after: number | null = null;
+  do {
+    const step: { read: number; next: number | null } = await core
+      .system()
+      .ingest.extractSkills({ after });
+    read += step.read;
+    after = step.next;
+  } while (after !== null);
+  return read;
+}
+
 /** One whole run of one source, the way the Workflow does it. */
 export async function runSource(
   world: TestCore,

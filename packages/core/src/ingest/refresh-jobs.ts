@@ -33,6 +33,14 @@ const isOpenToItaly = sql`${posting.country} = 'IT' or (${isRemote} and (
   or exists (select 1 from json_each(${posting.eligibleCountries}) where value = 'IT')))`;
 
 /**
+ * An open job whose text isn't the one its skills were read from has to be read again. A closed one
+ * keeps the skills it has (ADR 0017).
+ */
+const skillsStatus = sql`case
+  when ${job.closedAt} is null and ${job.skillsContentHash} is not ${shown(sql`${posting.contentHash}`)}
+  then 'pending' else ${job.skillsStatus} end`;
+
+/**
  * Statements that work out everything a job takes from its postings, and index it again. They belong
  * in the batch that changes the postings. `jobIds` is a subquery.
  */
@@ -57,6 +65,7 @@ export const refreshJobs = (db: Db, jobIds: SQL, now: Date) => [
       workMode: shown(sql`${posting.workMode}`),
       isRemote: hasPostingThatIs(isRemote),
       italyEligible: hasPostingThatIs(isOpenToItaly),
+      skillsStatus,
     })
     .where(inArray(job.id, jobIds)),
   ...indexJobs(db, jobIds),

@@ -58,12 +58,29 @@ test("a run reads every page and stores the jobs, and a second one adds none", a
   expect(await run(byHand)).toEqual({
     status: "ok",
     sources: { jobicy: { status: "ok", fetched: 16, new: 6, updated: 0, invalid: 0 } },
+    skillsRead: 6,
   });
-  expect(await run(byHand)).toMatchObject({ status: "ok", sources: { jobicy: { new: 0 } } });
+  expect(await run(byHand)).toMatchObject({
+    status: "ok",
+    sources: { jobicy: { new: 0 } },
+    skillsRead: 0,
+  });
 
   const world = testCore(env);
   const list = await world.core.as(await makeActor(world)).jobs.search(EVERY_JOB);
   expect(list).toMatchObject({ ok: true, value: { total: 6 } });
+});
+
+test("a dictionary step that fails costs only the skills, until the next run", async () => {
+  answerWithFixture();
+  const [setting] = (await env.DB.prepare("SELECT value FROM app_setting").all<{ value: string }>())
+    .results;
+  await run(byHand);
+  await env.DB.exec("UPDATE job SET skills_status = 'pending'");
+  await env.DB.exec("UPDATE app_setting SET value = 'broken'");
+  expect(await run(byHand)).toMatchObject({ status: "ok", skillsRead: null });
+  await env.DB.prepare("UPDATE app_setting SET value = ?").bind(setting?.value).run();
+  expect(await run(byHand)).toMatchObject({ status: "ok", skillsRead: 6 });
 });
 
 test("a source that fails doesn't take the others or the run down", async () => {
@@ -251,6 +268,7 @@ test("one broken board fails alone, and the next one of its system waits for it"
       "greenhouse:fiordo": { status: "ok", fetched: 5, new: 2, updated: 0, invalid: 0 },
       "lever:cantiere-nove": { status: "ok", fetched: 5, new: 3, updated: 0, invalid: 0 },
     },
+    skillsRead: 6,
   });
   const asksOf = (host: string) => asked.filter((ask) => ask.startsWith(host));
   expect(asksOf("api.ashbyhq.com"), "one try and three more, and only then the other").toEqual([
