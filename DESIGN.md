@@ -518,6 +518,7 @@ TanStack Table (headless) renders it as a semantic `<table>`. It sits on a white
 - **Source:** a line of its own under the title (and under the meta sub-line where that shows): "Source:" in Franking Grey, then the source's name as an underlined Letter Ink link, weight 600. Every row has it at every width, because the sources require the credit.
 - **Apply:** a small secondary button with an external-link icon at the end of the row, never yellow: that is for Next. It opens in a new tab.
 - **Place unknown:** the Where column says "Not stated"; in the meta sub-line the place is left out.
+- **Pages:** 25 jobs each. Under the list sit a secondary Previous button on the left, "Page 2 of 13" in the middle and a secondary Next button on the right; at either end the missing one is left out. The line above the list says which jobs these are ("26–50 of 306 jobs"). The page is in the address (`?page=2`).
 - **Seen rows:** the title drops to weight 600, so a row's state is recorded without an extra badge.
 
 ### Match meter

@@ -51,7 +51,7 @@ test("a run reads every page and stores the jobs, and a second one adds none", a
   expect(await run(byHand)).toMatchObject({ status: "ok", sources: { jobicy: { new: 0 } } });
 
   const world = testCore(env);
-  const list = await world.core.as(await makeActor(world)).jobs.list();
+  const list = await world.core.as(await makeActor(world)).jobs.list({ page: 1 });
   expect(list).toMatchObject({ ok: true, value: { total: 6 } });
 });
 

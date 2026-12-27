@@ -17,15 +17,23 @@ export type JobRow = {
   /** Which source to name, and its page about this job (ADR 0016). */
   attribution: Attribution;
 };
-export type JobList = { total: number; jobs: JobRow[] };
+export type JobList = {
+  /** Open jobs in all, and the pages they fill: at least one. */
+  total: number;
+  pages: number;
+  /** The places of this page's first and last job, counted from 1. */
+  from: number;
+  to: number;
+  jobs: JobRow[];
+};
 
-/** Pages come with search (1.3). Until then a longer list would only slow the page down. */
-const MOST_ROWS = 300;
+const JOBS_PER_PAGE = 25;
 
 export const createJobs = ({ db }: Deps, actor: Actor) => ({
-  /** Open jobs, newest first, and how many there are in all. */
-  list: async (): Promise<Result<JobList, "not_found">> => {
+  /** One page of the open jobs, newest first. Empty after the last page. */
+  list: async ({ page }: { page: number }): Promise<Result<JobList, "not_found">> => {
     if (!can(actor.role, "job:read")) return fail("not_found");
+    const offset = (page - 1) * JOBS_PER_PAGE;
     const isOpen = isNull(job.closedAt);
     const [rows, totals] = await db.batch([
       db
@@ -45,11 +53,16 @@ export const createJobs = ({ db }: Deps, actor: Actor) => ({
         .innerJoin(posting, eq(posting.id, job.representativePostingId))
         .where(isOpen)
         .orderBy(desc(job.postedAt), desc(job.id))
-        .limit(MOST_ROWS),
+        .limit(JOBS_PER_PAGE)
+        .offset(offset),
       db.select({ total: count() }).from(job).where(isOpen),
     ]);
+    const total = totals[0]?.total ?? 0;
     return ok({
-      total: totals[0]?.total ?? 0,
+      total,
+      pages: Math.max(1, Math.ceil(total / JOBS_PER_PAGE)),
+      from: offset + 1,
+      to: offset + rows.length,
       jobs: rows.map(({ url, sourceKey, ...row }) => ({
         ...row,
         attribution: attributionFor(sourceKey, url),

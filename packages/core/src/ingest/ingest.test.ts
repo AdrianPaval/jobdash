@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers";
 import { job, posting, postingDescription } from "@jobdash/db/schema/jobs";
 import { desc, eq } from "drizzle-orm";
 import { expect, test } from "vitest";
-import { makeActor, makePosting, testCore, type TestCore } from "../testing/index";
+import { listAllJobs, makePosting, testCore, type TestCore } from "../testing/index";
 import type { NormalizedPosting } from "./normalized-posting";
 
 const HOUR = 60 * 60 * 1000;
@@ -41,9 +41,7 @@ async function runSource(
 
 /** The jobs a user sees, only those of this company. */
 async function jobsOf(world: TestCore, companyName: string) {
-  const list = await world.core.as(await makeActor(world)).jobs.list();
-  if (!list.ok) throw new Error(list.error.code);
-  return list.value.jobs.filter(({ company }) => company === companyName);
+  return (await listAllJobs(world)).filter(({ company }) => company === companyName);
 }
 
 test("a run stores postings as jobs, and a second run adds none", async () => {

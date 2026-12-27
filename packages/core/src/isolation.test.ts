@@ -10,7 +10,7 @@ const CASES: IsolationMap<UserFacades> = {
     list: async (world) => {
       const [guest, member] = [await makeActor(world), await makeActor(world, "member")];
       const [forGuest, forMember] = await Promise.all(
-        [guest, member].map((actor) => world.core.as(actor).jobs.list()),
+        [guest, member].map((actor) => world.core.as(actor).jobs.list({ page: 1 })),
       );
       expect(forGuest).toEqual(forMember);
       expect(JSON.stringify(forGuest)).not.toContain(member.userId);

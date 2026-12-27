@@ -46,6 +46,37 @@ test("a reader opens the source of a job and applies, by keyboard and on a phone
   await expectAccessible(page);
 });
 
+test("a reader pages through the jobs, and no address leads to an empty page", async ({
+  page,
+  app,
+  signInAs,
+  messages: { jobs },
+}) => {
+  const catalog = buildFixtureCatalog({ count: 40, seed: 1, now: NOW });
+  await app.DB.exec(catalogSql(createDb(app.DB), catalog));
+  await signInAs("user");
+  const pager = page.getByRole("navigation", { name: jobs.pages });
+  const shown = () => page.locator("tbody a[rel~=nofollow]").evaluateAll((all) => all.map(String));
+
+  await page.goto("/jobs");
+  const first = await shown();
+  await expect(pager.getByRole("link", { name: jobs.previous })).toHaveCount(0);
+  await pager.getByRole("link", { name: jobs.next }).press("Enter");
+  await expect(page).toHaveURL("/jobs?page=2");
+  await expect(pager.getByRole("link", { name: jobs.previous })).toBeVisible();
+  const second = await shown();
+  expect(second.length).toBeGreaterThan(0);
+  expect(second.filter((link) => first.includes(link))).toEqual([]);
+  await expect(pager.getByRole("link", { name: jobs.next })).toHaveCount(0);
+  await expectAccessible(page);
+  await expectNothingCutOff(page);
+
+  await page.goto("/jobs?page=999");
+  await expect(page).toHaveURL("/jobs?page=2");
+  await page.goto("/jobs?page=none");
+  expect(await shown()).toEqual(first);
+});
+
 test("the owner starts a run, and its jobs appear in the list", async ({
   page,
   signInAs,
