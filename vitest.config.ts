@@ -16,14 +16,22 @@ export default defineConfig({
     },
     projects: [
       {
+        resolve: {
+          alias: { "sanitize-html": fromRoot("packages/core/node_modules/sanitize-html") },
+        },
         plugins: [
           cloudflareTest({
+            main: fromRoot("apps/ingest/src/worker.ts"),
             miniflare: {
               compatibilityDate: "2026-12-17",
               compatibilityFlags: ["nodejs_compat"],
               d1Databases: ["DB"],
               r2Buckets: ["FILES"],
+              workflows: { INGEST: { name: "ingest", className: "IngestWorkflow" } },
               bindings: {
+                // The live path of the ingest Worker. Its requests still go to the test's handlers.
+                APP_ENV: "production",
+                APP_URL: "https://app.example",
                 TEST_MIGRATIONS: await readD1Migrations(fromRoot("packages/db/migrations")),
               },
               outboundService: ({ url }: { url: string }) => {
@@ -36,6 +44,8 @@ export default defineConfig({
           name: "workerd",
           include: ["{packages/*,apps/ingest}/src/**/*.test.ts"],
           setupFiles: ["testing/apply-migrations.ts"],
+          // CommonJS, which the pool can't load by itself (ADR 0024).
+          deps: { optimizer: { ssr: { enabled: true, include: ["sanitize-html"] } } },
         },
       },
       {

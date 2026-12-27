@@ -2,7 +2,7 @@ import { z } from "zod";
 
 /** What starts the ingest Workflow. More kinds arrive with their features. */
 export const ingestPayloadSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("run") }),
+  z.object({ kind: z.literal("run"), trigger: z.enum(["cron", "manual"]).default("manual") }),
   /** One small real batch per provider, by hand: `pnpm check:ai`. Refused in production. */
   z.object({
     kind: z.literal("ai-check"),

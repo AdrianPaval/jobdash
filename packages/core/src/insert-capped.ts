@@ -14,9 +14,9 @@ export const childRows = <T extends SQLiteTable>(
 ): Children => ({ table, rows });
 
 /** `INSERT … SELECT … WHERE`: the statement that writes also checks the condition. */
-function insertIf(db: Db, table: SQLiteTable, row: Record<string, unknown>, condition: SQL) {
+export function insertIf(db: Db, table: SQLiteTable, row: Record<string, unknown>, condition: SQL) {
   const values = Object.entries(getTableColumns(table)).map(([key, column]) =>
-    sql.param(row[key], column),
+    row[key] == null ? sql`null` : sql.param(row[key], column),
   );
   return db.insert(table).select(sql`select ${sql.join(values, sql`, `)} where ${condition}`);
 }

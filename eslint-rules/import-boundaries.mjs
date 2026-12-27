@@ -21,6 +21,7 @@ const OWNERS = new Map([
   ["auth", ["access"]],
   ["cv", ["cv"]],
   ["ingest", ["health", "ingest"]],
+  ["jobs", ["ingest", "jobs"]],
 ]);
 
 const ONLY_TESTS = "Only tests import this.";

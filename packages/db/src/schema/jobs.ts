@@ -1,0 +1,145 @@
+import { sql } from "drizzle-orm";
+import {
+  check,
+  index,
+  integer,
+  real,
+  sqliteTable,
+  text,
+  uniqueIndex,
+  type AnySQLiteColumn,
+} from "drizzle-orm/sqlite-core";
+import { oneOf, source } from "./ingest";
+
+/** The kinds of job we keep. Everything else is dropped before it is stored (ADR 0016). */
+export const CATEGORIES = [
+  "software",
+  "data",
+  "devops",
+  "qa",
+  "design",
+  "product",
+  "it_support",
+  "security",
+] as const;
+export const WORK_MODES = ["remote", "hybrid", "onsite", "unknown"] as const;
+export const SALARY_PERIODS = ["year", "month", "day", "hour"] as const;
+export const CLOSE_REASONS = ["expired", "gone_410", "status_closed", "absent", "stale"] as const;
+
+const time = (name: string) => integer(name, { mode: "timestamp_ms" });
+
+export const company = sqliteTable("company", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  name: text("name").notNull(),
+  /** The name without case, accents, punctuation or legal form. Companies are matched on it. */
+  nameKey: text("name_key").notNull().unique(),
+  websiteUrl: text("website_url"),
+  logoUrl: text("logo_url"),
+  createdAt: time("created_at").notNull(),
+});
+
+/** What users see: one opening, however many sources list it. */
+export const job = sqliteTable(
+  "job",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    /** Company + title. Insights count these, so one opening in five cities counts once. */
+    requisitionKey: text("requisition_key").notNull(),
+    companyId: integer("company_id")
+      .notNull()
+      .references(() => company.id),
+    /** Null only between the two inserts that create a job and its first posting. */
+    representativePostingId: integer("representative_posting_id").references(
+      (): AnySQLiteColumn => posting.id,
+    ),
+    title: text("title").notNull(),
+    workMode: text("work_mode", { enum: WORK_MODES }).notNull(),
+    postedAt: time("posted_at").notNull(),
+    isRemote: integer("is_remote", { mode: "boolean" }).notNull(),
+    italyEligible: integer("italy_eligible", { mode: "boolean" }).notNull(),
+    firstSeenAt: time("first_seen_at").notNull(),
+    lastSeenAt: time("last_seen_at").notNull(),
+    closedAt: time("closed_at"),
+    updatedAt: time("updated_at").notNull(),
+  },
+  (table) => [
+    index("job_requisition_key_idx").on(table.requisitionKey),
+    index("job_first_seen_at_idx").on(table.firstSeenAt),
+    index("job_open_posted_at_idx")
+      .on(table.postedAt, table.id)
+      .where(sql`${table.closedAt} is null`),
+    check("job_work_mode_check", oneOf(table.workMode, WORK_MODES)),
+  ],
+);
+
+/** One source's record of a job. Never shown by itself. */
+export const posting = sqliteTable(
+  "posting",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    sourceKey: text("source_key")
+      .notNull()
+      .references(() => source.key),
+    /** The source's own id. */
+    sourceId: text("source_id").notNull(),
+    jobId: integer("job_id")
+      .notNull()
+      .references(() => job.id),
+    companyId: integer("company_id")
+      .notNull()
+      .references(() => company.id),
+    title: text("title").notNull(),
+    category: text("category", { enum: CATEGORIES }).notNull(),
+    /** The source's page, for the credit. */
+    url: text("url").notNull(),
+    applyUrl: text("apply_url").notNull(),
+    /** Of the title and the description: a change means the skills have to be read again. */
+    contentHash: text("content_hash").notNull(),
+    hasFullDescription: integer("has_full_description", { mode: "boolean" }).notNull(),
+    workMode: text("work_mode", { enum: WORK_MODES }).notNull(),
+    /** JSON list of ISO country codes. `[]` is worldwide, null is not known. */
+    eligibleCountries: text("eligible_countries"),
+    locationText: text("location_text"),
+    city: text("city"),
+    country: text("country"),
+    salaryMin: real("salary_min"),
+    salaryMax: real("salary_max"),
+    salaryCurrency: text("salary_currency"),
+    salaryPeriod: text("salary_period", { enum: SALARY_PERIODS }),
+    salaryText: text("salary_text"),
+    postedAt: time("posted_at"),
+    expiresAt: time("expires_at"),
+    /** Stored before its source's first successful run finished, so its true start isn't known. */
+    isBacklog: integer("is_backlog", { mode: "boolean" }).notNull(),
+    firstSeenAt: time("first_seen_at").notNull(),
+    lastSeenAt: time("last_seen_at").notNull(),
+    lastSeenRunId: integer("last_seen_run_id").notNull(),
+    missedOkRuns: integer("missed_ok_runs").notNull().default(0),
+    closedAt: time("closed_at"),
+    closeReason: text("close_reason", { enum: CLOSE_REASONS }),
+    reopenedCount: integer("reopened_count").notNull().default(0),
+    updatedAt: time("updated_at").notNull(),
+  },
+  (table) => [
+    uniqueIndex("posting_source_key_source_id_unique").on(table.sourceKey, table.sourceId),
+    index("posting_job_id_idx").on(table.jobId),
+    index("posting_open_source_key_idx")
+      .on(table.sourceKey)
+      .where(sql`${table.closedAt} is null`),
+    index("posting_closed_at_idx").on(table.closedAt),
+    check("posting_category_check", oneOf(table.category, CATEGORIES)),
+    check("posting_work_mode_check", oneOf(table.workMode, WORK_MODES)),
+    check("posting_salary_period_check", oneOf(table.salaryPeriod, SALARY_PERIODS)),
+    check("posting_close_reason_check", oneOf(table.closeReason, CLOSE_REASONS)),
+  ],
+);
+
+/** Apart from `posting`, which stays small, and deleted 90 days after the posting closes. */
+export const postingDescription = sqliteTable("posting_description", {
+  postingId: integer("posting_id")
+    .primaryKey()
+    .references(() => posting.id, { onDelete: "cascade" }),
+  htmlSanitized: text("html_sanitized").notNull(),
+  textPlain: text("text_plain").notNull(),
+  contentHash: text("content_hash").notNull(),
+});

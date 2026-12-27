@@ -484,7 +484,7 @@ Buttons are firm and plain: a weight-700 label, a 6px radius and no shadow.
 - **Next (Save to Apply next):** Postal Yellow fill and border with Near Black text. Hover darkens it slightly (brightness .96). Once saved, it becomes a secondary button reading "Saved · Apply next #n", which unsaves on press.
 - **Ink (Sign in, New CV, Download PDF):** the main action where yellow isn't allowed. Postal Ink Blue fill and border with white text, and Raised Ink on hover. In dark, the pale blue of the postmark (#A9BEF2) with night-rail text, because the rail's own navy disappears on a dark sheet.
 - **Secondary (Open posting, Re-sort by match):** Sheet White with a Ruling border and Letter Ink text. Hover fills it with Hover Wash.
-- **Small:** 4px × 8px padding, weight 600.
+- **Small (Apply in a job row):** 4px × 8px padding, weight 600.
 - **Reorder arrows:** 32×28px on desktop and 40×40px on phone, with a 4px radius and a Ruling border. They are disabled at 35% opacity at either end of the list.
 
 ### Chips
@@ -515,6 +515,10 @@ TanStack Table (headless) renders it as a semantic `<table>`. It sits on a white
 - **Headers:** 12.5px, weight 600, Franking Grey. Each is a button with `aria-sort`. The sorted column turns Letter Ink and shows a chevron, and unsorted chevrons appear only on hover.
 - **Rows:** hover takes Hover Wash, selection takes Selected Blue, and focus draws an inset 2px ring. Rows use roving tabindex: ↑ ↓ Home End move between rows, and Enter or Space opens the detail.
 - **Match cell:** a fixed grid with the meter right-aligned in 64px and the % in 3.2em, weight 700.
+- **Source:** a line of its own under the title (and under the meta sub-line where that shows): "Source:" in Franking Grey, then the source's name as an underlined Letter Ink link, weight 600. Every row has it at every width, because the sources require the credit.
+- **Apply:** a small secondary button with an external-link icon at the end of the row, never yellow: that is for Next. It opens in a new tab.
+- **Place unknown:** the Where column says "Not stated"; in the meta sub-line the place is left out.
+- **Pages:** 25 jobs each. Under the list sit a secondary Previous button on the left, "Page 2 of 13" in the middle and a secondary Next button on the right; at either end the missing one is left out. The line above the list says which jobs these are ("26–50 of 306 jobs"). The page is in the address (`?page=2`).
 - **Seen rows:** the title drops to weight 600, so a row's state is recorded without an extra badge.
 
 ### Match meter

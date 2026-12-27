@@ -25,3 +25,4 @@ The UI is in English and Italian. next-intl's i18n routing (`/en/…`, `/it/…`
 ## Consequences
 
 - Links can't force a language; a shared URL renders in the viewer's language.
+- **Dates are right in the deployed Worker** (checked 2026-12-27 on the preview ingest Worker). `Intl` with `timeZone: 'Europe/Rome'` has the Italian names and both clock changes: 23:30 UTC on 23 December reads "24 dic 2026" and "24 Dec 2026". `it-IT` numbers read "12.345,6" and "45.000 €". English writes September as "5 Sept 2026"; accept it, don't force it.

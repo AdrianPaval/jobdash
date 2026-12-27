@@ -18,7 +18,7 @@ Version/preview URLs run against **production bindings by default** and are **pu
 - Its own D1 (`…-preview`, `weur`) and R2 bucket (EU) through Wrangler environments.
 - Migrations applied on every preview deploy, plus a deterministic **seed script** (`pnpm db:seed`, [0024](0024-testing-strategy.md)): the fixture catalog generator (~300 fictional postings/jobs), the owner bootstrap, fake users, and `seedSandbox` for the fake guest ([0023](0023-recruiter-sandbox-and-guest-lifetime.md)).
 - **How previews are served (amended by [0024](0024-testing-strategy.md)):** `web` gets a **Worker Preview** per PR (`wrangler preview --env preview --name pr-<n>`) bound to the preview D1/R2 and the separately named preview ingest Workflow; `ingest` is deployed once to the `preview` Wrangler environment (`wrangler deploy --env preview`). Version URLs are not used (Cloudflare advises against them for PR testing). Verified in Phase 0, so the fallback (`deploy --env preview` for both Workers) isn't used; see Verified below.
-- The preview `ingest` Worker has **no cron**; it is triggered manually when real data is wanted.
+- The preview `ingest` Worker has **no cron**; it is triggered manually. It reads the recorded fixtures, like every run outside production (2026-12-27), so no real posting text reaches a preview or its CI logs.
 - **Cloudflare Access** (login with the owner's Cloudflare account; see Verified) in front of all preview URLs, plus a **Service Auth** policy for CI's Access service token (Playwright smoke suite, [0024](0024-testing-strategy.md)).
 - AI calls are real but go through a **separate AI Gateway** with a ~$2/month cap, forced to the cheap tier.
 

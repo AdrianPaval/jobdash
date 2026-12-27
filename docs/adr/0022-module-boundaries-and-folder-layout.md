@@ -76,8 +76,8 @@ Every injected seam has two adapters (production and test); nothing else gets a 
   - `config/companies.ts`: the owner-kept ATS company list (0019).
 - **Adapter interface:**
   ```ts
-  { key, attribution, limits, requiresPermission?,
-    fetchPage(cursor, http): Promise<{ postings: NormalizedPosting[], invalid: number,
+  { key, limits, requiresPermission?, recorded,
+    fetchPage(cursor, http): Promise<{ postings: NormalizedPosting[], invalid: number, skipped: number,
                                        closures: ExplicitClosure[], next: Cursor | null }> }
   ```
   The raw schema and mapper are internal seams, tested through fixtures. `http` owns the generic User-Agent, `Retry-After`, the request-budget counter and saving raw responses to R2, so no adapter can skip them.
@@ -195,3 +195,4 @@ messages/en.json, messages/it.json
     - The build already refuses classes, plain constants, re-exports, `export *` and sync functions.
     - It accepts function and arrow exports, lists and renames, defaults, destructuring, `export let`, and functions with their own `"use server"`. The rule refuses all of these unless the export is `const name = defineAction(…)`.
 - **Built 2026-12-26:** `Deps` holds `db`, `files`, `clock` and `ids`. `limiter` and `models` join it with the first AI ticket. `core.as(actor)` returns no facades until issue 1.2.
+- **Built 2026-12-27:** `core.as(actor).jobs.list()` and `core.system().ingest`. A source's attribution (name, link, `rel`) lives in `core/jobs/attribution.ts` and not with its adapter, because `web` displays it and adapters never enter the `web` bundle. An adapter also has `recorded(url)`: what its source answers outside production. `closures` joins the interface with closing (1.4).

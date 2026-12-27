@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import { getTranslations } from "next-intl/server";
-import { EmptyState } from "@/features/shell/components/empty-state";
+import { NextIntlClientProvider } from "next-intl";
+import { getMessages, getTranslations } from "next-intl/server";
+import { StartRun } from "@/features/ingest/components/start-run";
 import { PageHeader } from "@/features/shell/components/page-header";
 import { requireOwner } from "@/server/auth/get-auth";
 
@@ -14,10 +15,14 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function AdminPage() {
   await requireOwner();
   const t = await getTranslations("admin");
+  const { errors, ingest } = await getMessages();
   return (
     <>
       <PageHeader title={t("title")} />
-      <EmptyState title={t("emptyTitle")} text={t("empty")} />
+      {/* Here and not in the root layout, which sends its texts to every visitor. */}
+      <NextIntlClientProvider messages={{ errors, ingest }}>
+        <StartRun />
+      </NextIntlClientProvider>
     </>
   );
 }

@@ -1,0 +1,21 @@
+import type { Deps } from "../create-core";
+import { finishRun, finishSource, startRun, takeRequest } from "./runs";
+import { savePostings } from "./save-postings";
+
+export { eligibleCountriesIn } from "./location";
+export {
+  normalizedPostingSchema,
+  type Category,
+  type NormalizedPosting,
+} from "./normalized-posting";
+
+type Input<Operation> = Operation extends (deps: Deps, input: infer T) => unknown ? T : never;
+
+/** Everything the ingest Workflow writes, one call per step. Each call may be repeated safely. */
+export const createIngest = (deps: Deps) => ({
+  startRun: (input: Input<typeof startRun>) => startRun(deps, input),
+  takeRequest: (input: Input<typeof takeRequest>) => takeRequest(deps, input),
+  savePostings: (input: Input<typeof savePostings>) => savePostings(deps, input),
+  finishSource: (input: Input<typeof finishSource>) => finishSource(deps, input),
+  finishRun: (runId: number) => finishRun(deps, runId),
+});

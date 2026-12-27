@@ -14,6 +14,9 @@ type Props = ComponentProps<"button"> & {
   size?: keyof typeof SIZES;
 };
 
+const SHAPE =
+  "inline-flex items-center justify-center gap-[7px] rounded-control border text-row-title whitespace-nowrap";
+
 /** Sends a form only with `type="submit"`. Yellow is for the next action, which arrives with 1.8. */
 export function Button({
   variant = "secondary",
@@ -24,7 +27,21 @@ export function Button({
   return (
     <button
       type="button"
-      className={`inline-flex items-center justify-center gap-[7px] rounded-control border text-row-title disabled:opacity-60 ${VARIANTS[variant]} ${SIZES[size]} ${className}`}
+      className={`${SHAPE} disabled:opacity-60 ${VARIANTS[variant]} ${SIZES[size]} ${className}`}
+      {...props}
+    />
+  );
+}
+
+/** A link that looks like a secondary button, for what opens another page. */
+export function ButtonLink({
+  size = "normal",
+  className = "",
+  ...props
+}: ComponentProps<"a"> & { size?: keyof typeof SIZES }) {
+  return (
+    <a
+      className={`${SHAPE} border-line bg-sheet text-ink hover:bg-hover ${SIZES[size]} ${className}`}
       {...props}
     />
   );
