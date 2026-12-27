@@ -71,5 +71,6 @@ Market stats already computed stay as aggregate numbers.
   - Each line also has the company's `domain`: `pnpm check:fixtures` fails in CI when a fixture contains a listed name, slug or domain.
   - A renamed slug is a new source. Its postings join the old one's jobs through the fingerprint while those are under 30 days old, and are new jobs after that.
   - A place that can't be read counts as an invalid item, so a board that changes its format becomes `degraded`. Below that share, a run with any invalid item counts no absence for that board: the job is still there, and we can't tell which one it was.
+  - A board that shrinks by less than half isn't doubted, as for any source ([0016](0016-daily-ingestion-sync-design.md)): the missing jobs close after two `ok` runs, and reopen if they come back. A stricter rule would delay real closings too. Greenhouse states its total, so there a cut-off answer fails.
 - Checked first in the ticket that needs them: WWR feeds load with the generic User-Agent ([#8](https://github.com/AdrianPaval/jobdash/issues/8)), and every P1 seed board passes the validation script ([#9](https://github.com/AdrianPaval/jobdash/issues/9); all but `facile` did, 2026-12-27).
 - `source_run` grows to roughly 100 rows a run with a full company list (about 36k a year), within the 1-year retention.
