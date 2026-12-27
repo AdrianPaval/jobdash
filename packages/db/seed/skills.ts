@@ -7,7 +7,7 @@
  * everyday word or means several things: it is stored, but the dictionary skips it. Write a name with all
  * its breaks ("Node.js", not "NodeJS"): it is then found without them too.
  *
- * After a change: raise the version in `taxonomy.ts`, then `pnpm taxonomy:migrate <what changed>`.
+ * After a change: raise the version in `index.ts`, then `pnpm taxonomy:migrate <what_changed>`.
  */
 export const SKILLS = {
   programming_language: `
