@@ -1,13 +1,18 @@
 import type { Db } from "@jobdash/db/client";
 import { source } from "@jobdash/db/schema/ingest";
-import { company, job, posting, postingDescription } from "@jobdash/db/schema/jobs";
-import { getTableColumns, sql } from "drizzle-orm";
+import { company, job, jobSkill, posting, postingDescription } from "@jobdash/db/schema/jobs";
+import { role, skill } from "@jobdash/db/schema/skills";
+import { SEED } from "@jobdash/db/seed";
+import { getTableColumns, inArray, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { SQLiteSyncDialect, type SQLiteTable } from "drizzle-orm/sqlite-core";
 import { plainText, sanitizeDescription } from "../ingest/description";
 import { fingerprintOf } from "../ingest/fingerprint";
 import { companyKey, requisitionKeyOf } from "../ingest/matchable";
+import { inList } from "../ingest/in-list";
 import { refreshJobs } from "../ingest/refresh-jobs";
+import { SCORING_VERSION, skillTotals, weightOf } from "../scoring/config";
+import { parseTaxonomy } from "../skills/taxonomy";
 
 /** Fixed ids, so writing the catalog again updates it. Rows that a run adds later come after them. */
 const FIRST_ID = 1_000_000;
@@ -25,22 +30,93 @@ const COMPANIES = [
   ),
   "Consorzio Cooperativo dei Servizi Digitali dell’Alto Adriatico",
 ];
-const TITLES: Record<(typeof posting.$inferInsert)["category"], string[]> = {
+type Title = Pick<typeof job.$inferInsert, "title" | "seniority"> & { role: string };
+const titled = (title: string, role: string, seniority: Title["seniority"] = "unknown"): Title => ({
+  title,
+  role,
+  seniority,
+});
+const TITLES: Record<(typeof posting.$inferInsert)["category"], Title[]> = {
   software: [
-    "Senior Full-Stack Engineer (TypeScript)",
-    "Frontend Engineer",
-    "Backend Engineer, Go",
-    "Sviluppatore Full Stack React/Node",
-    "Sviluppatrice o sviluppatore Java per la piattaforma dei pagamenti internazionali",
+    titled("Senior Full-Stack Engineer (TypeScript)", "full-stack-developer", "senior"),
+    titled("Frontend Engineer", "front-end-developer"),
+    titled("Backend Engineer, Go", "back-end-developer"),
+    titled("Sviluppatore Full Stack React/Node", "full-stack-developer"),
+    titled(
+      "Sviluppatrice o sviluppatore Java per la piattaforma dei pagamenti internazionali",
+      "back-end-developer",
+    ),
   ],
-  data: ["Data Engineer", "Staff Engineer, Data Platform", "Analista dati"],
-  devops: ["DevOps Engineer", "Site Reliability Engineer", "Sistemista cloud"],
-  qa: ["QA Engineer", "Tester software"],
-  design: ["Product Designer", "UX/UI Designer", "Designer di interfacce"],
-  product: ["Product Manager", "Senior Product Owner"],
-  it_support: ["IT Support Specialist", "Tecnico di assistenza informatica"],
-  security: ["Security Engineer", "Analista di sicurezza informatica"],
+  data: [
+    titled("Data Engineer", "data-engineer"),
+    titled("Staff Engineer, Data Platform", "data-engineer", "lead"),
+    titled("Analista dati", "data-analyst"),
+  ],
+  devops: [
+    titled("DevOps Engineer", "devops-engineer"),
+    titled("Site Reliability Engineer", "site-reliability-engineer"),
+    titled("Sistemista cloud", "cloud-engineer"),
+  ],
+  qa: [titled("QA Engineer", "qa-engineer"), titled("Tester software", "qa-engineer")],
+  design: [
+    titled("Product Designer", "product-designer"),
+    titled("UX/UI Designer", "ux-ui-designer"),
+    titled("Designer di interfacce", "ux-ui-designer"),
+  ],
+  product: [
+    titled("Product Manager", "product-manager"),
+    titled("Senior Product Owner", "product-owner", "senior"),
+  ],
+  it_support: [
+    titled("IT Support Specialist", "it-support-specialist"),
+    titled("Tecnico di assistenza informatica", "it-support-specialist"),
+  ],
+  security: [
+    titled("Security Engineer", "security-engineer"),
+    titled("Analista di sicurezza informatica", "security-analyst"),
+  ],
 };
+const list = (slugs: string) => slugs.split(" ");
+/** What each kind of job may ask for, by the slugs of the curated list. */
+const SKILLS: Record<keyof typeof TITLES, string[]> = {
+  software: list(
+    "typescript javascript react node-js java spring-boot postgresql docker git rest-api microservices unit-testing",
+  ),
+  data: list(
+    "python sql spark airflow dbt snowflake postgresql etl data-modeling power-bi machine-learning kafka",
+  ),
+  devops: list(
+    "kubernetes terraform aws azure linux docker ansible prometheus grafana ci-cd python infrastructure-as-code",
+  ),
+  qa: list(
+    "selenium playwright cypress test-automation manual-testing postman jira sql java ci-cd",
+  ),
+  design: list(
+    "figma prototyping ux-design ui-design ux-research design-systems accessibility wireframing",
+  ),
+  product: list(
+    "jira roadmapping backlog-management user-stories product-discovery sql ab-testing",
+  ),
+  it_support: list(
+    "windows active-directory microsoft-365 technical-support ticketing networking hardware-maintenance",
+  ),
+  security: list(
+    "information-security siem penetration-testing vulnerability-management python iam cloud-security linux",
+  ),
+};
+const FOR_ANYONE = list("agile english italian teamwork problem-solving communication autonomy");
+/** Every so many jobs, one names no skill at all. */
+const NO_SKILLS_EVERY = 10;
+
+const CATEGORY_OF = new Map(
+  parseTaxonomy(SEED).skills.map(({ slug, category }) => [slug, category]),
+);
+const weightOfSlug = (slug: string) => {
+  const category = CATEGORY_OF.get(slug);
+  if (!category) throw new Error(`The seed has no skill "${slug}"`);
+  return weightOf("unspecified", category);
+};
+
 type Place = Pick<
   typeof posting.$inferInsert,
   "workMode" | "eligibleCountries" | "locationText" | "city" | "country"
@@ -117,7 +193,7 @@ export function buildFixtureCatalog({ count, seed, now }: Options) {
     const id = FIRST_ID + n;
     const companyName = pick(COMPANIES);
     const category = pick(Object.keys(TITLES) as (keyof typeof TITLES)[]);
-    const title = pick(TITLES[category]);
+    const { title, role: roleSlug, seniority } = pick(TITLES[category]);
     const place = pick(PLACES);
     const postedAt = new Date(now.getTime() - Math.floor(random() * 30 * 24) * HOUR);
     const nameKey = companyKey(companyName);
@@ -139,6 +215,10 @@ export function buildFixtureCatalog({ count, seed, now }: Options) {
       lastSeenRunId: 0,
       ...seen,
     };
+    const skills =
+      n % NO_SKILLS_EVERY === NO_SKILLS_EVERY - 1
+        ? []
+        : [...SKILLS[category], ...FOR_ANYONE].filter(() => random() < 0.55);
     const otherUrl = `https://remoteok.example/jobs/${id}`;
     return {
       company: { name: companyName, nameKey, createdAt: now },
@@ -160,7 +240,15 @@ export function buildFixtureCatalog({ count, seed, now }: Options) {
         isRemote: false, // the last statement works these two out
         italyEligible: false,
         ...seen,
+        seniority,
+        skillsStatus: "dictionary" as const,
+        skillsContentHash: contentHash,
+        scoringVersion: SCORING_VERSION,
+        taxonomyVersion: SEED.version,
+        ...skillTotals(skills.map(weightOfSlug)),
       },
+      role: roleSlug,
+      skills,
       posting: {
         ...listed,
         id,
@@ -208,6 +296,25 @@ const replaceAllBut = (table: SQLiteTable, kept: string[]) =>
       .map(([key, column]) => [key, sql.raw(`excluded."${column.name}"`)]),
   );
 
+const JOBS_PER_STATEMENT = 200;
+
+/** The skills of the catalog's jobs, in place of those that an older copy gave them. */
+const skillStatements = (db: Db, catalog: FixtureCatalog) =>
+  Array.from({ length: Math.ceil(catalog.length / JOBS_PER_STATEMENT) }, (_, n) => {
+    const jobs = catalog.slice(n * JOBS_PER_STATEMENT, (n + 1) * JOBS_PER_STATEMENT);
+    const rows = jobs.flatMap((row) =>
+      row.skills.map((slug) => ({ jobId: row.job.id, slug, weight: weightOfSlug(slug) })),
+    );
+    return [
+      db.delete(jobSkill).where(inArray(jobSkill.jobId, inList(jobs.map((row) => row.job.id)))),
+      db
+        .insert(jobSkill)
+        .select(
+          sql`select value ->> 'jobId', ${skill.id}, 'unspecified', 'dict', ${skill.labelEn}, value ->> 'weight' from json_each(${JSON.stringify(rows)}) inner join ${skill} on ${skill.slug} = value ->> 'slug' where true`,
+        ),
+    ];
+  }).flat();
+
 /** Writes the catalog, or brings an older copy of it up to date. */
 export function catalogStatements(db: Db, catalog: FixtureCatalog): Statements {
   const companyIdOf = (row: FixtureCatalog[number]) =>
@@ -223,7 +330,13 @@ export function catalogStatements(db: Db, catalog: FixtureCatalog): Statements {
     ...chunksOf(catalog).flatMap((rows) => [
       db
         .insert(job)
-        .values(rows.map((row) => ({ ...row.job, companyId: companyIdOf(row) })))
+        .values(
+          rows.map((row) => ({
+            ...row.job,
+            companyId: companyIdOf(row),
+            roleId: sql<number>`(select ${role.id} from ${role} where ${role.slug} = ${row.role})`,
+          })),
+        )
         .onConflictDoUpdate({
           target: job.id,
           set: replaceAllBut(job, ["id", "representativePostingId"]),
@@ -250,6 +363,7 @@ export function catalogStatements(db: Db, catalog: FixtureCatalog): Statements {
           set: replaceAllBut(postingDescription, ["postingId"]),
         }),
     ]),
+    ...skillStatements(db, catalog),
     ...refreshJobs(
       db,
       sql`(select ${job.id} from ${job} where ${job.id} >= ${FIRST_ID} and ${job.id} < ${FIRST_ID + catalog.length})`,
