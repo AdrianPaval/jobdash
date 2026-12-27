@@ -3,6 +3,8 @@ import type { Clock } from "@jobdash/core";
 import { userAgent } from "./user-agent";
 
 const TIMEOUT_MS = 30_000;
+/** A site refuses (406) when none of these is what it calls its feed. */
+const XML = "application/rss+xml, application/xml, text/xml";
 const FIRST_WAIT_MS = 10_000;
 /** A source that asks for more than this is left until the next run. */
 const LONGEST_WAIT_MS = 15 * 60 * 1000;
@@ -90,7 +92,7 @@ export function createHttp({ clock, appUrl, files, rawKey, takeRequest, send }: 
         throw new Error("not_json");
       }
     },
-    getXml: (url: string) => get(url, { accept: "application/rss+xml", extension: "xml" }),
+    getXml: (url: string) => get(url, { accept: XML, extension: "xml" }),
   };
 }
 

@@ -26,7 +26,14 @@ const feed = (jobs: Partial<typeof JOB>[]) =>
     .join("\r\n")}\r\n</iprogrammatori>\r\n`;
 
 const answerWith = (body: string) => {
-  network.use(msw.get(FEED, () => HttpResponse.text(body)));
+  network.use(
+    msw.get(FEED, ({ request }) =>
+      // As the site does: its feed isn't sent as RSS.
+      request.headers.get("Accept")?.includes("text/xml")
+        ? HttpResponse.text(body, { headers: { "Content-Type": "text/xml" } })
+        : new HttpResponse(null, { status: 406 }),
+    ),
+  );
 };
 /** What the feed makes of one job that differs from the usual one in these fields. */
 const read = (fields: Partial<typeof JOB>) => {
