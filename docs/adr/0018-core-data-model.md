@@ -83,7 +83,7 @@ The annual EUR values are derived once at ingest from a versioned static FX and 
 | classification | `role_id` FK null, `seniority` (intern \| junior \| mid \| senior \| lead \| unknown) |
 | filters (derived from all postings at sync) | `is_remote` INT, `italy_eligible` INT |
 | lifecycle | `first_seen_at`, `last_seen_at`, `closed_at` null, `updated_at` |
-| skills | `skills_status` (pending \| dictionary \| done \| llm_skipped), `skills_content_hash`, `extractor_version` null, `skills_pending_since` |
+| skills | `skills_status` (pending \| dictionary \| done \| llm_skipped), `skills_content_hash`, `taxonomy_version` null (2026-12-27: the one its skills were read with), `extractor_version` null and `skills_pending_since` (both with [#13](https://github.com/AdrianPaval/jobdash/issues/13)) |
 
 Indexes:
 - `(closed_at, first_seen_at DESC)`;
@@ -104,7 +104,7 @@ Rules:
 - **Attribution** is computed when displayed, from the job's postings plus `core/jobs/attribution.ts`. Nothing is stored for it.
 
 **`job_fts`**: an FTS5 virtual table, `rowid = job.id`, columns `title`, `company`, `role_labels` (EN + IT), `skill_labels` (EN + IT). It holds **open jobs only**. The ingest Workflow upserts rows after extraction and deletes them on close. Descriptions are left out. Drizzle doesn't model virtual tables, so it is created in a hand-written SQL migration and queried through a typed raw-SQL helper.
-- **Built 2026-12-27** ([#7](https://github.com/AdrianPaval/jobdash/issues/7)): all four columns exist from the start, because FTS5 can't add one later; the two label columns stay empty until [#10](https://github.com/AdrianPaval/jobdash/issues/10). The tokenizer is `unicode61 remove_diacritics 2` with `+` and `#` as letters, so "C#" and "C++" are words. Each word of a query must start a word of the job. The batch that saves a job indexes it again, and the end of every run repairs the whole index, which covers closed jobs, a rollback and a deploy in between.
+- **Built 2026-12-27** ([#7](https://github.com/AdrianPaval/jobdash/issues/7)): all four columns exist from the start, because FTS5 can't add one later; the two label columns were filled by [#10](https://github.com/AdrianPaval/jobdash/issues/10): `role_labels` holds the role's two labels, and `skill_labels` every name of every skill, aliases included, so that "k8s" and "nodejs" find their jobs. The tokenizer is `unicode61 remove_diacritics 2` with `+` and `#` as letters, so "C#" and "C++" are words. Each word of a query must start a word of the job. The batch that saves a job indexes it again, and the end of every run repairs the whole index, which covers closed jobs, a rollback and a deploy in between.
 
 ### Skills and roles
 
@@ -123,6 +123,7 @@ Unique `(match_key, skill_id)`. Index `(match_key)`.
 
 How a job gets its role and seniority:
 1. The dictionary step matches the title against `role_alias` and parses `seniority` from title keywords.
+   - The longest alias in the title wins, looking first at what stands before a comma or a dash. "Junior/Mid" is the lower level; staff, principal and head count as lead (2026-12-27).
 2. When that misses, the LLM batch also returns `role` and `seniority` (two extra fields in ADR 0017's output schema).
 3. A role that matches nothing becomes an unmapped term.
 
@@ -134,7 +135,9 @@ PK `(job_id, skill_id)`. Index `(skill_id, job_id, weight)`, for insights and sc
 `id`, `kind` (skill | role), `match_key`, `sample_text`, `seen_count`, `example_job_ids` JSON (≤5), `status` (open | mapped | ignored), `resolved_to_id` null, `first_seen_at`, `last_seen_at`.
 Unique `(kind, match_key)`. The admin page shows `open` rows with `seen_count ≥ 3`, with one tab for skills and one for roles.
 
-The taxonomy version (with its ESCO source version) lives in `app_setting`.
+The taxonomy version (with its source versions) lives in `app_setting`, under `taxonomy`.
+
+**Until the LLM step exists** (2026-12-27, [#13](https://github.com/AdrianPaval/jobdash/issues/13)): `dictionary` is a final status, `job_skill` has no `years`, and `unmapped_term` isn't built.
 
 ### Users and access
 

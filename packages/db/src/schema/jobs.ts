@@ -3,6 +3,7 @@ import {
   check,
   index,
   integer,
+  primaryKey,
   real,
   sqliteTable,
   text,
@@ -10,6 +11,7 @@ import {
   type AnySQLiteColumn,
 } from "drizzle-orm/sqlite-core";
 import { oneOf, source } from "./ingest";
+import { role, skill } from "./skills";
 
 /** The kinds of job we keep. Everything else is dropped before it is stored (ADR 0016). */
 export const CATEGORIES = [
@@ -25,6 +27,11 @@ export const CATEGORIES = [
 export const WORK_MODES = ["remote", "hybrid", "onsite", "unknown"] as const;
 export const SALARY_PERIODS = ["year", "month", "day", "hour"] as const;
 export const CLOSE_REASONS = ["expired", "gone_410", "status_closed", "absent", "stale"] as const;
+export const SENIORITIES = ["intern", "junior", "mid", "senior", "lead", "unknown"] as const;
+/** `dictionary` is final for now. The last two wait for the AI step (issue #13). */
+export const SKILLS_STATUSES = ["pending", "dictionary", "done", "llm_skipped"] as const;
+export const IMPORTANCES = ["required", "preferred", "unspecified"] as const;
+export const EXTRACTION_METHODS = ["dict", "llm", "both"] as const;
 
 const time = (name: string) => integer(name, { mode: "timestamp_ms" });
 
@@ -63,6 +70,18 @@ export const job = sqliteTable(
     lastSeenAt: time("last_seen_at").notNull(),
     closedAt: time("closed_at"),
     updatedAt: time("updated_at").notNull(),
+    /** Null when the title names none that we know. */
+    roleId: integer("role_id").references(() => role.id),
+    seniority: text("seniority", { enum: SENIORITIES }).notNull().default("unknown"),
+    skillsStatus: text("skills_status", { enum: SKILLS_STATUSES }).notNull().default("pending"),
+    /** The `content_hash` of the posting that the skills were read from. */
+    skillsContentHash: text("skills_content_hash"),
+    /** The taxonomy and the scoring config they were worked out with. */
+    taxonomyVersion: integer("taxonomy_version"),
+    scoringVersion: integer("scoring_version"),
+    /** Of all its skills, so that a match reads only those it shares with a CV (ADR 0020). */
+    skillWeightTotal: real("skill_weight_total").notNull().default(0),
+    skillCount: integer("skill_count").notNull().default(0),
   },
   (table) => [
     index("job_requisition_key_idx").on(table.requisitionKey),
@@ -72,6 +91,8 @@ export const job = sqliteTable(
       .on(table.postedAt, table.id)
       .where(sql`${table.closedAt} is null`),
     check("job_work_mode_check", oneOf(table.workMode, WORK_MODES)),
+    check("job_seniority_check", oneOf(table.seniority, SENIORITIES)),
+    check("job_skills_status_check", oneOf(table.skillsStatus, SKILLS_STATUSES)),
   ],
 );
 
@@ -146,3 +167,28 @@ export const postingDescription = sqliteTable("posting_description", {
   textPlain: text("text_plain").notNull(),
   contentHash: text("content_hash").notNull(),
 });
+
+/** A skill that a job asks for. */
+export const jobSkill = sqliteTable(
+  "job_skill",
+  {
+    jobId: integer("job_id")
+      .notNull()
+      .references(() => job.id, { onDelete: "cascade" }),
+    skillId: integer("skill_id")
+      .notNull()
+      .references(() => skill.id),
+    importance: text("importance", { enum: IMPORTANCES }).notNull(),
+    method: text("method", { enum: EXTRACTION_METHODS }).notNull(),
+    /** The posting's own words for it. */
+    mention: text("mention").notNull(),
+    weight: real("weight").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.jobId, table.skillId] }),
+    // Holds everything the job match reads (ADR 0020).
+    index("job_skill_skill_id_job_id_weight_idx").on(table.skillId, table.jobId, table.weight),
+    check("job_skill_importance_check", oneOf(table.importance, IMPORTANCES)),
+    check("job_skill_method_check", oneOf(table.method, EXTRACTION_METHODS)),
+  ],
+);
