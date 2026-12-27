@@ -50,11 +50,28 @@
     "dark": "Dark",
     "signOut": "Sign out",
     "signOutFailed": "Signing out failed. Try again.",
-    "signedInAs": "Signed in as {name}"
+    "signedInAs": "Signed in as {name}",
+    "demoData": "Demo data: sample jobs, not real postings"
   },
   "jobs": {
     "emptyTitle": "No jobs yet",
-    "empty": "New jobs will appear here every day."
+    "empty": "New jobs will appear here every day.",
+    "caption": "Open jobs, newest first",
+    "count": "{total, plural, one {# job} other {# jobs}}, newest first",
+    "newestOf": "The newest {shown, number} of {total, number} jobs",
+    "title": "Title",
+    "company": "Company",
+    "where": "Where",
+    "noPlace": "Not stated",
+    "posted": "Posted",
+    "source": "Source:",
+    "apply": "Apply",
+    "newTab": "opens in a new tab",
+    "workMode": {
+      "remote": "Remote",
+      "hybrid": "Hybrid",
+      "onsite": "On-site"
+    }
   },
   "applyNext": {
     "emptyTitle": "Nothing saved yet",
@@ -65,13 +82,17 @@
     "empty": "Your active CV will show how well you match each job, and what you’re missing."
   },
   "admin": {
-    "title": "Owner pages",
-    "emptyTitle": "Nothing to manage yet",
-    "empty": "Sources, invites and users will be managed here."
+    "title": "Owner pages"
   },
   "notFound": {
     "title": "Page not found",
     "text": "This address doesn’t exist, or the page has moved.",
     "home": "Go to the home page"
+  },
+  "ingest": {
+    "title": "Job sources",
+    "about": "New jobs are fetched every day at 03:17 UTC. You can also start a run now. Jobicy is read at most once an hour.",
+    "start": "Start a run",
+    "started": "Run started. New jobs appear in Search within a few minutes."
   }
 }

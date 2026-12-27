@@ -1,5 +1,11 @@
 # @jobdash/ingest
 
-The Worker that will sync job postings. It has no public address: `web` starts its Workflow through a cross-script binding. For now a normal run has one empty step.
+The Worker that syncs job postings, every day at 03:17 UTC in production. It has no public address: `web` starts its Workflow through a cross-script binding. `pnpm ingest:run --env <local|preview|prod>` starts a run by hand.
+
+- `src/run-ingest.ts`: a run's steps. The sources run side by side, and one that fails doesn't stop the others.
+- `src/http.ts`: every request to a source, with the User-Agent, `Retry-After`, the daily budget and a raw copy in R2.
+- `src/adapters/<key>/`: one folder per source. Jobicy is the first.
+
+Only production reads the live sources. Everywhere else a run reads the recorded fixtures, whose names, texts and links are fictional. `pnpm fixtures:record <source> --file <response.json>` makes them.
 
 `src/ai-check/` makes a few real AI calls on fictional postings, on preview only: `pnpm check:ai`, or the "AI check" workflow on GitHub. Preview holds its secrets: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `AI_GATEWAY_URL` and `AI_GATEWAY_TOKEN`.

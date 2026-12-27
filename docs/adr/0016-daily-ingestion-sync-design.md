@@ -82,6 +82,15 @@
 
 ## Consequences
 
+- **Built 2026-12-27** ([#6](https://github.com/AdrianPaval/jobdash/issues/6)):
+  - Only production reads a live source. Every other environment reads the recorded fixtures.
+  - One run at a time. A run still open after an hour counts as dead.
+  - Reading a page and saving it are one step, because a step's result is limited to 1 MB.
+  - Of Jobicy's "Product & Operations", only titles containing "product" are kept: the rest is outside the allowlist.
+  - `eligible_countries` is null when the source doesn't say, which never counts as open to Italy. `[]` still means worldwide.
+  - The list shows the newest posting date first, not the newest first-seen date.
+
 - Exact `NormalizedPosting` fields and table shapes are set in [Decide the core domain model and glossary](../planning/issues/09-domain-model.md).
 - Jooble coverage depends on the query list. Measure it in the first weeks and tune the list.
-- Remotive's public feed may be small (research saw 13 jobs). Checked first in [#6](https://github.com/AdrianPaval/jobdash/issues/6).
+- **Jobicy is built first, Remotive with the other sources in [#8](https://github.com/AdrianPaval/jobdash/issues/8)** (2026-12-27, decided by the owner in [#6](https://github.com/AdrianPaval/jobdash/issues/6)). Remotive's whole public feed held 11 jobs that day (13 on 22 December, 12 on 23 December), about 4 of them inside the category allowlist, the newest 9 days old. One page of Jobicy's feed held 100 jobs published in about 9 hours, 64 of them in the industries that map to the allowlist.
+- **Jobicy's terms, read again on 2026-12-27:** credit Jobicy, link to its job page, and send Apply there too. Data may be kept, but closed jobs must leave the active list. Start at most one pass an hour, page after page, and not at minute 00: a run leaves Jobicy out while its last pass is less than an hour old, whoever starts it. Leaving the 7-day feed doesn't mean closed.

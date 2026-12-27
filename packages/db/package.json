@@ -6,7 +6,8 @@
   "exports": {
     "./client": "./src/client.ts",
     "./schema/auth": "./src/schema/auth.ts",
-    "./schema/ingest": "./src/schema/ingest.ts"
+    "./schema/ingest": "./src/schema/ingest.ts",
+    "./schema/jobs": "./src/schema/jobs.ts"
   },
   "scripts": {
     "generate": "drizzle-kit generate",

@@ -1,6 +1,9 @@
 import { z } from "zod";
 
-const varsSchema = z.object({ APP_ENV: z.enum(["local", "preview", "production"]) });
+const varsSchema = z.object({
+  APP_ENV: z.enum(["local", "preview", "production"]),
+  APP_URL: z.url(),
+});
 
 /** The Worker's bindings, with the plain variables checked. */
 export const parseEnv = (env: Env) => ({ ...env, ...varsSchema.parse(env) });

@@ -1,10 +1,22 @@
 import { env } from "cloudflare:workers";
 import { expect, test } from "vitest";
 import type { UserFacades } from "./facades";
-import { testCore, type IsolationCase, type IsolationMap } from "./testing/index";
+import { makeActor, testCore, type IsolationCase, type IsolationMap } from "./testing/index";
 
 /** Every method of every facade, called by a user who must not see the data. */
-const CASES: IsolationMap<UserFacades> = {};
+const CASES: IsolationMap<UserFacades> = {
+  jobs: {
+    // Jobs belong to nobody: everyone sees the same ones, and nothing about who else looked.
+    list: async (world) => {
+      const [guest, member] = [await makeActor(world), await makeActor(world, "member")];
+      const [forGuest, forMember] = await Promise.all(
+        [guest, member].map((actor) => world.core.as(actor).jobs.list()),
+      );
+      expect(forGuest).toEqual(forMember);
+      expect(JSON.stringify(forGuest)).not.toContain(member.userId);
+    },
+  },
+};
 
 type Cases = { [name: string]: IsolationCase | Cases };
 function runAll(cases: Cases, path: string[] = []) {

@@ -220,4 +220,9 @@ Details and sources: [research for build 0.3](../planning/research/build-0.3-tes
 - **Better Auth's hashing, its Drizzle adapter and `testUtils()` work in the workerd pool.** The auth tests stay in the Node project, next to the code in `apps/web`.
 - **`pageExtensions` keeps the test route out of a normal build:** `route.e2e.ts` is a route only when `E2E=1`. It also answers 404 unless `APP_ENV` is `local`.
 - The journeys meet the real sign-in rate limit. A journey that needs many sign-ins uses `signInAs`; the limit is never loosened for tests.
-- **Not here yet:** `buildFixtureCatalog`, `db:seed`, `@msw/cloudflare` and the first adapter fixtures come with issue 1.2. So does the preview smoke's sign-in as the seeded owner and guest: until then the browser smoke checks the sign-in page, a refused password and the security policy, and `pnpm smoke` checks the headers. The coverage summary is in the CI job summary; the README badge is not built. The matching map for owner-only facades comes with the first of them.
+- **Built 2026-12-27:** `buildFixtureCatalog`, `db:seed`, `fixtures:record`, `@msw/cloudflare` and Jobicy's fixtures.
+  - The catalog holds companies, jobs and postings. `job_skill` and FTS rows join it with their tables.
+  - `db:seed` writes only the catalog, over fixed ids, so running it again moves the dates up to today and never touches the preview's owner. It refuses production.
+  - `fixtures:record` works from a saved response or a raw copy in R2, never from the source. It writes nothing if real text is left, or if the source has a field it doesn't know.
+  - Two journeys cover the list: with the catalog, and after a run that the owner starts, which reads the recorded fixtures.
+- **Not here yet:** the preview smoke's sign-in as a seeded owner and guest. Until then the browser smoke checks the sign-in page, a refused password and the security policy, and `pnpm smoke` checks the headers. The coverage summary is in the CI job summary; the README badge is not built. The matching map for owner-only facades comes with the first of them.

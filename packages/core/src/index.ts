@@ -13,4 +13,11 @@ export { createCore, type Core, type Deps } from "./create-core";
 export type { UserFacades } from "./facades";
 export type { Health } from "./health/index";
 export { randomIds, type Ids } from "./ids";
+export {
+  eligibleCountriesIn,
+  normalizedPostingSchema,
+  type Category,
+  type NormalizedPosting,
+} from "./ingest/index";
+export type { JobList, JobRow } from "./jobs/index";
 export { fail, ok, type Result } from "./result";

@@ -1,5 +1,6 @@
 /** For tests only, in every tier. Lint refuses it anywhere else. */
-export { makeActor, makeUser } from "./factories";
+export { buildFixtureCatalog, catalogSql, catalogStatements, type FixtureCatalog } from "./catalog";
+export { makeActor, makePosting, makeUser } from "./factories";
 export { sequentialIds, steppingClock } from "./fakes";
 export type { IsolationCase, IsolationMap } from "./isolation";
 export { testCore, type TestCore } from "./test-core";

@@ -6,6 +6,7 @@ declare global {
     interface Env {
       DB: D1Database;
       FILES: R2Bucket;
+      INGEST: Workflow;
       TEST_MIGRATIONS: D1Migration[];
     }
   }

@@ -35,6 +35,7 @@ const REFUSED: [string, string, string][] = [
   ["every table at once in core", CORE, "@jobdash/db/schema"],
   ["another module's user data", JOBS, "@jobdash/db/schema/cv"],
   ["sessions and passwords outside access", JOBS, "@jobdash/db/schema/auth"],
+  ["the shared jobs in another module", CV, "@jobdash/db/schema/jobs"],
   ["tables nobody owns yet", JOBS, "@jobdash/db/schema/brand-new"],
   ["another workspace through @/", ROUTE, "@/../../../packages/db/src/schema/auth"],
   ["core's test helpers by path", "packages/core/src/create-core.ts", "./testing/index"],
@@ -56,6 +57,8 @@ for (const [what, file, specifier] of REFUSED) {
 }
 
 const ALLOWED: [string, string, string][] = [
+  ["the shared jobs in their module", JOBS, "@jobdash/db/schema/jobs"],
+  ["the shared jobs in ingest", "packages/core/src/ingest/runs.ts", "@jobdash/db/schema/jobs"],
   ["core in an app", ROUTE, "@jobdash/core"],
   ["core's schemas in an app", WORKFLOW, "@jobdash/core/schemas"],
   ["the database client factory in an app", ROUTE, "@jobdash/db/client"],

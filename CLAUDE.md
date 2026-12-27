@@ -21,7 +21,7 @@ A job-search dashboard on Cloudflare: Next.js 16 through OpenNext (`apps/web`) a
 - Create clients per request: a Worker can't share I/O between requests.
 - Migrations only expand; a drop or rename waits for a later deploy (ADR 0012).
 - Every auth request goes through `handleAuthRequest`, and pages ask `requireSignedIn()` who is signed in. Better Auth's own errors hold emails and tokens: log them only through `safe-log.ts`.
-- Texts live in `apps/web/messages/`. A client component's group must be listed in `app/layout.tsx`. No Zod in client components (ADR 0015).
+- Texts live in `apps/web/messages/`. A client component's group must be listed in `app/layout.tsx`, which every visitor receives; an owner page gives its own group to a provider around the component. No Zod in client components (ADR 0015).
 - Colours, sizes and corners come from the tokens in `app/globals.css`: Tailwind's own are off.
 - An admin page calls `requireOwner()` in the page and in `generateMetadata`, not only in the layout.
 - The displayed name lives in `apps/web/src/brand.ts`, the public address in `APP_URL` in `apps/web/wrangler.jsonc`.
@@ -29,7 +29,7 @@ A job-search dashboard on Cloudflare: Next.js 16 through OpenNext (`apps/web`) a
 
 ## Commands
 
-`pnpm dev`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm i18n:check`; one test file: `pnpm test <part of its path>`; one tier: `pnpm test --project workerd|component|node`. Browser tests need `pnpm exec playwright install chromium` once. Journeys: `pnpm e2e:build`, then `pnpm e2e` (Linux or WSL). After a schema change: `pnpm db:generate --name <what_changed>`, then `pnpm db:migrate:local`. `pnpm db:bootstrap-owner --env local` creates the owner.
+`pnpm dev`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm i18n:check`; one test file: `pnpm test <part of its path>`; one tier: `pnpm test --project workerd|component|node`. Browser tests need `pnpm exec playwright install chromium` once. Journeys: `pnpm e2e:build`, then `pnpm e2e` (Linux or WSL). After a schema change: `pnpm db:generate --name <what_changed>`, then `pnpm db:migrate:local`. `pnpm db:bootstrap-owner --env local` creates the owner, `pnpm db:seed --env local` 300 fictional jobs. `pnpm ingest:run --env local` starts a run (needs `pnpm dev`).
 
 ## Tests
 
@@ -40,7 +40,7 @@ Confirm a ticket's seams with the owner, then write the test first. Tests sit ne
 - `apps/web/src/server`, `scripts`, `eslint-rules`, `*.test.ts`: Node.
 - `apps/web/e2e/journeys`, `*.spec.ts`: the built app, in English and Italian. Import `test` from `e2e/fixtures.ts`: it fails on a CSP violation or a request to the internet. `signInAs(role)` skips the sign-in pages.
 
-In the workerd tier, create rows with the factories and assert only on those; never `reset()`. Mock only `clock`, `ids`, the AI models, and `fetch` through MSW. Every facade method needs a case in `packages/core/src/isolation.test.ts`, or the type check fails.
+In the workerd tier, create rows with the factories and assert only on those; never `reset()`. Outside production a run reads `apps/ingest/src/adapters/<source>/fixtures/`, never the live source; `pnpm fixtures:record` makes them. Mock only `clock`, `ids`, the AI models, and `fetch` through MSW. Every facade method needs a case in `packages/core/src/isolation.test.ts`, or the type check fails.
 
 `*.e2e.ts` files are routes only in an `E2E=1` build. `pnpm check:bundle` proves that the deployed build has none.
 

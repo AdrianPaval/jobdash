@@ -20,6 +20,13 @@ export function AppShell({ theme, children }: { theme: Theme; children: ReactNod
       </a>
       <Rail theme={theme} />
       <TopBar />
+      {/* Before the content, as the rail is: by keyboard it would otherwise come after every job. */}
+      <nav
+        aria-label={t("mainNavigation")}
+        className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-sheet pb-[env(safe-area-inset-bottom)] md:hidden"
+      >
+        <TabItems />
+      </nav>
       <main
         id="content"
         tabIndex={-1}
@@ -27,12 +34,6 @@ export function AppShell({ theme, children }: { theme: Theme; children: ReactNod
       >
         {children}
       </main>
-      <nav
-        aria-label={t("mainNavigation")}
-        className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-sheet pb-[env(safe-area-inset-bottom)] md:hidden"
-      >
-        <TabItems />
-      </nav>
     </div>
   );
 }

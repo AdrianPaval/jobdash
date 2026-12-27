@@ -4,6 +4,7 @@ import type { Clock } from "./clock";
 import { createFacades } from "./facades";
 import { checkHealth } from "./health/index";
 import type { Ids } from "./ids";
+import { createIngest } from "./ingest/index";
 
 export type Deps = { db: Db; files: R2Bucket; clock: Clock; ids: Ids };
 
@@ -15,6 +16,7 @@ export function createCore(deps: Deps) {
     /** For the ingest Worker, scripts and `/api/health`, which have no user. */
     system: () => ({
       health: () => checkHealth(deps),
+      ingest: createIngest(deps),
     }),
   };
 }

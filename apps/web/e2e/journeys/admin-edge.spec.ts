@@ -26,7 +26,7 @@ for (const role of ["user", "member", undefined] as const) {
     await expectNothingCutOff(page);
     expect(await look(page, "/admin")).toEqual(missing);
     // Nor does the page's own text travel along unseen.
-    expect(await page.content()).not.toContain(messages.admin.empty);
+    expect(await page.content()).not.toContain(messages.ingest.about);
   });
 }
 
@@ -34,7 +34,7 @@ test("the owner sees it", async ({ page, signInAs, messages }) => {
   await signInAs("admin");
   const { status, text } = await look(page, "/admin");
   expect(status).toBe(200);
-  expect(text).toContain(messages.admin.empty);
+  expect(text).toContain(messages.ingest.about);
   await expectAccessible(page);
   await expectNothingCutOff(page);
 });

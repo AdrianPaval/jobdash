@@ -9,7 +9,13 @@
   "workers_dev": false,
   "preview_urls": false,
   "observability": { "enabled": true },
-  "vars": { "APP_ENV": "production" },
+  // Every day at 03:17 UTC. Preview has none, and must say so: it would inherit this one.
+  "triggers": { "crons": ["17 3 * * *"] },
+  "vars": {
+    "APP_ENV": "production",
+    // Sources see it in the User-Agent. The same address as in apps/web/wrangler.jsonc.
+    "APP_URL": "https://jobdash-web.jobdash-app.workers.dev",
+  },
   "d1_databases": [
     {
       "binding": "DB",
@@ -23,7 +29,11 @@
   "env": {
     "preview": {
       "name": "jobdash-ingest-preview",
-      "vars": { "APP_ENV": "preview" },
+      "triggers": { "crons": [] },
+      "vars": {
+        "APP_ENV": "preview",
+        "APP_URL": "https://jobdash-web.jobdash-app.workers.dev",
+      },
       "d1_databases": [
         {
           "binding": "DB",

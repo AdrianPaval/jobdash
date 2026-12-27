@@ -50,11 +50,28 @@
     "dark": "Scuro",
     "signOut": "Esci",
     "signOutFailed": "Uscita non riuscita. Riprova.",
-    "signedInAs": "Accesso effettuato come {name}"
+    "signedInAs": "Accesso effettuato come {name}",
+    "demoData": "Dati dimostrativi: annunci di esempio, non reali"
   },
   "jobs": {
     "emptyTitle": "Ancora nessun annuncio",
-    "empty": "Ogni giorno troverai qui i nuovi annunci."
+    "empty": "Ogni giorno troverai qui i nuovi annunci.",
+    "caption": "Annunci aperti, dal più recente",
+    "count": "{total, plural, one {# annuncio} other {# annunci}}, dal più recente",
+    "newestOf": "I {shown, number} annunci più recenti su {total, number}",
+    "title": "Titolo",
+    "company": "Azienda",
+    "where": "Dove",
+    "noPlace": "Non indicato",
+    "posted": "Pubblicato",
+    "source": "Fonte:",
+    "apply": "Candidati",
+    "newTab": "si apre in una nuova scheda",
+    "workMode": {
+      "remote": "Da remoto",
+      "hybrid": "Ibrido",
+      "onsite": "In sede"
+    }
   },
   "applyNext": {
     "emptyTitle": "Ancora nessun annuncio salvato",
@@ -65,13 +82,17 @@
     "empty": "Il CV attivo mostrerà quanto corrispondi a ogni annuncio e che cosa ti manca."
   },
   "admin": {
-    "title": "Pagine del proprietario",
-    "emptyTitle": "Ancora niente da gestire",
-    "empty": "Qui si gestiranno fonti, inviti e utenti."
+    "title": "Pagine del proprietario"
   },
   "notFound": {
     "title": "Pagina non trovata",
     "text": "Questo indirizzo non esiste, oppure la pagina è stata spostata.",
     "home": "Vai alla pagina iniziale"
+  },
+  "ingest": {
+    "title": "Fonti degli annunci",
+    "about": "I nuovi annunci arrivano ogni giorno alle 03:17 UTC. Puoi anche avviare subito un aggiornamento. Jobicy viene letto al massimo una volta all’ora.",
+    "start": "Avvia un aggiornamento",
+    "started": "Aggiornamento avviato. I nuovi annunci compaiono in Cerca entro pochi minuti."
   }
 }

@@ -76,7 +76,7 @@ Every injected seam has two adapters (production and test); nothing else gets a 
   - `config/companies.ts`: the owner-kept ATS company list (0019).
 - **Adapter interface:**
   ```ts
-  { key, attribution, limits, requiresPermission?,
+  { key, limits, requiresPermission?, recorded,
     fetchPage(cursor, http): Promise<{ postings: NormalizedPosting[], invalid: number,
                                        closures: ExplicitClosure[], next: Cursor | null }> }
   ```
@@ -195,3 +195,4 @@ messages/en.json, messages/it.json
     - The build already refuses classes, plain constants, re-exports, `export *` and sync functions.
     - It accepts function and arrow exports, lists and renames, defaults, destructuring, `export let`, and functions with their own `"use server"`. The rule refuses all of these unless the export is `const name = defineAction(…)`.
 - **Built 2026-12-26:** `Deps` holds `db`, `files`, `clock` and `ids`. `limiter` and `models` join it with the first AI ticket. `core.as(actor)` returns no facades until issue 1.2.
+- **Built 2026-12-27:** `core.as(actor).jobs.list()` and `core.system().ingest`. A source's credit (name, link, `rel`) lives in `core/jobs/credits.ts` and not with its adapter, because `web` displays it and adapters never enter the `web` bundle. An adapter also has `recorded(url)`: what its source answers outside production.

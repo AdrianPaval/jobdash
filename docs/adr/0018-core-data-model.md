@@ -43,10 +43,10 @@ The vocabulary: a **posting** is one source's record. A **job** is the canonical
 | `request_day` TEXT, `request_count` INT | daily request budget (Jooble stops at 90) |
 
 **`ingest_run`**: one row per Workflow run, kept 1 year.
-`id`, `trigger` (cron | manual), `status` (running | ok | partial | failed), `started_at`, `finished_at`.
+`id`, `instance_id` UNIQUE (the Workflow instance, so a repeated first step finds its run; 2026-12-27), `trigger` (cron | manual), `status` (running | ok | partial | failed), `started_at`, `finished_at`.
 
 **`source_run`**: one row per source per run.
-`id`, `ingest_run_id` FK, `source_key` FK, `status` (ok | degraded | failed), `fetched`, `new`, `updated`, `closed`, `reopened`, `invalid`, `errors`, `duration_ms`.
+`id`, `ingest_run_id` FK, `source_key` FK, `status` (ok | degraded | failed), `fetched`, `new`, `updated`, `closed`, `reopened`, `invalid`, `problem` (a short code, never text from the source; 2026-12-27, was `errors`), `duration_ms`.
 Unique `(ingest_run_id, source_key)`. Index `(source_key, id DESC)` for the admin page and for counting consecutive `ok` runs.
 
 **`company`**
@@ -57,7 +57,7 @@ Unique `(ingest_run_id, source_key)`. Index `(source_key, id DESC)` for the admi
 |---|---|
 | identity | `id`, `source_key` FK, `source_id`, `job_id` FK (not null), `company_id` FK |
 | content | `title`, `category` (allowlist value), `url`, `apply_url`, `content_hash`, `has_full_description` |
-| location | `work_mode` (remote \| hybrid \| onsite \| unknown), `eligible_countries` JSON (ISO-3166 alpha-2; `[]` = worldwide), `location_text`, `city` null, `country` null |
+| location | `work_mode` (remote \| hybrid \| onsite \| unknown), `eligible_countries` JSON (ISO-3166 alpha-2; `[]` = worldwide, null = the source doesn't say), `location_text`, `city` null, `country` null |
 | salary | `salary_min`, `salary_max`, `salary_currency`, `salary_period` (year \| month \| day \| hour), `salary_text`, `salary_annual_eur_min`, `salary_annual_eur_max`, `salary_config_version`, all null when unknown |
 | lifecycle | `posted_at`, `expires_at` null, `first_seen_at`, `last_seen_at`, `last_seen_run_id`, `missed_ok_runs`, `closed_at` null, `close_reason` null (expired \| gone_410 \| status_closed \| absent \| stale), `reopened_count`, `updated_at` |
 

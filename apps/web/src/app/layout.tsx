@@ -20,7 +20,7 @@ export const metadata: Metadata = { title: { default: APP_NAME, template: `%s ·
 export const viewport: Viewport = { viewportFit: "cover" };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  const [locale, theme, { shell, signIn }] = await Promise.all([
+  const [locale, theme, { errors, shell, signIn }] = await Promise.all([
     getLocale(),
     getTheme(),
     getMessages(),
@@ -33,7 +33,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     >
       <body>
         {/* Every visitor can read these, signed out too: only what client components use. */}
-        <NextIntlClientProvider messages={{ shell, signIn }}>{children}</NextIntlClientProvider>
+        <NextIntlClientProvider messages={{ errors, shell, signIn }}>
+          {children}
+        </NextIntlClientProvider>
       </body>
     </html>
   );
