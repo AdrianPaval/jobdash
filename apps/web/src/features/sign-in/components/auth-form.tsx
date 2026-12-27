@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { Button } from "@/ui/button";
 
 const never = () => () => undefined;
 /** False in the server's HTML, true once the page's script runs. */
@@ -37,18 +38,21 @@ export function AuthForm({ submitLabel, onSubmit, failedMessage, children }: Pro
     // password out of the address.
     <form
       method="post"
+      className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         void submit(new FormData(event.currentTarget));
       }}
     >
       {children}
-      {error && <p role="alert">{error}</p>}
-      <p>
-        <button type="submit" disabled={pending || !ready}>
-          {submitLabel}
-        </button>
-      </p>
+      {error && (
+        <p role="alert" className="font-semibold">
+          {error}
+        </p>
+      )}
+      <Button type="submit" variant="ink" disabled={pending || !ready} className="self-start">
+        {submitLabel}
+      </Button>
     </form>
   );
 }

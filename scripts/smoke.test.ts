@@ -43,7 +43,7 @@ test("passes on a healthy site", async () => {
 });
 
 for (const status of [404, 500, 302]) {
-  test(`fails when the home page answers ${status}`, async () => {
+  test(`fails when the sign-in page answers ${status}`, async () => {
     const { code, output } = await smoke((request, response) => {
       response.statusCode = status;
       if (status === 302) response.setHeader("Location", "/elsewhere");
@@ -51,7 +51,7 @@ for (const status of [404, 500, 302]) {
       site()(request, response);
     });
     expect(code, output).toBe(1);
-    expect(output).toMatch(new RegExp(`/: expected 200, got ${status}`));
+    expect(output).toMatch(new RegExp(`/sign-in: expected 200, got ${status}`));
   });
 }
 
@@ -103,7 +103,7 @@ test("fails when the site has the test-only sign-in route", async () => {
 test("fails when the site can't be reached", async () => {
   const { code, output } = await smoke((request) => request.socket.destroy());
   expect(code, output).toBe(1);
-  expect(output).toMatch(/\/: no answer/);
+  expect(output).toMatch(/\/sign-in: no answer/);
 });
 
 test("passes when a new deploy recovers within the allowed attempts", async () => {

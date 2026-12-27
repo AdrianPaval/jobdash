@@ -4,8 +4,8 @@ import { hashPassword } from "better-auth/crypto";
 import { createTestHarness } from "wrangler";
 import { network, refusedRequests } from "../../../testing/no-internet";
 import { addUser, PASSWORD } from "../src/server/auth/testing/accounts";
-import { signInMessages, type Messages } from "../src/features/sign-in/messages";
 import { watchCsp } from "./checks";
+import { messages, type Messages } from "./messages";
 
 type App = { url: string; DB: D1Database };
 
@@ -53,7 +53,7 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
 
   baseURL: async ({ app }, use) => use(app.url),
 
-  messages: async ({ locale }, use) => use(signInMessages[locale?.startsWith("it") ? "it" : "en"]),
+  messages: async ({ locale }, use) => use(messages[locale?.startsWith("it") ? "it" : "en"]),
 
   signInAs: async ({ page, app }, use) => {
     await use(async (role) => {

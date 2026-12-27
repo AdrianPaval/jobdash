@@ -1,20 +1,18 @@
-import { APP_NAME } from "@/brand";
-import { SignOutButton } from "@/features/sign-in/components/sign-out-button";
-import { signInMessages } from "@/features/sign-in/messages";
-import { requireSignedIn } from "@/server/auth/get-auth";
-import { getLocale } from "@/server/locale";
+import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
+import { EmptyState } from "@/features/shell/components/empty-state";
+import { PageHeader } from "@/features/shell/components/page-header";
+
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslations("shell"))("search") };
+}
 
 export default async function JobsPage() {
-  const [user, locale] = await Promise.all([requireSignedIn(), getLocale()]);
-  const messages = signInMessages[locale];
+  const t = await getTranslations();
   return (
-    <main lang={locale}>
-      <h1>{APP_NAME}</h1>
-      <p>
-        {messages.signedInAs} {user.name}.
-      </p>
-      <p>{messages.jobsLater}</p>
-      <SignOutButton messages={messages} />
-    </main>
+    <>
+      <PageHeader title={t("shell.search")} />
+      <EmptyState title={t("jobs.emptyTitle")} text={t("jobs.empty")} />
+    </>
   );
 }

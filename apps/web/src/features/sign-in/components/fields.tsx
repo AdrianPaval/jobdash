@@ -1,30 +1,31 @@
-import type { Messages } from "../messages";
+import { useTranslations } from "next-intl";
+import { Field } from "@/ui/field";
 
-export function CodeField({ messages }: { messages: Messages }) {
+export function CodeField({ autoFocus = false }: { autoFocus?: boolean }) {
+  const t = useTranslations("signIn");
   return (
-    <p>
-      <label>
-        {messages.code}{" "}
-        <input
-          name="code"
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          pattern="[0-9]{6}"
-          maxLength={6}
-          required
-        />
-      </label>
-    </p>
+    <Field
+      label={t("code")}
+      name="code"
+      inputMode="numeric"
+      autoComplete="one-time-code"
+      pattern="[0-9]{6}"
+      maxLength={6}
+      required
+      autoFocus={autoFocus}
+    />
   );
 }
 
-export function PasswordField({ messages }: { messages: Messages }) {
+export function PasswordField() {
+  const t = useTranslations("signIn");
   return (
-    <p>
-      <label>
-        {messages.password}{" "}
-        <input name="password" type="password" autoComplete="current-password" required />
-      </label>
-    </p>
+    <Field
+      label={t("password")}
+      name="password"
+      type="password"
+      autoComplete="current-password"
+      required
+    />
   );
 }
