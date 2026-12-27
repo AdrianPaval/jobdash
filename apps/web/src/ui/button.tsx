@@ -33,16 +33,13 @@ export function Button({
   );
 }
 
+type LinkLook = { size?: keyof typeof SIZES | undefined; className?: string | undefined };
+
+/** The look of a secondary button, for a link of another kind. */
+export const buttonClass = ({ size = "normal", className = "" }: LinkLook = {}) =>
+  `${SHAPE} border-line bg-sheet text-ink hover:bg-hover ${SIZES[size]} ${className}`;
+
 /** A link that looks like a secondary button, for what opens another page. */
-export function ButtonLink({
-  size = "normal",
-  className = "",
-  ...props
-}: ComponentProps<"a"> & { size?: keyof typeof SIZES }) {
-  return (
-    <a
-      className={`${SHAPE} border-line bg-sheet text-ink hover:bg-hover ${SIZES[size]} ${className}`}
-      {...props}
-    />
-  );
+export function ButtonLink({ size, className, ...props }: ComponentProps<"a"> & LinkLook) {
+  return <a className={buttonClass({ size, className })} {...props} />;
 }

@@ -100,6 +100,7 @@ Rules:
 - **Attribution** is computed when displayed, from the job's postings plus `core/jobs/attribution.ts`. Nothing is stored for it.
 
 **`job_fts`**: an FTS5 virtual table, `rowid = job.id`, columns `title`, `company`, `role_labels` (EN + IT), `skill_labels` (EN + IT). It holds **open jobs only**. The ingest Workflow upserts rows after extraction and deletes them on close. Descriptions are left out. Drizzle doesn't model virtual tables, so it is created in a hand-written SQL migration and queried through a typed raw-SQL helper.
+- **Built 2026-12-27** ([#7](https://github.com/AdrianPaval/jobdash/issues/7)): all four columns exist from the start, because FTS5 can't add one later; the two label columns stay empty until [#10](https://github.com/AdrianPaval/jobdash/issues/10). The tokenizer is `unicode61 remove_diacritics 2` with `+` and `#` as letters, so "C#" and "C++" are words. Each word of a query must start a word of the job. The batch that saves a job indexes it again, and the end of every run repairs the whole index, which covers closed jobs, a rollback and a deploy in between.
 
 ### Skills and roles
 

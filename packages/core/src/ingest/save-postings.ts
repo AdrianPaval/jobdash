@@ -4,6 +4,7 @@ import { company, job, posting, postingDescription } from "@jobdash/db/schema/jo
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { Deps } from "../create-core";
+import { indexJobs } from "../jobs/search-index";
 import { hashOf, plainText, sanitizeDescription } from "./description";
 import { scopesOf } from "./location";
 import { companyKey, requisitionKeyOf } from "./matchable";
@@ -100,6 +101,13 @@ async function saveBatch(db: Db, run: Run, items: Prepared[]) {
     return same && item.company.nameKey === row.nameKey ? [] : [{ item, known: row.posting }];
   });
 
+  const touched = [...added, ...changed.map(({ item }) => item)].map(
+    (item) => item.posting.sourceId,
+  );
+  const touchedJobs = sql`(select ${posting.jobId} from ${posting} where ${and(
+    eq(posting.sourceKey, run.sourceKey),
+    inArray(posting.sourceId, inList(touched)),
+  )})`;
   await db.batch([
     db
       .insert(company)
@@ -115,6 +123,7 @@ async function saveBatch(db: Db, run: Run, items: Prepared[]) {
       .update(job)
       .set({ lastSeenAt: run.seenAt })
       .where(inArray(job.id, inList(known.map((row) => row.posting.jobId)))),
+    ...(touched.length > 0 ? indexJobs(db, touchedJobs) : []),
   ]);
   return { new: added.length, updated: changed.length };
 }

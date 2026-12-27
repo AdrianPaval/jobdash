@@ -47,6 +47,8 @@
   --color-ink-900: #142a72;
   --color-outage-wash: light-dark(rgb(86 97 119 / 0.12), rgb(154 166 189 / 0.13));
 
+  --color-scrim: light-dark(rgb(20 26 38 / 0.35), rgb(0 0 0 / 0.55));
+
   --font-display: var(--font-titillium), var(--font-source-sans), sans-serif;
   --font-ui: var(--font-source-sans), system-ui, sans-serif;
 
@@ -123,4 +125,50 @@
   --color-focus: light-dark(#ffffff, #ffcb05);
   background: var(--color-rail);
   color: var(--color-rail-text);
+}
+
+/* A job's description: the few tags that `sanitizeDescription` keeps. */
+@utility description {
+  overflow-wrap: anywhere;
+  & :is(p, ul, ol, blockquote, pre, table) {
+    margin-block: 0.6em;
+  }
+  & :is(h3, h4, h5, h6) {
+    margin-block: 1.1em 0.3em;
+    font-weight: 700;
+  }
+  & ul {
+    list-style: disc;
+  }
+  & ol {
+    list-style: decimal;
+  }
+  & :is(ul, ol) {
+    padding-inline-start: 1.3em;
+  }
+  & a {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  & :is(blockquote, td, th) {
+    padding-inline: 0.6em;
+  }
+  & pre {
+    white-space: pre-wrap;
+  }
+  & > :first-child {
+    margin-top: 0;
+  }
+}
+
+/* The sheet comes in from the right. Nothing moves for who prefers less motion. */
+@utility sheet-slide {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: sheet-slide 220ms ease-out;
+  }
+}
+@keyframes sheet-slide {
+  from {
+    transform: translateX(100%);
+  }
 }

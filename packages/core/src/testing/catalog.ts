@@ -4,8 +4,10 @@ import { company, job, posting, postingDescription } from "@jobdash/db/schema/jo
 import { and, getTableColumns, gte, lt, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { SQLiteSyncDialect, type SQLiteTable } from "drizzle-orm/sqlite-core";
+import { plainText, sanitizeDescription } from "../ingest/description";
 import { scopesOf } from "../ingest/location";
 import { companyKey, requisitionKeyOf } from "../ingest/matchable";
+import { indexJobs } from "../jobs/search-index";
 
 /** Fixed ids, so writing the catalog again updates it. Rows that a run adds later come after them. */
 const FIRST_ID = 1_000_000;
@@ -67,6 +69,27 @@ const PLACES: Place[] = [
   { workMode: "unknown", eligibleCountries: null, locationText: null },
 ];
 
+const PARAGRAPH =
+  "<p>The work is quiet and the tide tables are always up to date. We meet once a day, for ten minutes, " +
+  "and write the rest down so that nobody has to ask twice.</p>";
+
+/**
+ * Long enough to scroll, with the formatting that real ones have, and with what must be taken out.
+ * On one line, because `D1Database.exec` takes a statement per line.
+ */
+const descriptionOf = (companyName: string) =>
+  sanitizeDescription(
+    [
+      `<p><strong>${companyName}</strong> is looking for a colleague. This job is made up.</p>`,
+      `<script>document.title = "hacked"</script><img src="x" onerror="document.title = 'hacked'">`,
+      "<h2>What you will do</h2><ul><li>Keep the harbour lights on, and write down how.</li>",
+      "<li>Review the work of others with care.</li></ul>",
+      PARAGRAPH.repeat(6),
+      "<h2>What we offer</h2><ol><li>A desk with a view of a lighthouse.</li><li>Time to learn.</li></ol>",
+      '<p>Read more on <a href="https://jobicy.example/about">our page</a>.</p>',
+    ].join(""),
+  );
+
 /** Numbers from 0 to 1 that are the same for the same seed (mulberry32). */
 function randomFrom(seed: number) {
   let state = seed;
@@ -99,7 +122,7 @@ export function buildFixtureCatalog({ count, seed, now }: Options) {
     const seen = { firstSeenAt: postedAt, lastSeenAt: now, updatedAt: postedAt };
     const url = `https://jobicy.example/jobs/${id}`;
     const contentHash = `catalog-${id}`;
-    const text = `${companyName} is looking for a colleague. This job is made up.`;
+    const html = descriptionOf(companyName);
     return {
       company: { name: companyName, nameKey, createdAt: now },
       job: {
@@ -131,8 +154,8 @@ export function buildFixtureCatalog({ count, seed, now }: Options) {
       },
       description: {
         postingId: id,
-        htmlSanitized: `<p>${text}</p>`,
-        textPlain: text,
+        htmlSanitized: html,
+        textPlain: plainText(html).replaceAll("\n", " "),
         contentHash,
       },
     };
@@ -162,8 +185,12 @@ export function catalogStatements(db: Db, catalog: FixtureCatalog): Statements {
   const companyIdOf = (row: FixtureCatalog[number]) =>
     sql<number>`(select ${company.id} from ${company} where ${company.nameKey} = ${row.company.nameKey})`;
   const companies = [...new Map(catalog.map((row) => [row.company.nameKey, row.company])).values()];
+  const lastOkRunAt = new Date(Math.max(...catalog.map((row) => row.job.lastSeenAt.getTime())));
   return [
-    db.insert(source).values({ key: "jobicy", adapter: "jobicy" }).onConflictDoNothing(),
+    db
+      .insert(source)
+      .values({ key: "jobicy", adapter: "jobicy", lastOkRunAt })
+      .onConflictDoUpdate({ target: source.key, set: { lastOkRunAt } }),
     ...chunksOf(companies).map((rows) => db.insert(company).values(rows).onConflictDoNothing()),
     ...chunksOf(catalog).flatMap((rows) => [
       db
@@ -190,6 +217,7 @@ export function catalogStatements(db: Db, catalog: FixtureCatalog): Statements {
       .update(job)
       .set({ representativePostingId: sql`${job.id}` })
       .where(and(gte(job.id, FIRST_ID), lt(job.id, FIRST_ID + catalog.length))),
+    ...indexJobs(db, sql`(select ${job.id} from ${job} where ${job.id} >= ${FIRST_ID})`),
   ];
 }
 

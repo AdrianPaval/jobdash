@@ -221,7 +221,7 @@ Details and sources: [research for build 0.3](../planning/research/build-0.3-tes
 - **`pageExtensions` keeps the test route out of a normal build:** `route.e2e.ts` is a route only when `E2E=1`. It also answers 404 unless `APP_ENV` is `local`.
 - The journeys meet the real sign-in rate limit. A journey that needs many sign-ins uses `signInAs`; the limit is never loosened for tests.
 - **Built 2026-12-27:** `buildFixtureCatalog`, `db:seed`, `fixtures:record`, `@msw/cloudflare` and Jobicy's fixtures.
-  - The catalog holds companies, jobs and postings. `job_skill` and FTS rows join it with their tables.
+  - The catalog holds companies, jobs, postings and FTS rows. `job_skill` rows join it with their table.
   - `db:seed` writes only the catalog, over fixed ids, so running it again moves the dates up to today and never touches the preview's owner. It refuses production.
   - `fixtures:record` works from a saved response or a raw copy in R2, never from the source. It writes nothing if real text is left, or if the source has a field it doesn't know.
   - Two journeys cover the list: with the catalog, and after a run that the owner starts, which reads the recorded fixtures.

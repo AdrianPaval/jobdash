@@ -3,5 +3,6 @@ export { buildFixtureCatalog, catalogSql, catalogStatements, type FixtureCatalog
 export { makeActor, makePosting, makeUser } from "./factories";
 export { sequentialIds, steppingClock } from "./fakes";
 export type { IsolationCase, IsolationMap } from "./isolation";
-export { listAllJobs } from "./list-all-jobs";
+export { EVERY_JOB, listAllJobs } from "./list-all-jobs";
+export { newSource, runSource } from "./run-source";
 export { testCore, type TestCore } from "./test-core";

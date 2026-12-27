@@ -2,6 +2,7 @@ import { ingestRun, source, sourceRun } from "@jobdash/db/schema/ingest";
 import { and, eq, gte, inArray, lt, max, ne, or, sql } from "drizzle-orm";
 import type { Deps } from "../create-core";
 import { insertIf } from "../insert-capped";
+import { repairIndex } from "../jobs/search-index";
 import { fail, ok, type Result } from "../result";
 
 /** Longer than any run takes, waits included. One that is still going by then has died. */
@@ -145,7 +146,10 @@ export async function finishSource(
   return status;
 }
 
-/** Closes the run: `ok` when every source was, `failed` when none stored a usable result. */
+/**
+ * Closes the run: `ok` when every source was, `failed` when none stored a usable result. It also
+ * leaves the search index as it should be, whatever happened before.
+ */
 export async function finishRun({ db, clock }: Deps, runId: number) {
   const parts = await db
     .select({ status: sourceRun.status })
@@ -156,9 +160,12 @@ export async function finishRun({ db, clock }: Deps, runId: number) {
     : parts.every((part) => part.status === "failed")
       ? "failed"
       : "partial";
-  await db
-    .update(ingestRun)
-    .set({ status, finishedAt: new Date(clock.now()) })
-    .where(and(eq(ingestRun.id, runId), eq(ingestRun.status, "running")));
+  await db.batch([
+    db
+      .update(ingestRun)
+      .set({ status, finishedAt: new Date(clock.now()) })
+      .where(and(eq(ingestRun.id, runId), eq(ingestRun.status, "running"))),
+    ...repairIndex(db),
+  ]);
   return status;
 }

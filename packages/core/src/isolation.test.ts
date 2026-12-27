@@ -1,17 +1,59 @@
 import { env } from "cloudflare:workers";
 import { expect, test } from "vitest";
 import type { UserFacades } from "./facades";
-import { makeActor, testCore, type IsolationCase, type IsolationMap } from "./testing/index";
+import {
+  EVERY_JOB,
+  listAllJobs,
+  makeActor,
+  makePosting,
+  newSource,
+  runSource,
+  testCore,
+  type IsolationCase,
+  type IsolationMap,
+  type TestCore,
+} from "./testing/index";
+
+const twoAccounts = async (world: TestCore) =>
+  [
+    world.core.as(await makeActor(world)).account,
+    world.core.as(await makeActor(world)).account,
+  ] as const;
 
 /** Every method of every facade, called by a user who must not see the data. */
 const CASES: IsolationMap<UserFacades> = {
+  account: {
+    scope: async (world) => {
+      const [mine, theirs] = await twoAccounts(world);
+      await theirs.saveScope({ remote: false, italy: false });
+      expect(await mine.scope()).toEqual({ ok: true, value: { remote: true, italy: true } });
+    },
+    saveScope: async (world) => {
+      const [mine, theirs] = await twoAccounts(world);
+      await theirs.saveScope({ remote: false, italy: true });
+      await mine.saveScope({ remote: true, italy: false });
+      expect(await theirs.scope()).toEqual({ ok: true, value: { remote: false, italy: true } });
+    },
+  },
   jobs: {
     // Jobs belong to nobody: everyone sees the same ones, and nothing about who else looked.
-    list: async (world) => {
+    search: async (world) => {
       const [guest, member] = [await makeActor(world), await makeActor(world, "member")];
       const [forGuest, forMember] = await Promise.all(
-        [guest, member].map((actor) => world.core.as(actor).jobs.list({ page: 1 })),
+        [guest, member].map((actor) => world.core.as(actor).jobs.search(EVERY_JOB)),
       );
+      expect(forGuest).toEqual(forMember);
+      expect(JSON.stringify(forGuest)).not.toContain(member.userId);
+    },
+    detail: async (world) => {
+      await runSource(world, newSource(), [makePosting()]);
+      const [guest, member] = [await makeActor(world), await makeActor(world, "member")];
+      const [job] = await listAllJobs(world);
+      const id = job?.id ?? 0;
+      const [forGuest, forMember] = await Promise.all(
+        [guest, member].map((actor) => world.core.as(actor).jobs.detail({ id })),
+      );
+      expect(forGuest).toMatchObject({ ok: true });
       expect(forGuest).toEqual(forMember);
       expect(JSON.stringify(forGuest)).not.toContain(member.userId);
     },

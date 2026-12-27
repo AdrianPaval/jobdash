@@ -2,7 +2,7 @@
 
 All business rules and queries, one folder per feature. Apps build it once per request with `createCore({ db, files, clock, ids })`:
 
-- `core.as(actor)` gives a signed-in user's facades, which check capabilities and read only that user's data. So far: `jobs.list()`.
+- `core.as(actor)` gives a signed-in user's facades, which check capabilities and read only that user's data. So far: `jobs.search()` and `jobs.detail()`, `account.scope()` and `account.saveScope()`.
 - `core.system()` is for the ingest Worker, scripts and the health check. `ingest` holds a run's steps, and each may be repeated safely.
 
 `@jobdash/core/schemas` holds the Zod schemas and is safe to import in client code. `@jobdash/core/testing` holds `testCore`, the clock and ID fakes, the factories and `buildFixtureCatalog`, the 300 fictional jobs of `pnpm db:seed`.

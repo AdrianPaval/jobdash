@@ -20,7 +20,7 @@ test("a reader opens the source of a job and applies, by keyboard and on a phone
   if (!newest) throw new Error("The catalog is empty");
 
   await signInAs("user");
-  await page.goto("/jobs");
+  await page.goto("/jobs?scope=global");
   await expect(page.getByText(messages.shell.demoData)).toBeVisible();
 
   const row = page.getByRole("row").filter({ has: page.locator(`a[href="${newest.url}"]`) });
@@ -58,11 +58,11 @@ test("a reader pages through the jobs, and no address leads to an empty page", a
   const pager = page.getByRole("navigation", { name: jobs.pages });
   const shown = () => page.locator("tbody a[rel~=nofollow]").evaluateAll((all) => all.map(String));
 
-  await page.goto("/jobs");
+  await page.goto("/jobs?scope=global");
   const first = await shown();
   await expect(pager.getByRole("link", { name: jobs.previous })).toHaveCount(0);
   await pager.getByRole("link", { name: jobs.next }).press("Enter");
-  await expect(page).toHaveURL("/jobs?page=2");
+  await expect(page).toHaveURL("/jobs?scope=global&page=2");
   await expect(pager.getByRole("link", { name: jobs.previous })).toBeVisible();
   const second = await shown();
   expect(second.length).toBeGreaterThan(0);
@@ -71,9 +71,9 @@ test("a reader pages through the jobs, and no address leads to an empty page", a
   await expectAccessible(page);
   await expectNothingCutOff(page);
 
-  await page.goto("/jobs?page=999");
-  await expect(page).toHaveURL("/jobs?page=2");
-  await page.goto("/jobs?page=none");
+  await page.goto("/jobs?scope=global&page=999");
+  await expect(page).toHaveURL("/jobs?scope=global&page=2");
+  await page.goto("/jobs?scope=global&page=none");
   expect(await shown()).toEqual(first);
 });
 
@@ -88,7 +88,7 @@ test("the owner starts a run, and its jobs appear in the list", async ({
   await expect(page.getByRole("status")).toHaveText(messages.ingest.started);
   // From the recorded fixture: outside production a run never calls the source.
   await expect(async () => {
-    await page.goto("/jobs");
+    await page.goto("/jobs?scope=global");
     await expect(page.getByRole("row", { name: "Foundry Software Keeper" })).toBeVisible({
       timeout: 1_000,
     });

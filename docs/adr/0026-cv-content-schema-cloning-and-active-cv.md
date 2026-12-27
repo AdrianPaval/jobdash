@@ -192,7 +192,7 @@ This is a sketch: exact helper names and messages are settled at build time. The
   | `scope_italy` | INT 0/1, default 1. Search's Italy toggle |
   | `updated_at` | |
 
-  The AI-features design adds `ai_provider_override` here ([0021](0021-roles-capabilities-and-invites.md)'s per-user override). The row is created at signup by `create.after`, or lazily on first write.
+  The AI-features design adds `ai_provider_override` here ([0021](0021-roles-capabilities-and-invites.md)'s per-user override). The row is created at signup by `create.after`, or lazily on first write. Built 2026-12-27 ([#7](https://github.com/AdrianPaval/jobdash/issues/7)) with the two scopes only, created on the first write; `active_cv_id` joins it with the `cv` table ([#11](https://github.com/AdrianPaval/jobdash/issues/11)). Opening a link with another scope never changes it, only pressing a toggle does. The data export doesn't exist yet and must include it; `purgeUser` doesn't either, and the row goes with its user by cascade.
 - **Defaults:**
   - Both toggles are on ("remote and open to Italy") for everyone.
   - A new member or owner starts with `active_cv_id = null`.
