@@ -14,7 +14,7 @@ Columns: **Term** · **Definition** · **Code** (table, column or type) · **IT 
 | Source run | One source's part of an ingest run, with status `ok`, `degraded` or `failed`. | `source_run` | | |
 | Posting | One source's record of a job opening, unique on (source, source id). Internal only. | `posting` | | listing, ad, vacancy |
 | Job | The canonical, deduplicated opening that users search, save and apply to. Groups one or more postings. | `job` | Annuncio | posting (in UI), listing, vacancy, offer |
-| Representative posting | The richest posting of a job. Its title, salary and description are shown, and skills are extracted from it. | `job.representative_posting_id` | | primary, master |
+| Representative posting | The posting a job is shown from: the employer's own when a board has it, otherwise the richest. Its title, salary and description are shown, and skills are extracted from it. | `job.representative_posting_id` | | primary, master |
 | Fingerprint | The deterministic key (company + title + location bucket) that groups postings into a job within 30 days. | `job.fingerprint` | | hash, dedup id |
 | Company | The employer, matched on a normalized name. | `company`, `name_key` | Azienda | employer, organization |
 | Work mode | Remote, hybrid, onsite or unknown. | `work_mode` | Modalità di lavoro | |
@@ -25,8 +25,8 @@ Columns: **Term** · **Definition** · **Code** (table, column or type) · **IT 
 | Reopened | A closed posting that reappeared in its source. | `reopened_count` | | |
 | Pruning | Removing a description 90 days after its posting closed. | `posting_description` | | archiving |
 | Attribution | The credit and link to a job's sources, computed when displayed. | `core/jobs/attribution.ts` | Fonte: … | |
-| ATS board | One employer's public job board on an applicant tracking system (Ashby, Greenhouse, Lever, …). Each board is its own source, keyed `<ats>:<slug>`. ADR 0019. | `source.key`, `source.adapter` | | company feed, career scraper |
-| Company list | The owner-maintained, versioned config of ATS boards to ingest. | config file | | target list, watchlist |
+| ATS board | One employer's public job board on an applicant tracking system (Ashby, Greenhouse, Lever, …). Each board is its own source, keyed `<ats>:<slug>`. ADR 0019. | `source.key`, `source.adapter`, `source.name` | | company feed, career scraper |
+| Company list | The owner-maintained, versioned config of ATS boards to ingest. | `apps/ingest/config/companies.ts` | | target list, watchlist |
 | Permission record | The provider's written permission, committed to the repo; a source flagged `requiresPermission` can't be enabled without it. | `docs/source-permissions/<source>.md` | | licence (unless a formal licence) |
 | Purge | Deleting every posting, description and raw file of one source, e.g. on licence revocation. Different from pruning. | purge action | | wipe, prune |
 
