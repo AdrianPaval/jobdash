@@ -87,7 +87,7 @@ Decided in [Decide the testing strategy](../planning/issues/21-testing-strategy.
   - rate-limited.
 - **`pnpm test:ai-live`:** opt-in contract tests. Each task's schema round-trips once per provider through the **preview** AI Gateway (about $2 cap, cheap tier). Run only by hand (`workflow_dispatch`), never on PRs or a schedule. (2026-12-26: `pnpm check:ai` came first. It tests the pinned AI SDK, the gateway and one batch per provider, and no task's schema.)
 - **Extraction eval (0017) is an eval, not a test.** `pnpm skills:eval`:
-  - **Dictionary stage:** runs in CI and fails if precision or recall drops more than **2 points** below the committed `baseline.json`. It works as a ratchet: an improvement updates the baseline in the same PR.
+  - **Dictionary stage:** runs in CI and fails if precision or recall drops more than **2 points** below the committed `baseline.json`, over all postings or for one language. (2026-12-27: it is a step of the required `test` job, not a job of its own. The set is `packages/core/src/skills/fixtures`.) It works as a ratchet: an improvement updates the baseline in the same PR.
   - **LLM stage:** runs by hand against real models through the preview Gateway. Its report is committed and quoted in the README.
 
 ### Journeys
@@ -138,7 +138,7 @@ Decided in [Decide the testing strategy](../planning/issues/21-testing-strategy.
 
 1. `lint`: ESLint, including the `defineAction` rule and the no-inline-snapshot rule; Prettier check; `typecheck`; `i18n:check`.
 2. `test`: the workerd, component and Node Vitest projects.
-3. `skills:eval`: the dictionary-stage ratchet.
+3. `skills:eval`: the dictionary-stage ratchet (a step of `test`).
 4. `build`: the OpenNext build of `web`, plus the ingest bundle.
 5. `e2e`: the full hermetic Playwright suite (EN + IT, axe, CSP).
 6. `preview`:
