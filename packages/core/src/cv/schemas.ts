@@ -1,8 +1,8 @@
 import { CV_LANGUAGES, LANGUAGE_LEVELS, MAX_SKILL_YEARS } from "@jobdash/db/schema/cv";
 import { z } from "zod";
-import { MAX_CV_SKILLS } from "./limits";
+import { MAX_CV_NAME, MAX_CV_SKILLS } from "./limits";
 
-const name = z.string().trim().max(80);
+const name = z.string().trim().max(MAX_CV_NAME);
 const language = z.enum(CV_LANGUAGES);
 const targetRoleId = z.number().int().positive().nullable();
 const skillId = z.number().int().positive();

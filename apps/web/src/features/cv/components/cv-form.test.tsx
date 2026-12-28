@@ -34,6 +34,12 @@ const onCv = (id: number, years: number | null = null) => {
   const { label, isLanguage } = found;
   return { skillId: id, label, isLanguage, isRetired: false, years, level: null };
 };
+const LIMITS = {
+  name: 80,
+  skills: 80,
+  years: 40,
+  levels: ["A1", "A2", "B1", "B2", "C1", "C2", "native"],
+} as const;
 const CV: Cv = {
   id: "cv-1",
   name: "Frontend",
@@ -41,6 +47,7 @@ const CV: Cv = {
   isActive: true,
   updatedAt: new Date(0),
   targetRoleId: 7,
+  role: { en: "Frontend developer", it: "Sviluppatore frontend" },
   skills: [onCv(3, 4), onCv(2)],
 };
 
@@ -55,8 +62,9 @@ const renderForm = (cv = CV, locale: "en" | "it" = "en") => {
   const { cvs, errors } = { en, it }[locale];
   return render(
     <NextIntlClientProvider locale={locale} messages={{ cvs, errors }}>
-      <CvForm cv={cv} skills={SKILLS} roles={ROLES} maxSkills={80} save={save} />
+      <CvForm cv={cv} skills={SKILLS} roles={ROLES} limits={LIMITS} save={save} />
       <a href="/jobs?q=react">Search</a>
+      <button type="button">Sign out</button>
     </NextIntlClientProvider>,
   );
 };
@@ -103,11 +111,31 @@ test("settings are saved, and a role can be taken away", async () => {
 test("a CV keeps its name while the field is empty", async () => {
   await renderForm();
   const name = page.getByRole("textbox", { name: t.name });
-  await name.fill(" ");
+  await name.click();
+  for (let left = CV.name.length; left > 0; left--) await userEvent.keyboard("{Backspace}");
   await expect.element(page.getByText(t.nameNeeded)).toBeVisible();
+  await expect.element(name).toHaveAttribute("aria-invalid", "true");
   await years("React").fill("5");
+  await expect.poll(outcome).toMatchObject({ skills: { 3: { years: 5 } } });
+  expect({ name: CV.name, ...outcome() }.name, "no half of a name is left").toBe(CV.name);
+});
+
+test("leaving the form saves at once, for example to sign out", async () => {
+  await renderForm();
+  await years("React").fill("5");
+  const before = performance.now();
+  await page.getByRole("button", { name: "Sign out" }).click();
   await expect.poll(saves).toHaveLength(1);
-  expect(saves()[0]).not.toHaveProperty("name");
+  expect(performance.now() - before).toBeLessThan(700);
+});
+
+test("a role that has left the list still shows, and can be taken away", async () => {
+  const role = { en: "Webmaster", it: "Webmaster" };
+  await renderForm({ ...CV, targetRoleId: 99, role });
+  const select = page.getByRole("combobox", { name: t.role });
+  await expect.element(select).toHaveDisplayValue("Webmaster");
+  await select.selectOptions(t.noRole);
+  await expect.poll(outcome).toMatchObject({ targetRoleId: null });
 });
 
 test("skills are added and removed, and the focus never gets lost", async () => {
@@ -139,7 +167,7 @@ test("a language has a level instead of years, and a wrong number of years isn't
   await renderForm();
   await expect.element(years("English")).not.toBeInTheDocument();
   await years("React").fill("41");
-  await expect.element(page.getByText(t.yearsWrong)).toBeVisible();
+  await expect.element(page.getByText(t.yearsWrong.replace("{max, number}", "40"))).toBeVisible();
   await expect.element(years("React")).toHaveAttribute("aria-invalid", "true");
   const level = page.getByRole("combobox", { name: t.level.replace("{skill}", "English") });
   await level.selectOptions(t.native);
@@ -183,16 +211,21 @@ test("leaving in any other way still saves, and the pages kept by the browser ar
   await expect.poll(() => router.refresh).toHaveBeenCalledOnce();
 });
 
-test("a CV that is full has no picker, and a retired skill says so", async () => {
-  const skills = Array.from({ length: 80 }, (_, index) => ({
+test("the last skill that fits keeps the focus, and then the CV says it is full", async () => {
+  const skills = Array.from({ length: 79 }, (_, index) => ({
     ...onCv(3),
     skillId: index + 10,
     label: { en: `Skill ${index}`, it: `Skill ${index}` },
     isRetired: index === 0,
   }));
   await renderForm({ ...CV, skills });
+  await expect.element(page.getByText(t.skillsFull)).not.toBeInTheDocument();
+  await picker().click();
+  await userEvent.keyboard("typ{Enter}");
   await expect.element(page.getByText(t.skillsFull)).toBeVisible();
-  await expect.element(picker()).not.toBeInTheDocument();
+  await expect.element(picker()).toHaveFocus();
+  await userEvent.keyboard("acc{Enter}");
+  await expect.element(years("Accessibility")).not.toBeInTheDocument();
   await expect.element(page.getByText(t.retired, { exact: true })).toBeVisible();
 });
 

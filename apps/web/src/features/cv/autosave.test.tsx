@@ -68,13 +68,22 @@ test("a save that fails goes again, later each time, and a newer edit wins", asy
   expect(statuses.at(-1)).toBe("saved");
 });
 
-test("what the server refuses isn't sent again", async () => {
-  const { autosave, save, statuses } = setUp();
-  save.mockResolvedValueOnce({ ok: false, message: "errors.skill_cap_reached" });
+test("what the server refuses waits for the next edit, and is never called saved", async () => {
+  const { autosave, save, saves, statuses } = setUp();
+  save.mockResolvedValueOnce({ ok: false, message: "errors.not_found" });
   autosave.edit({ skills: skill(1) });
   await vi.advanceTimersByTimeAsync(60_000);
-  expect(save).toHaveBeenCalledOnce();
+  expect(save, "not sent again by itself").toHaveBeenCalledOnce();
   expect(statuses.at(-1)).toBe("refused");
+  expect(autosave.hasUnsaved()).toBe(true);
+  autosave.edit({ name: "New" });
+  await vi.advanceTimersByTimeAsync(700);
+  expect(saves()[1]).toEqual({
+    id: "cv-1",
+    name: "New",
+    setSkills: [{ skillId: 1, years: null, level: null }],
+  });
+  expect(statuses.at(-1)).toBe("saved");
   expect(autosave.hasUnsaved()).toBe(false);
 });
 

@@ -7,7 +7,7 @@ import { createAutosave, type SaveStatus } from "../autosave";
 type Options = {
   id: string;
   save: Parameters<typeof createAutosave>[0]["save"];
-  /** Asked before leaving while a save keeps failing. */
+  /** Asked before leaving with changes that can't be saved. */
   leaveQuestion: string;
 };
 
@@ -61,7 +61,11 @@ export function useAutosave({ id, save, leaveQuestion }: Options) {
     };
   }, [autosave, router]);
 
-  return { status, edit: autosave.edit };
+  /** Before something outside the form, such as signing out. */
+  const saveNow = () => {
+    if (autosave.hasUnsaved()) void autosave.flush();
+  };
+  return { status, edit: autosave.edit, saveNow };
 }
 
 /** Whether a click on a link replaces this page with another one of ours. */

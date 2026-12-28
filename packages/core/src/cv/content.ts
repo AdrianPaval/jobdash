@@ -14,10 +14,15 @@ const text = (max: number) =>
     .max(max)
     .transform((value) => (value === "" ? null : value))
     .nullable();
-const url = z
-  .url({ protocol: /^https?$/ })
-  .max(500)
-  .nullable();
+/** Text of a certain form, such as an address. Empty is null here too. */
+const orEmpty = <Form extends z.ZodType<string, string>>(form: Form) =>
+  z
+    .string()
+    .trim()
+    .transform((value) => (value === "" ? null : value))
+    .pipe(form.nullable())
+    .nullable();
+const url = orEmpty(z.url({ protocol: /^https?$/ }).max(500));
 /** "2023-04", or "2019" when the month isn't known. */
 const yearMonth = z.string().regex(/^\d{4}(-(0[1-9]|1[0-2]))?$/);
 const id = z.string().min(6).max(16);
@@ -43,7 +48,7 @@ export const CvContent = z
     basics: z.object({
       fullName: text(100),
       headline: text(120),
-      email: z.email().max(254).nullable(),
+      email: orEmpty(z.email().max(254)),
       phone: text(40),
       location: z.object({ city: text(100), country: z.string().length(2).nullable() }),
       links: z.array(z.object({ id, label: text(40), url })).max(6),

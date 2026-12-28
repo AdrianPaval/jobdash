@@ -14,6 +14,7 @@ import { RoleOptions } from "./role-options";
 
 type Props = {
   roles: RoleOption[];
+  maxName: number;
   /** Said instead of opening the dialog, when no more fit. */
   capText?: string | undefined;
   /** For the shell's link, which lands on the page with the dialog open. */
@@ -21,7 +22,7 @@ type Props = {
 };
 
 /** The New CV button and its dialog. A new CV opens at its skills. */
-export function NewCv({ roles, capText, startOpen }: Props) {
+export function NewCv({ roles, maxName, capText, startOpen }: Props) {
   const t = useTranslations();
   const locale = useLocale();
   const router = useRouter();
@@ -58,7 +59,10 @@ export function NewCv({ roles, capText, startOpen }: Props) {
       }
       const { id, name, isActive } = result.value;
       if (isActive) showToast(t("cvs.nowActive", { name }));
-      router.push(`/cvs/${id}?start=skills`);
+      const address = `/cvs/${id}?start=skills`;
+      if (startOpen)
+        router.replace(address); // or Back would open the dialog again
+      else router.push(address);
       router.refresh(); // the shell names the active CV
     });
   };
@@ -95,7 +99,7 @@ export function NewCv({ roles, capText, startOpen }: Props) {
                 label={t("cvs.name")}
                 help={t("cvs.nameOptional")}
                 name="name"
-                maxLength={80}
+                maxLength={maxName}
                 autoComplete="off"
               />
               <fieldset aria-describedby={languageHelp}>

@@ -85,7 +85,7 @@ test("the owner starts a run, and its jobs appear in the list", async ({
   await signInAs("admin");
   await page.goto("/admin");
   await page.getByRole("button", { name: messages.ingest.start }).press("Enter");
-  await expect(page.getByRole("status")).toHaveText(messages.ingest.started);
+  await expect(page.getByRole("main").getByRole("status")).toHaveText(messages.ingest.started);
   // From the recorded fixture: outside production a run never calls the source.
   await expect(async () => {
     await page.goto("/jobs?scope=global");

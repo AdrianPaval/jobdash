@@ -1,4 +1,4 @@
-import { MAX_CV_SKILLS } from "@jobdash/core";
+import { CV_LIMITS } from "@jobdash/core";
 import { ArrowLeft } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -60,7 +60,7 @@ export default async function CvPage({ params, searchParams }: PageProps<"/cvs/[
           cv={cv}
           skills={options.value.skills}
           roles={options.value.roles}
-          maxSkills={MAX_CV_SKILLS}
+          limits={CV_LIMITS}
           save={saveCv}
           startWithSkills={start === "skills"}
         />

@@ -9,7 +9,7 @@ type Refusal = Extract<ActionResult<void>, { ok: false }>["message"];
 export type SaveStatus =
   | { is: "idle" | "saving" | "retrying" }
   | { is: "saved"; at: Date }
-  /** The server won't take it, so sending it again is no use. */
+  /** The server won't take it. It isn't sent again until something else changes. */
   | { is: "refused"; reason: Refusal };
 
 const QUIET_MS = 700;
@@ -68,16 +68,21 @@ export function createAutosave({ id, save, onStatus, onSaved }: Options) {
         return false;
       }
       failures = 0;
-      if (result.ok) {
-        hasSaved = true;
-        onStatus({ is: "saved", at: new Date() });
-        onSaved(sent);
-      } else onStatus({ is: "refused", reason: result.message });
+      if (!result.ok) {
+        // Changes made meanwhile may have put it right.
+        if (waiting) timer = setTimeout(() => void flush(), QUIET_MS);
+        waiting = merge(sent, waiting ?? {});
+        onStatus({ is: "refused", reason: result.message });
+        return false;
+      }
+      hasSaved = true;
+      onStatus({ is: "saved", at: new Date() });
+      onSaved(sent);
     }
     return true;
   };
 
-  /** Saves what is waiting, now. False if it failed. */
+  /** Saves what is waiting, now. False if that didn't work. */
   const flush = () => {
     clearTimeout(timer);
     running ??= run().finally(() => {

@@ -1,6 +1,6 @@
 "use client";
 
-import type { Cv, CvSkill, RoleOption, SkillOption } from "@jobdash/core";
+import type { Cv, CvLimits, CvSkill, RoleOption, SkillOption } from "@jobdash/core";
 import type { CvChanges } from "@jobdash/core/schemas";
 import { useLocale, useTranslations } from "next-intl";
 import { useMemo, useRef, useState } from "react";
@@ -18,7 +18,7 @@ type Props = {
   cv: Cv;
   skills: SkillOption[];
   roles: RoleOption[];
-  maxSkills: number;
+  limits: CvLimits;
   save: (changes: CvChanges) => Promise<ActionResult<void>>;
   /** For a CV that was just made. */
   startWithSkills?: boolean;
@@ -27,10 +27,15 @@ type Props = {
 const SHEET = "rounded-sheet border border-line bg-sheet px-4 py-4 md:px-[26px] md:py-5";
 
 /** A CV's settings and skills. It saves by itself, and only what changed. */
-export function CvForm({ cv, skills: options, roles, maxSkills, save, startWithSkills }: Props) {
+export function CvForm({ cv, skills: options, roles, limits, save, startWithSkills }: Props) {
   const t = useTranslations("cvs");
-  const { status, edit } = useAutosave({ id: cv.id, save, leaveQuestion: t("leaveUnsaved") });
+  const { status, edit, saveNow } = useAutosave({
+    id: cv.id,
+    save,
+    leaveQuestion: t("leaveUnsaved"),
+  });
   const [hasName, setHasName] = useState(true);
+  const nameBefore = useRef(cv.name);
   const [language, setLanguage] = useState(cv.language);
   const [skills, setSkills] = useState(cv.skills);
   const [lastRemoved, setLastRemoved] = useState("");
@@ -43,7 +48,7 @@ export function CvForm({ cv, skills: options, roles, maxSkills, save, startWithS
     { title: t("languages"), rows: sorted.filter((one) => one.isLanguage) },
   ].filter(({ rows }) => rows.length > 0);
   const inOrder = groups.flatMap(({ rows }) => rows);
-  const isFull = skills.length >= maxSkills;
+  const isFull = skills.length >= limits.skills;
 
   const change = (skill: CvSkill) => {
     const { skillId, years, level } = skill;
@@ -71,7 +76,11 @@ export function CvForm({ cv, skills: options, roles, maxSkills, save, startWithS
   };
 
   return (
-    <>
+    <div
+      onBlur={({ currentTarget, relatedTarget }) => {
+        if (!currentTarget.contains(relatedTarget)) saveNow();
+      }}
+    >
       <Status status={status} />
       <p className="mb-3.5 text-meta text-mute">{t("matchingOnly")}</p>
       <section className={`${SHEET} mb-3.5`}>
@@ -80,15 +89,19 @@ export function CvForm({ cv, skills: options, roles, maxSkills, save, startWithS
           <div className="md:col-span-2">
             <Field
               label={t("name")}
-              help={hasName ? t("namePrivate") : t("nameNeeded")}
-              aria-invalid={!hasName}
+              help={t("namePrivate")}
+              error={hasName ? undefined : t("nameNeeded")}
               defaultValue={cv.name}
-              maxLength={80}
+              maxLength={limits.name}
               autoComplete="off"
+              onFocus={({ target }) => {
+                nameBefore.current = target.value.trim() || nameBefore.current;
+              }}
               onChange={({ target }) => {
                 const name = target.value.trim();
                 setHasName(name !== "");
-                if (name) edit({ name });
+                // Deleting it letter by letter must not leave the last letter.
+                edit({ name: name || nameBefore.current });
               }}
             />
           </div>
@@ -113,7 +126,7 @@ export function CvForm({ cv, skills: options, roles, maxSkills, save, startWithS
               edit({ targetRoleId: target.value ? Number(target.value) : null });
             }}
           >
-            <RoleOptions roles={roles} />
+            <RoleOptions roles={roles} current={cv} />
           </SelectField>
         </div>
       </section>
@@ -121,21 +134,19 @@ export function CvForm({ cv, skills: options, roles, maxSkills, save, startWithS
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4">
           <h2 className={SECTION_HEADING}>{t("skills")}</h2>
           <p className="text-meta text-mute">
-            {t("skillsOf", { count: skills.length, max: maxSkills })}
+            {t("skillsOf", { count: skills.length, max: limits.skills })}
           </p>
         </div>
         <div ref={list}>
-          {isFull ? (
-            <p>{t("skillsFull")}</p>
-          ) : (
-            <SkillPicker
-              options={options}
-              language={language}
-              onCv={onCv}
-              onAdd={add}
-              autoFocus={startWithSkills ?? false}
-            />
-          )}
+          <SkillPicker
+            options={options}
+            language={language}
+            onCv={onCv}
+            onAdd={add}
+            isFull={isFull}
+            autoFocus={startWithSkills ?? false}
+          />
+          {isFull && <p className="mt-1.5 font-semibold">{t("skillsFull")}</p>}
           <p role="status" className="sr-only">
             {lastRemoved && t("removed", { skill: lastRemoved })}
           </p>
@@ -151,6 +162,7 @@ export function CvForm({ cv, skills: options, roles, maxSkills, save, startWithS
                     key={skill.skillId}
                     skill={skill}
                     name={skill.label[language]}
+                    limits={limits}
                     onChange={change}
                     onRemove={() => {
                       remove(skill);
@@ -161,13 +173,13 @@ export function CvForm({ cv, skills: options, roles, maxSkills, save, startWithS
             </div>
           ))}
           {skills.some(({ isLanguage }) => !isLanguage) && (
-            <p className="mt-2.5 text-meta text-mute">{t("yearsHelp")}</p>
+            <p className="mt-2.5 text-meta text-mute">{t("yearsHelp", { max: limits.years })}</p>
           )}
         </div>
       </section>
       {/* Lets the picker move to the top of a phone's screen, above the keyboard. */}
       <div aria-hidden className="phone:h-[60dvh]" />
-    </>
+    </div>
   );
 }
 
@@ -175,13 +187,17 @@ function Status({ status }: { status: SaveStatus }) {
   const t = useTranslations();
   const locale = useLocale();
   const isWrong = status.is === "retrying" || status.is === "refused";
-  const text = {
-    idle: () => t("cvs.autosave"),
-    saving: () => t("cvs.saving"),
-    saved: () => status.is === "saved" && t("cvs.saved", { time: formatClock(status.at, locale) }),
-    retrying: () => t("cvs.retrying"),
-    refused: () => status.is === "refused" && t("cvs.refused", { reason: t(status.reason) }),
-  }[status.is]();
+  const describe = () => {
+    switch (status.is) {
+      case "saved":
+        return t("cvs.saved", { time: formatClock(status.at, locale) });
+      case "refused":
+        return t("cvs.refused", { reason: t(status.reason) });
+      default:
+        return t(`cvs.${status.is}`);
+    }
+  };
+  const text = describe();
   return (
     <div className="mb-1.5 min-h-5 text-meta">
       {!isWrong && <p className="text-mute">{text}</p>}

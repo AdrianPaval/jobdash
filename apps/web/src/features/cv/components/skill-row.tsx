@@ -1,35 +1,33 @@
-import type { CvSkill } from "@jobdash/core";
+import type { CvLimits, CvSkill } from "@jobdash/core";
 import { Check, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
 
-const LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2", "native"] as const;
-const MAX_YEARS = 40;
-
 const CONTROL =
   "h-8 rounded-control border border-mute bg-sheet text-ink focus-visible:border-focus focus-visible:outline-1 focus-visible:outline-offset-0 phone:h-10";
 
-/** The years that a text says: null for none, undefined when it isn't a whole number up to 40. */
-function readYears(text: string) {
+/** The years that a text says: null for none, undefined when it isn't a whole number up to `max`. */
+function readYears(text: string, max: number) {
   const trimmed = text.trim();
   if (trimmed === "") return null;
-  return /^\d{1,2}$/.test(trimmed) && Number(trimmed) <= MAX_YEARS ? Number(trimmed) : undefined;
+  return /^\d{1,2}$/.test(trimmed) && Number(trimmed) <= max ? Number(trimmed) : undefined;
 }
 
 type Props = {
   skill: CvSkill;
   /** In the CV's language. */
   name: string;
+  limits: CvLimits;
   onChange: (skill: CvSkill) => void;
   onRemove: () => void;
 };
 
 /** A skill on the CV, with its years, or its level when it is a spoken language. */
-export function SkillRow({ skill, name, onChange, onRemove }: Props) {
+export function SkillRow({ skill, name, limits, onChange, onRemove }: Props) {
   const t = useTranslations("cvs");
   const errorId = useId();
   const [years, setYears] = useState(String(skill.years ?? ""));
-  const isWrong = readYears(years) === undefined;
+  const isWrong = readYears(years, limits.years) === undefined;
   return (
     <li className="flex flex-wrap items-center gap-x-2.5 gap-y-1 border-b border-line-soft py-1.5 last:border-0">
       <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
@@ -51,13 +49,13 @@ export function SkillRow({ skill, name, onChange, onRemove }: Props) {
           aria-label={t("level", { skill: name })}
           value={skill.level ?? ""}
           onChange={({ target }) => {
-            const level = LEVELS.find((one) => one === target.value) ?? null;
+            const level = limits.levels.find((one) => one === target.value) ?? null;
             onChange({ ...skill, level });
           }}
           className={`${CONTROL} px-1.5`}
         >
           <option value="">{t("noLevel")}</option>
-          {LEVELS.map((level) => (
+          {limits.levels.map((level) => (
             <option key={level} value={level}>
               {level === "native" ? t("native") : level}
             </option>
@@ -75,7 +73,7 @@ export function SkillRow({ skill, name, onChange, onRemove }: Props) {
             value={years}
             onChange={({ target }) => {
               setYears(target.value);
-              const read = readYears(target.value);
+              const read = readYears(target.value, limits.years);
               if (read !== undefined && read !== skill.years) onChange({ ...skill, years: read });
             }}
             className={`${CONTROL} w-12 px-2 text-right aria-invalid:border-2 aria-invalid:border-ink`}
@@ -96,7 +94,7 @@ export function SkillRow({ skill, name, onChange, onRemove }: Props) {
       </button>
       {isWrong && (
         <p id={errorId} className="w-full text-right text-meta font-semibold">
-          {t("yearsWrong")}
+          {t("yearsWrong", { max: limits.years })}
         </p>
       )}
     </li>

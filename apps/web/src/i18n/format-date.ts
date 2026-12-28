@@ -17,6 +17,10 @@ export const formatDate = (date: Date, language: string) =>
     timeZone: "Europe/Rome",
   }).format(date);
 
-/** A time of today such as "18:40", on the clock of the browser. */
+/** A time such as "18:40". In Rome's time too. */
 export const formatClock = (date: Date, language: string) =>
-  new Intl.DateTimeFormat(LOCALES[language], { hour: "2-digit", minute: "2-digit" }).format(date);
+  new Intl.DateTimeFormat(LOCALES[language], {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Europe/Rome",
+  }).format(date);

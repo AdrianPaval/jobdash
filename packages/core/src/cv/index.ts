@@ -28,10 +28,14 @@ export type CvSkill = CvSkillInput & {
   /** Out of the list since it was picked. It stays until the user removes it. */
   isRetired: boolean;
 };
-export type Cv = Omit<CvSummary, "role" | "skillCount"> & {
+export type Cv = Omit<CvSummary, "skillCount"> & {
   targetRoleId: number | null;
   skills: CvSkill[];
 };
+
+/** Drizzle can't tell that a CV without a role has no labels either. */
+const labelOrNone = (label: { en: string | null; it: string | null } | null) =>
+  label?.en ? (label as Label) : null;
 
 export const createCv = (deps: Deps, actor: Actor) => {
   const { db, clock, ids } = deps;
@@ -57,8 +61,7 @@ export const createCv = (deps: Deps, actor: Actor) => {
         .leftJoin(role, eq(role.id, cv.targetRoleId))
         .where(eq(cv.userId, userId))
         .orderBy(desc(isActive), desc(cv.updatedAt), desc(cv.createdAt), asc(cv.id));
-      // Drizzle can't tell that a CV without a role has no labels either.
-      const cvs = rows.map((row) => ({ ...row, role: row.role?.en ? (row.role as Label) : null }));
+      const cvs = rows.map((row) => ({ ...row, role: labelOrNone(row.role) }));
       return ok({ cvs, cap: CV_CAPS[actor.role] });
     },
 
@@ -72,9 +75,11 @@ export const createCv = (deps: Deps, actor: Actor) => {
             language: cv.language,
             isActive,
             targetRoleId: cv.targetRoleId,
+            role: { en: role.labelEn, it: italianLabel(role) },
             updatedAt: cv.updatedAt,
           })
           .from(cv)
+          .leftJoin(role, eq(role.id, cv.targetRoleId))
           .where(ownCv(userId, id)),
         db
           .select({
@@ -91,7 +96,7 @@ export const createCv = (deps: Deps, actor: Actor) => {
           .where(ownCv(userId, id))
           .orderBy(asc(skill.id)),
       ]);
-      return found ? ok({ ...found, skills }) : fail("not_found");
+      return found ? ok({ ...found, role: labelOrNone(found.role), skills }) : fail("not_found");
     },
 
     /** The user's first CV is active at once. */

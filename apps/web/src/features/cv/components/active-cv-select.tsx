@@ -1,10 +1,8 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useOptimistic, useTransition } from "react";
-import { useToast } from "@/ui/toast";
-import { makeCvActive } from "../actions";
 import type { Place } from "./places";
+import { useMakeActive } from "./use-make-active";
 
 const LOOK: Record<Place, string> = {
   rail: "mt-1 w-full border-rail-line bg-rail-raised py-1.5 text-on-rail",
@@ -21,8 +19,7 @@ type Props = {
 };
 
 export function ActiveCvSelect({ place, active, options, texts }: Props) {
-  const router = useRouter();
-  const showToast = useToast();
+  const makeActive = useMakeActive();
   const [, start] = useTransition();
   const [shown, show] = useOptimistic(active);
   return (
@@ -34,9 +31,7 @@ export function ActiveCvSelect({ place, active, options, texts }: Props) {
         if (!chosen) return;
         start(async () => {
           show(chosen.id);
-          const result = await makeCvActive({ id: chosen.id }).catch(() => null);
-          showToast(result?.ok ? chosen.done : texts.failed);
-          router.refresh();
+          await makeActive(chosen.id, { done: chosen.done, failed: texts.failed });
         });
       }}
       className={`min-w-0 rounded-control border px-2 text-ellipsis ${LOOK[place]}`}

@@ -1,9 +1,12 @@
+import { CV_LIMITS } from "@jobdash/core";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { NextIntlClientProvider } from "next-intl";
 import { getMessages, getTranslations } from "next-intl/server";
+import { getEnv } from "@/env";
 import { CvList } from "@/features/cv/components/cv-list";
 import { NewCv } from "@/features/cv/components/new-cv";
+import { DemoLabel } from "@/features/shell/components/demo-label";
 import { EmptyState } from "@/features/shell/components/empty-state";
 import { PageHeader } from "@/features/shell/components/page-header";
 import { requireSignedIn } from "@/server/auth/get-auth";
@@ -32,6 +35,7 @@ export default async function CvsPage({ searchParams }: PageProps<"/cvs">) {
   const newCv = (
     <NewCv
       roles={options.value.roles}
+      maxName={CV_LIMITS.name}
       capText={cvs.length >= cap ? capText : undefined}
       startOpen={params.new !== undefined}
     />
@@ -52,7 +56,9 @@ export default async function CvsPage({ searchParams }: PageProps<"/cvs">) {
         </EmptyState>
       ) : (
         <>
-          <p className="mb-3 text-mute">{t("cvs.about")}</p>
+          <p className="mb-3 text-mute">
+            {t("cvs.about")} {getEnv().APP_ENV !== "production" && <DemoLabel />}
+          </p>
           <div className="mb-3.5 flex flex-wrap items-center gap-x-3.5 gap-y-2.5">
             <p className="text-meta text-mute">{t("cvs.count", { count: cvs.length, cap })}</p>
             {newCv}

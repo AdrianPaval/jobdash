@@ -1,16 +1,13 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useTransition } from "react";
 import { Button } from "@/ui/button";
-import { useToast } from "@/ui/toast";
-import { makeCvActive } from "../actions";
+import { useMakeActive } from "./use-make-active";
 
 export function MakeActive({ id, name, done }: { id: string; name: string; done: string }) {
   const t = useTranslations();
-  const router = useRouter();
-  const showToast = useToast();
+  const makeActive = useMakeActive();
   const [isBusy, start] = useTransition();
   return (
     <Button
@@ -20,11 +17,9 @@ export function MakeActive({ id, name, done }: { id: string; name: string; done:
       onClick={() => {
         if (isBusy) return;
         start(async () => {
-          const result = await makeCvActive({ id }).catch(() => null);
-          showToast(result?.ok ? done : t(result ? result.message : "errors.unexpected"));
-          // This button goes away with the refresh.
+          await makeActive(id, { done, failed: t("errors.unexpected") });
+          // This button goes away.
           document.getElementById("content")?.focus();
-          router.refresh();
         });
       }}
     >

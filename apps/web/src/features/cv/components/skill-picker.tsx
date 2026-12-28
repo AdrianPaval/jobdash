@@ -20,11 +20,13 @@ type Props = {
   /** The skills that are on the CV already. */
   onCv: ReadonlySet<number>;
   onAdd: (skillId: number) => void;
+  /** No more fit. The field stays, because the focus may be in it. */
+  isFull?: boolean;
   autoFocus?: boolean;
 };
 
 /** Finds a skill in the fixed list as you type. Adding one leaves the focus here, ready for the next. */
-export function SkillPicker({ options, language, onCv, onAdd, autoFocus }: Props) {
+export function SkillPicker({ options, language, onCv, onAdd, isFull = false, autoFocus }: Props) {
   const t = useTranslations("cvs.picker");
   const id = useId();
   const box = useRef<HTMLInputElement>(null);
@@ -39,7 +41,7 @@ export function SkillPicker({ options, language, onCv, onAdd, autoFocus }: Props
   const otherLanguage = language === "en" ? "it" : "en";
 
   const add = (option: SkillOption | undefined) => {
-    if (!option || onCv.has(option.id)) return;
+    if (!option || isFull || onCv.has(option.id)) return;
     onAdd(option.id);
     setLastAdded(option.label[language]);
     setQuery("");
@@ -121,7 +123,7 @@ export function SkillPicker({ options, language, onCv, onAdd, autoFocus }: Props
               id={`${id}-${index}`}
               role="option"
               aria-selected={index === active}
-              aria-disabled={onCv.has(option.id)}
+              aria-disabled={isFull || onCv.has(option.id)}
               onClick={() => {
                 add(option);
               }}

@@ -43,6 +43,13 @@ test("text is trimmed, and nothing but spaces is nothing", () => {
   const answer = read({ summary: "  Builds boats.\n ", certifications: [] });
   expect(answer).toMatchObject({ ok: true, content: { summary: "Builds boats." } });
   expect(read({ summary: "   " })).toMatchObject({ ok: true, content: { summary: null } });
+  const { basics } = emptyCvContent("en", null);
+  const email = (typed: string) => read({ basics: { ...basics, email: typed } });
+  expect(email(" sam@example.com ")).toMatchObject({
+    content: { basics: { email: "sam@example.com" } },
+  });
+  expect(email("")).toMatchObject({ content: { basics: { email: null } } });
+  expect(email("sam")).toMatchObject({ ok: false, issue: { path: ["basics", "email"] } });
 });
 
 // ADR 0026, "Hard limits".
