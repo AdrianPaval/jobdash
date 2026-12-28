@@ -270,6 +270,7 @@ Owner-editable defaults in `app_setting`:
 
 - **The CV cap is enforced inside the insert:** `INSERT INTO cv … SELECT … WHERE (SELECT COUNT(*) FROM cv WHERE user_id = ?) < ?`. Zero rows means the cap was reached, so parallel clicks can't overshoot (the same pattern as 0021's invite claim). The import cap works the same way on `cv_import`, before the R2 upload.
 - At the cap, a calm EN/IT message: "You can keep up to 5 CVs in the demo. Delete one to add another."
+- **Until the owner has a page to change them** ([#13](https://github.com/AdrianPaval/jobdash/issues/13)), the CV caps are constants in `core/cv`, not rows of `app_setting` (2026-12-28).
 
 ### Module seams ([0022](0022-module-boundaries-and-folder-layout.md))
 - **Table ownership:** `core/cv` owns `cv`, `cv_skill`, `cv_snapshot` and `cv_import`; `core/account` owns `user_pref`. No other module touches them.
