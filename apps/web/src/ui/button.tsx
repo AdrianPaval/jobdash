@@ -2,6 +2,7 @@ import type { ComponentProps } from "react";
 
 const VARIANTS = {
   ink: "border-button-ink bg-button-ink text-on-button-ink enabled:hover:border-button-ink-hover enabled:hover:bg-button-ink-hover",
+  next: "border-postal-yellow bg-postal-yellow text-on-yellow enabled:hover:brightness-96",
   secondary: "border-line bg-sheet text-ink enabled:hover:bg-hover",
 };
 const SIZES = {
@@ -17,7 +18,7 @@ type Props = ComponentProps<"button"> & {
 const SHAPE =
   "inline-flex items-center justify-center gap-[7px] rounded-control border text-row-title whitespace-nowrap";
 
-/** Sends a form only with `type="submit"`. Yellow is for the next action, which arrives with 1.8. */
+/** Sends a form only with `type="submit"`. `next` is yellow, for the next action only. */
 export function Button({
   variant = "secondary",
   size = "normal",

@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { NextIntlClientProvider } from "next-intl";
 import { getMessages, getTranslations } from "next-intl/server";
 import { getEnv } from "@/env";
+import { SavingLimits } from "@/features/applications/components/saving";
 import { addressOf } from "@/features/jobs/address";
 import { DetailPanel } from "@/features/jobs/components/detail-panel";
 import { JobDetail } from "@/features/jobs/components/job-detail";
@@ -17,6 +18,7 @@ import { requireSignedIn } from "@/server/auth/get-auth";
 import { getActor } from "@/server/get-actor";
 import { getCore } from "@/server/get-core";
 import { getMyCvs } from "@/server/get-my-cvs";
+import { getSavedJobs } from "@/server/get-saved-jobs";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations("shell"))("search") };
@@ -35,51 +37,65 @@ export default async function JobsPage({ searchParams }: PageProps<"/jobs">) {
     redirect(addressOf({ ...rest, ...saved.value }));
   }
   const search = { ...rest, ...scope };
-  const [list, detail, mine] = await Promise.all([
+  const [list, detail, mine, saved] = await Promise.all([
     core.jobs.search(search),
     search.job === null ? null : core.jobs.detail({ id: search.job }),
     getMyCvs(),
+    getSavedJobs(),
   ]);
+  if (!saved) notFound();
   if (!list.ok) notFound();
   const { pages, cv } = list.value;
   if (search.page > pages) redirect(addressOf({ ...search, page: pages })); // jobs close: an old link can be past the end
 
   const noCv = whyNoMatch(cv, mine?.cvs.length ?? 0);
-  const t = await getTranslations();
+  const savedJobs = new Map(saved.jobs.map((one) => [one.jobId, one]));
+  const [t, { jobs, applyNext, errors }] = await Promise.all([getTranslations(), getMessages()]);
+  const capText = t(actor.role === "user" ? "applyNext.capDemo" : "applyNext.cap", {
+    cap: saved.cap,
+  });
   return (
-    <NextIntlClientProvider messages={{ jobs: (await getMessages()).jobs }}>
-      <SearchNavigation search={search}>
-        <div className="lg:-mr-[calc(24px+env(safe-area-inset-right))] lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">
-          <div className="min-w-0">
-            <PageHeader title={t("shell.search")} />
-            {noCv?.why === "inactive" && (
-              <p className="mb-3">
-                {t("jobs.inactive")}{" "}
-                <Link
-                  href="/cvs"
-                  className="inline-block py-1 font-semibold underline underline-offset-2"
-                >
-                  {t("shell.chooseCv")}
-                </Link>
-              </p>
-            )}
-            <SearchToolbar />
-            <Results
-              search={search}
-              list={list.value}
-              noCv={noCv}
-              isDemo={getEnv().APP_ENV !== "production"}
-            />
+    <NextIntlClientProvider messages={{ jobs, applyNext, errors }}>
+      <SavingLimits capText={capText}>
+        <SearchNavigation search={search}>
+          <div className="lg:-mr-[calc(24px+env(safe-area-inset-right))] lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">
+            <div className="min-w-0">
+              <PageHeader title={t("shell.search")} />
+              {noCv?.why === "inactive" && (
+                <p className="mb-3">
+                  {t("jobs.inactive")}{" "}
+                  <Link
+                    href="/cvs"
+                    className="inline-block py-1 font-semibold underline underline-offset-2"
+                  >
+                    {t("shell.chooseCv")}
+                  </Link>
+                </p>
+              )}
+              <SearchToolbar />
+              <Results
+                search={search}
+                list={list.value}
+                noCv={noCv}
+                saved={savedJobs}
+                isDemo={getEnv().APP_ENV !== "production"}
+              />
+            </div>
+            <DetailPanel title={detail?.ok ? detail.value.title : t("jobs.goneTitle")}>
+              {detail?.ok ? (
+                <JobDetail
+                  job={detail.value}
+                  cv={cv}
+                  noCv={noCv}
+                  saved={savedJobs.get(detail.value.id) ?? null}
+                />
+              ) : (
+                <p className="mt-1.5 text-mute">{t("jobs.gone")}</p>
+              )}
+            </DetailPanel>
           </div>
-          <DetailPanel title={detail?.ok ? detail.value.title : t("jobs.goneTitle")}>
-            {detail?.ok ? (
-              <JobDetail job={detail.value} cv={cv} noCv={noCv} />
-            ) : (
-              <p className="mt-1.5 text-mute">{t("jobs.gone")}</p>
-            )}
-          </DetailPanel>
-        </div>
-      </SearchNavigation>
+        </SearchNavigation>
+      </SavingLimits>
     </NextIntlClientProvider>
   );
 }

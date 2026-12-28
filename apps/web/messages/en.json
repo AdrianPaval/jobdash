@@ -5,7 +5,8 @@
     "invalid_input": "Some of what you entered isn't valid. Check it and try again.",
     "unexpected": "Something went wrong. Try again.",
     "cap_reached": "You already have as many as you can keep. Delete one to add another.",
-    "skill_cap_reached": "A CV can hold up to 80 skills. Remove one to add another."
+    "skill_cap_reached": "A CV can hold up to 80 skills. Remove one to add another.",
+    "no_match": "Choose a CV with skills on it first."
   },
   "signIn": {
     "signIn": "Sign in",
@@ -145,7 +146,45 @@
   },
   "applyNext": {
     "emptyTitle": "Nothing saved yet",
-    "empty": "Jobs you save from Search will wait here, in the order you plan to apply."
+    "empty": "Jobs you save from Search will wait here, in the order you plan to apply.",
+    "hint": "Saved jobs, in the order you plan to apply.",
+    "save": "Save to Apply next",
+    "saveJob": "Save to Apply next: {title}",
+    "saved": "Saved · Apply next #{position, number}",
+    "removeJob": "{postmark}. Remove from Apply next: {title}",
+    "removeFrom": "Remove from Apply next",
+    "postmark": "Saved {date}, #{position, number}",
+    "stamp": "Saved",
+    "number": "N° {position}",
+    "column": "Saved",
+    "next": "next",
+    "up": "Move up: {title}",
+    "down": "Move down: {title}",
+    "moved": "Moved to position {position, number} of {count, number}.",
+    "resort": "Re-sort by match",
+    "resorted": "Re-sorted by match. Jobs without a score come last.",
+    "noCv": {
+      "none": "Add a CV to re-sort by match",
+      "inactive": "Choose a CV to re-sort by match",
+      "empty": "Add skills to re-sort by match"
+    },
+    "more": "More actions: {title}",
+    "open": "Open posting",
+    "remove": "Remove",
+    "removeTitled": "Remove: {title}",
+    "removed": "Removed from Apply next.",
+    "undo": "Undo",
+    "undone": "Undone.",
+    "external": "External",
+    "externalTitle": "Remove this job?",
+    "externalText": "You added it by hand, so this can’t be undone.",
+    "externalConfirm": "Yes, remove",
+    "cancel": "Cancel",
+    "goneTitle": "No longer listed",
+    "gone": "These postings came down. They return to their place if they are listed again.",
+    "goneSince": "No longer listed since {date}",
+    "cap": "You can track up to {cap, number} jobs. Remove one to add another.",
+    "capDemo": "You can track up to {cap, number} jobs in the demo. Remove one to add another."
   },
   "cvs": {
     "emptyTitle": "No CV yet",

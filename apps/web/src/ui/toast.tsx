@@ -5,27 +5,43 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 
 const VISIBLE_MS = 8000;
 
-const ToastContext = createContext<(text: string) => void>(() => undefined);
+/** Such as Undo. Pressing it closes the message. */
+type ToastAction = { label: string; run: () => void };
+type Toast = { text: string; action: ToastAction | undefined };
+
+const ToastContext = createContext<(text: string, action?: ToastAction) => void>(() => undefined);
 
 /** Says that something is done, for example `showToast("Deleted.")`. */
 export const useToast = () => useContext(ToastContext);
 
 /** Shows one short message at a time. It sits outside the page, so it survives going to another one. */
 export function ToastProvider({ dismiss, children }: { dismiss: string; children: ReactNode }) {
-  const [toast, setToast] = useState<{ text: string } | null>(null);
+  const [toast, setToast] = useState<Toast | null>(null);
+  /** It stays while someone points at it or has the focus in it: they may be about to press Undo. */
+  const [isHeld, setIsHeld] = useState(false);
   useEffect(() => {
-    if (!toast) return;
+    if (!toast || isHeld) return;
     const timer = setTimeout(() => {
       setToast(null);
     }, VISIBLE_MS);
     return () => {
       clearTimeout(timer);
     };
-  }, [toast]);
+  }, [toast, isHeld]);
+  const close = () => {
+    setToast(null);
+    setIsHeld(false);
+  };
+  const hold = () => {
+    setIsHeld(true);
+  };
+  const letGo = () => {
+    setIsHeld(false);
+  };
   return (
     <ToastContext
-      value={(text) => {
-        setToast({ text });
+      value={(text, action) => {
+        setToast({ text, action });
       }}
     >
       {children}
@@ -35,19 +51,35 @@ export function ToastProvider({ dismiss, children }: { dismiss: string; children
         className="pointer-events-none fixed inset-x-3.5 bottom-[calc(76px+env(safe-area-inset-bottom))] z-30 flex justify-center md:bottom-5"
       >
         {toast && (
-          <p className="pointer-events-auto flex max-w-[460px] items-center gap-2 rounded-sheet border border-line bg-sheet py-2 pr-2 pl-3.5 text-ink">
-            <span className="min-w-0 [overflow-wrap:anywhere]">{toast.text}</span>
+          <div
+            onPointerEnter={hold}
+            onPointerLeave={letGo}
+            onFocus={hold}
+            onBlur={letGo}
+            className="pointer-events-auto flex max-w-[460px] items-center gap-2 rounded-sheet border border-line bg-sheet py-2 pr-2 pl-3.5 text-ink"
+          >
+            <p className="min-w-0 [overflow-wrap:anywhere]">{toast.text}</p>
+            {toast.action && (
+              <button
+                type="button"
+                onClick={() => {
+                  close();
+                  toast.action?.run();
+                }}
+                className="min-h-8 flex-none rounded-control px-2 font-bold underline underline-offset-2 hover:bg-hover"
+              >
+                {toast.action.label}
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => {
-                setToast(null);
-              }}
+              onClick={close}
               className="grid size-8 flex-none place-items-center rounded-control text-mute hover:bg-hover hover:text-ink"
             >
               <X aria-hidden size={16} />
               <span className="sr-only">{dismiss}</span>
             </button>
-          </p>
+          </div>
         )}
       </div>
     </ToastContext>
