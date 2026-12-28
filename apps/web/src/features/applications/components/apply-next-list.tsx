@@ -321,7 +321,7 @@ function RowTitle({ row, children }: { row: QueueRow; children?: ReactNode }) {
   return (
     <p className="text-row-title font-bold break-words">
       {row.job ? (
-        <Link href={`/jobs?job=${row.job.id}`} prefetch={false} className="inline-block py-0.5">
+        <Link href={`/jobs?job=${row.job.id}`} prefetch={false} className="inline-block py-[3px]">
           {row.job.title}
         </Link>
       ) : (
