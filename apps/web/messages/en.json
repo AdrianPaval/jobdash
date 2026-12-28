@@ -3,7 +3,9 @@
     "not_found": "Not found.",
     "sign_in_again": "Sign in again to do this. It needs a sign-in from the last 15 minutes.",
     "invalid_input": "Some of what you entered isn't valid. Check it and try again.",
-    "unexpected": "Something went wrong. Try again."
+    "unexpected": "Something went wrong. Try again.",
+    "cap_reached": "You already have as many as you can keep. Delete one to add another.",
+    "skill_cap_reached": "A CV can hold up to 80 skills. Remove one to add another."
   },
   "signIn": {
     "signIn": "Sign in",
@@ -115,7 +117,15 @@
   },
   "cvs": {
     "emptyTitle": "No CV yet",
-    "empty": "Your active CV will show how well you match each job, and what you’re missing."
+    "empty": "Your active CV will show how well you match each job, and what you’re missing.",
+    "picker": {
+      "label": "Add a skill or language",
+      "placeholder": "Type a skill, e.g. React or accessibilità",
+      "onCv": "on this CV",
+      "added": "{skill} added",
+      "results": "{count, plural, =0 {No skills} one {# skill} other {# skills}}",
+      "none": "No skill called “{query}”. Skills come from a fixed list so they can be matched to jobs."
+    }
   },
   "admin": {
     "title": "Owner pages"

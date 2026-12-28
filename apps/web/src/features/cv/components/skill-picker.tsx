@@ -1,0 +1,182 @@
+"use client";
+
+import type { SkillOption } from "@jobdash/core";
+import { Search } from "lucide-react";
+import { useTranslations } from "next-intl";
+import {
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type RefObject,
+} from "react";
+import { findSkills } from "../find-skills";
+
+type Props = {
+  options: SkillOption[];
+  /** The CV's, not the page's. */
+  language: "en" | "it";
+  /** The skills that are on the CV already. */
+  onCv: ReadonlySet<number>;
+  onAdd: (skillId: number) => void;
+  autoFocus?: boolean;
+};
+
+/** Finds a skill in the fixed list as you type. Adding one leaves the focus here, ready for the next. */
+export function SkillPicker({ options, language, onCv, onAdd, autoFocus }: Props) {
+  const t = useTranslations("cvs.picker");
+  const id = useId();
+  const box = useRef<HTMLInputElement>(null);
+  const [query, setQuery] = useState("");
+  const [isOpen, setIsOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const [lastAdded, setLastAdded] = useState("");
+  const isAsking = isOpen && query.trim() !== "";
+  const found = isAsking ? findSkills(options, query) : [];
+  const hasList = found.length > 0;
+  const maxHeight = useRoomBelow(box, hasList);
+  const otherLanguage = language === "en" ? "it" : "en";
+
+  const add = (option: SkillOption | undefined) => {
+    if (!option || onCv.has(option.id)) return;
+    onAdd(option.id);
+    setLastAdded(option.label[language]);
+    setQuery("");
+    setActive(0);
+  };
+  const moveTo = (index: number) => {
+    setActive(index);
+    document.getElementById(`${id}-${index}`)?.scrollIntoView({ block: "nearest" });
+  };
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.nativeEvent.isComposing) return;
+    if (event.key === "Enter") {
+      event.preventDefault();
+      add(found[active]);
+    } else if (event.key === "Escape" && isOpen) {
+      event.preventDefault();
+      setIsOpen(false);
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      if (!hasList) setIsOpen(true);
+      else moveTo((active + (event.key === "ArrowDown" ? 1 : -1) + found.length) % found.length);
+    }
+  };
+
+  return (
+    <div className="relative">
+      <label className="flex min-h-10 items-center gap-2 rounded-control border border-mute bg-sheet px-3 focus-within:border-focus focus-within:outline-1 focus-within:outline-focus">
+        <Search aria-hidden size={18} className="flex-none text-mute" />
+        <span className="sr-only">{t("label")}</span>
+        <input
+          ref={box}
+          role="combobox"
+          aria-expanded={hasList}
+          aria-controls={`${id}-list`}
+          aria-autocomplete="list"
+          aria-activedescendant={hasList ? `${id}-${active}` : undefined}
+          value={query}
+          placeholder={t("placeholder")}
+          autoFocus={autoFocus}
+          autoComplete="off"
+          autoCorrect="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          enterKeyHint="done"
+          onChange={({ target }) => {
+            setQuery(target.value);
+            setActive(0);
+            setIsOpen(true);
+          }}
+          onKeyDown={onKeyDown}
+          onBlur={() => {
+            setIsOpen(false);
+          }}
+          // At least 16px on a phone: iOS zooms the page into a smaller field.
+          className="min-w-0 flex-1 bg-transparent py-[9px] text-ellipsis outline-none placeholder:text-mute max-md:text-[16px]"
+        />
+      </label>
+      <p role="status" className="sr-only">
+        {isAsking
+          ? t("results", { count: found.length })
+          : lastAdded && t("added", { skill: lastAdded })}
+      </p>
+      <ul
+        id={`${id}-list`}
+        role="listbox"
+        aria-label={t("label")}
+        hidden={!hasList}
+        style={{ maxHeight }}
+        // Keeps the focus, and with it a phone's keyboard, in the field.
+        onMouseDown={(event) => {
+          event.preventDefault();
+        }}
+        className="absolute inset-x-0 top-full z-20 mt-1 overflow-y-auto overscroll-contain rounded-control border border-mute bg-sheet"
+      >
+        {found.map((option, index) => {
+          const other = option.label[otherLanguage];
+          return (
+            <li
+              key={option.id}
+              id={`${id}-${index}`}
+              role="option"
+              aria-selected={index === active}
+              aria-disabled={onCv.has(option.id)}
+              onClick={() => {
+                add(option);
+              }}
+              className="flex min-h-10 cursor-pointer flex-wrap items-center gap-x-2 border-b border-line-soft px-3 py-1.5 last:border-0 hover:bg-hover aria-disabled:cursor-default aria-selected:bg-selected"
+            >
+              <b>{option.label[language]}</b>{" "}
+              {other !== option.label[language] && <span className="text-mute">{other}</span>}
+              {onCv.has(option.id) && (
+                <span className="ml-auto text-meta text-mute">{t("onCv")}</span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {isAsking && !hasList && (
+        <p className="mt-1.5 text-meta [overflow-wrap:anywhere] text-mute">
+          {t("none", { query: query.trim() })}
+        </p>
+      )}
+    </div>
+  );
+}
+
+const LIST_HEIGHT = 320;
+/** Three options: fewer are no use, so a list with less room than this runs under the edge. */
+const MIN_HEIGHT = 122;
+const PHONE = "(width < 48rem)";
+
+/**
+ * How high the list may be, so that it ends above a phone's keyboard. The keyboard covers the page
+ * without resizing it: only the visual viewport knows. On a phone the field first moves to the top.
+ */
+function useRoomBelow(box: RefObject<HTMLInputElement | null>, isOpen: boolean) {
+  const [room, setRoom] = useState(LIST_HEIGHT);
+  useLayoutEffect(() => {
+    const view = window.visualViewport;
+    if (!isOpen || !view) return;
+    const measure = () => {
+      const bottom = (box.current?.getBoundingClientRect().bottom ?? 0) - view.offsetTop;
+      setRoom(Math.max(MIN_HEIGHT, Math.min(LIST_HEIGHT, view.height - bottom - 12)));
+    };
+    const makeRoom = () => {
+      if (window.matchMedia(PHONE).matches) box.current?.scrollIntoView({ block: "start" });
+      measure();
+    };
+    makeRoom();
+    view.addEventListener("resize", makeRoom);
+    view.addEventListener("scroll", measure);
+    window.addEventListener("scroll", measure);
+    return () => {
+      view.removeEventListener("resize", makeRoom);
+      view.removeEventListener("scroll", measure);
+      window.removeEventListener("scroll", measure);
+    };
+  }, [box, isOpen]);
+  return room;
+}

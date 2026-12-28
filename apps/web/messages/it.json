@@ -3,7 +3,9 @@
     "not_found": "Non trovato.",
     "sign_in_again": "Accedi di nuovo per farlo. Serve un accesso degli ultimi 15 minuti.",
     "invalid_input": "Alcuni dati inseriti non sono validi. Controllali e riprova.",
-    "unexpected": "Qualcosa è andato storto. Riprova."
+    "unexpected": "Qualcosa è andato storto. Riprova.",
+    "cap_reached": "Hai già raggiunto il numero massimo. Eliminane uno per aggiungerne un altro.",
+    "skill_cap_reached": "Un CV può contenere fino a 80 competenze. Rimuovine una per aggiungerne un’altra."
   },
   "signIn": {
     "signIn": "Accedi",
@@ -115,7 +117,15 @@
   },
   "cvs": {
     "emptyTitle": "Ancora nessun CV",
-    "empty": "Il CV attivo mostrerà quanto corrispondi a ogni annuncio e che cosa ti manca."
+    "empty": "Il CV attivo mostrerà quanto corrispondi a ogni annuncio e che cosa ti manca.",
+    "picker": {
+      "label": "Aggiungi una competenza o una lingua",
+      "placeholder": "Scrivi una competenza, es. React o accessibility",
+      "onCv": "già nel CV",
+      "added": "{skill}: aggiunta",
+      "results": "{count, plural, =0 {Nessuna competenza} one {# competenza} other {# competenze}}",
+      "none": "Nessuna competenza “{query}”. Le competenze vengono da un elenco fisso, così possono essere confrontate con gli annunci."
+    }
   },
   "admin": {
     "title": "Pagine del proprietario"
