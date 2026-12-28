@@ -40,6 +40,7 @@ test("a member writes down their skills, by keyboard only", async ({ page, messa
   const press = (key: string) => page.keyboard.press(key);
   const isItalian = locale?.startsWith("it");
   const english = isItalian ? "Inglese" : "English";
+  const role = isItalian ? "Sviluppatore front-end" : "Front-end Developer";
 
   await page.goto("/cvs");
   await expect(page.getByRole("heading", { name: cvs.emptyTitle })).toBeVisible();
@@ -52,12 +53,12 @@ test("a member writes down their skills, by keyboard only", async ({ page, messa
   await press("Tab");
   await expect(dialog.getByRole("radio", { checked: true })).toBeFocused();
   await press("Tab");
-  await page.keyboard.type("Fro"); // the browser's own select finds "Frontend Developer"
+  await page.keyboard.type(role); // the browser's own select finds it
   await press("Tab");
   await press("Tab");
   await press("Enter");
 
-  const name = `Frontend Developer · ${isItalian ? "IT" : "EN"}`;
+  const name = `${role} · ${isItalian ? "IT" : "EN"}`;
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
   await expect(toast(fill(cvs.nowActive, { name }))).toBeVisible();
   await expect(active.locator("option:checked")).toHaveText(name);
@@ -109,11 +110,11 @@ test("on a phone a member adds skills, and changes the active CV", async ({ page
   await page.setViewportSize({ width: 390, height: 800 });
   await makeCv(page, messages, "One");
   await picker.fill("react");
-  await page.getByRole("option").first().click();
+  await page.getByRole("listbox").getByRole("option").first().click();
   await expect(picker).toBeFocused();
   await expect(years("React")).toBeVisible();
   await expect(saved).toBeVisible();
-  const fields = page.locator("main").locator("input, select");
+  const fields = page.locator("main").locator("input, select").filter({ visible: true });
   for (const field of await fields.all()) {
     const { height, fontSize } = await field.evaluate((element) => ({
       height: (element.closest("label:has(svg)") ?? element).getBoundingClientRect().height,
