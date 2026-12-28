@@ -112,7 +112,36 @@
     "description": "Descrizione",
     "noDescription": "Questo annuncio non ha una descrizione. Forse la trovi alla fonte.",
     "goneTitle": "Non più pubblicato",
-    "gone": "Questo annuncio è stato chiuso, oppure non è mai esistito."
+    "gone": "Questo annuncio è stato chiuso, oppure non è mai esistito.",
+    "match": "Corrispondenza",
+    "percent": "{percent, number}%",
+    "unknownMatch": "In questo annuncio ci sono troppo poche competenze note per calcolare la corrispondenza",
+    "noCv": {
+      "none": "Aggiungi un CV per vedere la corrispondenza",
+      "inactive": "Scegli un CV per vedere la corrispondenza",
+      "empty": "Aggiungi competenze per vedere la corrispondenza"
+    },
+    "noCvDetail": {
+      "none": "Aggiungi un CV per vedere quanto corrispondi",
+      "inactive": "Scegli un CV per vedere quanto corrispondi",
+      "empty": "Aggiungi competenze per vedere quanto corrispondi"
+    },
+    "noCvLegend": "Nel frattempo le competenze mostrano che cosa chiede ogni annuncio, non che cosa hai tu.",
+    "inactive": "Hai dei CV, ma nessuno è attivo. Scegline uno per calcolare la corrispondenza.",
+    "onCv": "Nel tuo CV",
+    "notOnCv": "Non nel tuo CV",
+    "held": "nel tuo CV",
+    "missing": "mancante",
+    "matchWith": "di corrispondenza con {cv}",
+    "have": "{have, number} competenze su {of, number} in comune",
+    "how": {
+      "title": "Come si calcola?",
+      "share": "Ogni competenza citata nell’annuncio ha un peso. La corrispondenza è la parte di quel peso che è nel tuo CV.",
+      "full": "Linguaggi di programmazione, framework, piattaforme cloud, database, strumenti e pratiche: 1",
+      "half": "Conoscenze di settore e lingue: 0,5",
+      "quarter": "Competenze trasversali: 0,25",
+      "rest": "Conta solo la competenza esatta, non una simile. Anni di utilizzo, livello, ruolo e luogo non cambiano il risultato. Un annuncio con meno di 3 competenze note non ha una corrispondenza."
+    }
   },
   "applyNext": {
     "emptyTitle": "Ancora nessun annuncio salvato",

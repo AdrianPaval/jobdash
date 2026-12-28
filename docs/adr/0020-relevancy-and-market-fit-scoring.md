@@ -1,6 +1,6 @@
 # 0020. Scoring: weighted skill coverage for job match and market-fit, computed live from precomputed weights
 
-- Status: Accepted (verified 2026-12-26, see Verified below; scoring config moves to `core/scoring` per [0022](0022-module-boundaries-and-folder-layout.md); pool counting amended by [0025](0025-market-insights-catalogue-and-aggregation.md); `target_title` dropped and scoring takes a `CvProfile` value per [0026](0026-cv-content-schema-cloning-and-active-cv.md))
+- Status: Accepted (verified 2026-12-26 and 2026-12-28, see Verified below; scoring config moves to `core/scoring` per [0022](0022-module-boundaries-and-folder-layout.md); pool counting amended by [0025](0025-market-insights-catalogue-and-aggregation.md); `target_title` dropped and scoring takes a `CvProfile` value per [0026](0026-cv-content-schema-cloning-and-active-cv.md))
 - Date: 2026-12-23
 
 ## Context
@@ -25,16 +25,25 @@ Decided in [Decide relevancy and market-fit scoring](../planning/issues/14-relev
 - **weight = importance weight × category factor.**
   - Importance weight: required **2**, preferred **1**, unspecified **1**.
   - Category factor: **1.0** for programming language, framework/library, cloud/platform, database, tool and practice; **0.5** for domain knowledge and spoken language; **0.25** for soft skill.
-- **Worked example** (2026-12-27): the dictionary finds TypeScript, React, PostgreSQL and Agile (1 each), English (0.5) and teamwork (0.25) in a job. Its `skill_count` is **6** and its `skill_weight_total` **4.75**.
+- **Worked example** (2026-12-27): the dictionary finds TypeScript, React, PostgreSQL and Agile (1 each), English (0.5) and teamwork (0.25) in a job. Its `skill_count` is **6** and its `skill_weight_total` **4.75**. A CV then matches it like this (2026-12-28):
+
+  | On the CV | Covered | Match |
+  |---|---|---|
+  | all six | 4.75 | 100% |
+  | all but teamwork | 4.5 | 95% |
+  | TypeScript, React, English | 2.5 | 53% |
+  | teamwork only | 0.25 | 5% |
+  | none of them | 0 | 0% |
 - Only an **exact skill match** counts. There is no credit for related skills (Next.js doesn't count toward React).
 - The weights, factors and thresholds live **in code**, as one versioned scoring config in the shared `db` package with unit tests. Changing it bumps `scoring_version`.
 
 ### Job match
 - **Match % = Σ weight of the job's skills that are on the CV ÷ Σ weight of all the job's skills.** Only skills count: no role, seniority, location, salary or recency.
+- **Rounding** (2026-12-28): shown to the nearest whole number, halves up. Sorting uses the unrounded value; equal matches come newest first.
 - A missing required skill doesn't cap or zero the score. It shows as a red chip.
   - Exception: a missing **required spoken language** keeps its red chip despite the language's low weight, because it is often a dealbreaker.
 - **Years** never change the score. When the CV's years for a skill are fewer than the job asks, the chip shows a ⚠ hint ("asks 5y · CV 3y"). A CV skill with no years counts as a match with no hint.
-- **Not enough data:** a job with fewer than **3 skills**, or still `skills_status = pending`, shows **"—"** with a tooltip and sorts last under best match. Jobs at the `dictionary` stage are scored. Their skills are all `unspecified`, so the score is the plain share of skills covered.
+- **Not enough data:** a job with fewer than **3 skills**, or still `skills_status = pending`, shows **"—"** with a tooltip and sorts last under best match, in both directions. Jobs at the `dictionary` stage are scored. Their skills are all `unspecified`, so the score is the plain share of skills covered.
 - Freshness is not part of the score. It stays a separate sortable column and the "new" badge.
 
 ### Market-fit
@@ -51,6 +60,7 @@ Decided in [Decide relevancy and market-fit scoring](../planning/issues/14-relev
   - At read time, one aggregate reads only the matched rows through the `(skill_id, job_id, weight)` index: `SELECT job_id, SUM(weight) … WHERE skill_id IN (<active CV's skills>) GROUP BY job_id`, divided by `skill_weight_total`.
   - A CV skill list over ~90 IDs is passed as a JSON array (`json_each`) so the statement stays under 100 bound parameters.
   - Nothing needs invalidating when a CV changes. Search sort, the Apply next list and "Re-sort by match" all use the same query.
+  - Sorting by match first picks the jobs of the page, by ID and match alone, and then reads those in full (2026-12-28, see Verified below). In any other order no aggregate runs: a job's match comes from its own skills, which the row shows anyway.
   - When `scoring_version` changes, the next nightly run recomputes the weights over open jobs, in chunked `db.batch()` writes. Closed jobs keep their frozen weights.
   - The fallback, a `job_cv_score` cache table keyed `(cv_id, job_id)`, isn't used: the query is fast enough (2026-12-26, see Verified below).
 - **Market-fit: on request from `market_stat`.**
@@ -78,6 +88,20 @@ Decided in [Decide relevancy and market-fit scoring](../planning/issues/14-relev
 - The market insights catalogue **must** include `skill_demand`, `skill_required_share` and `pool_size` per role × skill × scope over a rolling 90 days.
 - Golden-fixture unit tests cover the scoring config and both formulas. They run in CI.
 - **Decided 2026-12-26: no cache table.** The latency check passed once the index covered the query, see below. [#11](https://github.com/AdrianPaval/jobdash/issues/11) repeats it on the fixture catalog.
+
+## Verified (2026-12-28)
+
+[#11](https://github.com/AdrianPaval/jobdash/issues/11) ran the real search with `pnpm bench:match`: 20,000 open jobs of the fixture catalog with 163,708 `job_skill` rows, and CVs with the catalog's most used skills. Remote was a D1 database in WEUR, made for this and deleted. SQL time is the sum over all of a search's statements, reading the CV included, as the median of 7 runs.
+
+| Search | Hits | `rows_read`, 40 skills | Remote, 40 skills | Remote, 120 skills | Local, 40 skills | Local, 120 skills |
+|---|---|---|---|---|---|---|
+| none | 20,000 | 442,331 | **143 ms** | 211 ms | 356 ms | 323 ms |
+| "developer" | 2,549 | 308,869 | **98 ms** | 167 ms | 268 ms | 236 ms |
+| "frontend" | 526 | 291,004 | **74 ms** | 153 ms | 167 ms | 207 ms |
+| "security analyst" | 1,240 | 297,048 | **110 ms** | 159 ms | 145 ms | 254 ms |
+
+- **This confirms the figures of 2026-12-26**, and no cache table is needed. All 56 searches ran back to back without D1 refusing one.
+- **The order of the work matters.** Reading every found job in full before sorting took 651 ms locally with 40 skills and 1,482 ms with 120, for a search without words. Hence the two steps.
 
 ## Verified (2026-12-26)
 

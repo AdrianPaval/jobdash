@@ -3,6 +3,8 @@ import { company, job, jobSkill, posting } from "@jobdash/db/schema/jobs";
 import { skill } from "@jobdash/db/schema/skills";
 import { sql, type SQLWrapper } from "drizzle-orm";
 import { z } from "zod";
+import type { CvProfile } from "../cv/profile";
+import { matchOf, type Match } from "../scoring/match";
 import { attributionFor, type Attribution } from "./attribution";
 
 export type JobRow = {
@@ -22,8 +24,10 @@ export type JobRow = {
   alsoOn: Attribution[];
   /** What it asks for, the heaviest first. Empty until the dictionary step has read it. */
   skills: JobSkill[];
+  /** Null without an active CV that has skills. */
+  match: Match | null;
 };
-export type JobSkill = { slug: string; label: { en: string; it: string } };
+export type JobSkill = { slug: string; label: { en: string; it: string }; isOnCv: boolean };
 const NEW_FOR_MS = 24 * 60 * 60 * 1000;
 
 /** The name of a board's company, by the source's key. */
@@ -43,14 +47,20 @@ const otherPostingsSchema = z.array(
 );
 
 const jobSkills = sql<string>`(
-  select json_group_array(json_object('slug', ${skill.slug}, 'label', json_object(
+  select json_group_array(json_object('id', ${skill.id}, 'weight', ${jobSkill.weight},
+    'slug', ${skill.slug}, 'label', json_object(
     'en', ${skill.labelEn}, 'it', coalesce(${skill.labelIt}, ${skill.labelEn})))
     order by ${jobSkill.weight} desc, ${skill.labelEn} collate nocase)
   from ${jobSkill} inner join ${skill} on ${skill.id} = ${jobSkill.skillId}
   where ${jobSkill.jobId} = ${job.id}
 )`;
 const jobSkillsSchema = z.array(
-  z.object({ slug: z.string(), label: z.object({ en: z.string(), it: z.string() }) }),
+  z.object({
+    id: z.number(),
+    weight: z.number(),
+    slug: z.string(),
+    label: z.object({ en: z.string(), it: z.string() }),
+  }),
 );
 
 /** A job is backlog when its earliest posting is, whichever it is shown from (ADR 0025). */
@@ -75,9 +85,11 @@ export const JOB_ROW = {
   sourceCompany: companyNameOf(posting.sourceKey),
   otherPostings,
   jobSkills,
+  skillsStatus: job.skillsStatus,
+  skillWeightTotal: job.skillWeightTotal,
 };
 
-type Stored = Omit<JobRow, "isNew" | "attribution" | "alsoOn" | "skills"> & {
+type Stored = Omit<JobRow, "isNew" | "attribution" | "alsoOn" | "skills" | "match"> & {
   firstSeenAt: Date;
   isBacklog: number;
   url: string;
@@ -85,11 +97,17 @@ type Stored = Omit<JobRow, "isNew" | "attribution" | "alsoOn" | "skills"> & {
   sourceCompany: string | null;
   otherPostings: string;
   jobSkills: string;
-};
+} & Parameters<typeof matchOf>[0];
 
-export function toJobRow(stored: Stored, now: number): JobRow {
+/** `profile` is the CV to match it against. */
+export function toJobRow(stored: Stored, now: number, profile: CvProfile | null): JobRow {
   const { firstSeenAt, isBacklog, url, sourceKey, sourceCompany, ...rest } = stored;
-  const { otherPostings: others, jobSkills: skills, ...row } = rest;
+  const { otherPostings: others, jobSkills: stringified, ...stats } = rest;
+  const { skillsStatus, skillWeightTotal, ...row } = stats;
+  const onCv = new Set(profile?.skills.map(({ skillId }) => skillId));
+  const skills = jobSkillsSchema
+    .parse(JSON.parse(stringified))
+    .map((one) => ({ ...one, isOnCv: onCv.has(one.id) }));
   return {
     ...row,
     isNew: !isBacklog && now - firstSeenAt.getTime() < NEW_FOR_MS,
@@ -97,6 +115,7 @@ export function toJobRow(stored: Stored, now: number): JobRow {
     alsoOn: otherPostingsSchema
       .parse(JSON.parse(others))
       .map((other) => attributionFor(other, other.url)),
-    skills: jobSkillsSchema.parse(JSON.parse(skills)),
+    skills: skills.map(({ slug, label, isOnCv }) => ({ slug, label, isOnCv })),
+    match: onCv.size > 0 ? matchOf({ skillsStatus, skillWeightTotal }, skills) : null,
   };
 }

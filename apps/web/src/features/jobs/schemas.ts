@@ -1,13 +1,7 @@
 import "server-only"; // Zod stays out of the browser (ADR 0015)
 import type { Scope } from "@jobdash/core";
 import { z } from "zod";
-import {
-  FIRST_DIRECTION,
-  MAX_QUERY_LENGTH,
-  SCOPE_NAMES,
-  SCOPES,
-  type SearchAddress,
-} from "./address";
+import { MAX_QUERY_LENGTH, SCOPE_NAMES, SCOPES, type SearchAddress } from "./address";
 
 export const scopeSchema = z.object({ remote: z.boolean(), italy: z.boolean() });
 
@@ -22,8 +16,8 @@ const parametersSchema = z.object({
     .transform((name): Scope => SCOPES[name])
     .nullable()
     .catch(null),
-  sort: z.enum(["posted", "title", "company"]).catch("posted"),
-  dir: z.enum(["asc", "desc"]).optional().catch(undefined),
+  sort: z.enum(["match", "posted", "title", "company"]).nullable().catch(null),
+  dir: z.enum(["asc", "desc"]).nullable().catch(null),
   page: z.coerce.number().int().min(1).max(100_000).catch(1),
   job: z.coerce.number().int().positive().nullable().catch(null),
 });
@@ -34,7 +28,7 @@ export function readAddress(parameters: Record<string, string | string[] | undef
   const rest: Omit<SearchAddress, keyof Scope> = {
     query: q,
     sort,
-    direction: dir ?? FIRST_DIRECTION[sort],
+    direction: sort && dir,
     page,
     job,
   };

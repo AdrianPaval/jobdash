@@ -4,7 +4,10 @@ import type { SKILL_CATEGORIES } from "@jobdash/db/schema/skills";
 export type Importance = (typeof IMPORTANCES)[number];
 export type SkillCategory = (typeof SKILL_CATEGORIES)[number];
 
-/** Raise it with every change below: the next run then weighs the open jobs again (ADR 0020). */
+/**
+ * Raise it with every change below: the next run then weighs the open jobs again (ADR 0020). Search
+ * explains the weights in words, so change `jobs.how` in the messages too.
+ */
 export const SCORING_VERSION = 1;
 
 const IMPORTANCE_WEIGHT: Record<Importance, number> = { required: 2, preferred: 1, unspecified: 1 };

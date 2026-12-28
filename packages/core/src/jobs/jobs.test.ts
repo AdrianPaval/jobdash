@@ -327,10 +327,10 @@ test("a job lists its skills in both languages, the heaviest first", async () =>
   await extractAllSkills(world);
   const [row] = await listAllJobs(world, { query: "chip shop" });
   expect(row?.skills).toEqual([
-    { slug: "aws", label: { en: "AWS", it: "AWS" } },
-    { slug: "microservices", label: { en: "Microservices", it: "Microservizi" } },
-    { slug: "english", label: { en: "English", it: "Inglese" } },
-    { slug: "teamwork", label: { en: "Teamwork", it: "Lavoro di squadra" } },
+    { slug: "aws", label: { en: "AWS", it: "AWS" }, isOnCv: false },
+    { slug: "microservices", label: { en: "Microservices", it: "Microservizi" }, isOnCv: false },
+    { slug: "english", label: { en: "English", it: "Inglese" }, isOnCv: false },
+    { slug: "teamwork", label: { en: "Teamwork", it: "Lavoro di squadra" }, isOnCv: false },
   ]);
   const detail = await world.core.as(await makeActor(world)).jobs.detail({ id: row?.id ?? 0 });
   expect(detail).toMatchObject({ ok: true, value: { skills: row?.skills } });
