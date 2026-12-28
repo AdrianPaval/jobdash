@@ -59,7 +59,7 @@ export default async function JobsPage({ searchParams }: PageProps<"/jobs">) {
                   href="/cvs"
                   className="inline-block py-1 font-semibold underline underline-offset-2"
                 >
-                  {t("shell.cvs")}
+                  {t("shell.chooseCv")}
                 </Link>
               </p>
             )}
