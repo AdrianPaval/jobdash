@@ -9,7 +9,10 @@ type Ats = {
   url: string;
   /** Its jobs, or null when the answer isn't a whole board. */
   itemsOf: (answer: unknown) => unknown[] | null;
-  /** Whether these jobs, one or more, are the company's: a slug can pass to another one. */
+  /**
+   * Whether the board is the company's, from its jobs, one or more, or from the rest of the answer: a
+   * slug can pass to another company.
+   */
   areOurs: (items: unknown[], answer: unknown) => boolean;
   mapItem: (item: unknown) => Mapped;
   /** The recorded boards of the fictional companies, by slug. */
@@ -46,7 +49,7 @@ const simple = (name: string) => name.trim().toLowerCase();
 export const isNameOf = ({ name }: Company, stated: string) => simple(stated) === simple(name);
 
 /** The same, for ATSs that say it on every job. */
-export const everyJobNames = (items: unknown[], company: Company) =>
+export const everyJobIsFrom = (items: unknown[], company: Company) =>
   items.every((item) => isNameOf(company, ownerSchema.safeParse(item).data?.company_name ?? ""));
 
 /**

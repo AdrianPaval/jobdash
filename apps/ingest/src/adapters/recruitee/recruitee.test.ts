@@ -34,7 +34,7 @@ const read = async (...offers: object[]) => {
 };
 const modes = (remote: boolean, hybrid: boolean, on_site: boolean) => ({ remote, hybrid, on_site });
 
-test("keeps the jobs that are ours and open to Italy, in one request", async () => {
+test("keeps the jobs that are ours and open to Italy", async () => {
   answerWith(fixture);
   const { postings, ...rest } = await board.fetchPage(null, testHttp());
   expect(postings.map(({ title, workMode, city }) => [title, workMode, city])).toEqual([
@@ -102,6 +102,18 @@ test("a salary as text counts too", async () => {
   ]);
 });
 
+test("a salary for a period that we don't know is kept as it was written", async () => {
+  const salary = { min: 700, max: null, period: "week", currency: "EUR" };
+  expect((await read({ salary })).postings).toMatchObject([
+    { salaryMin: null, salaryPeriod: null, salaryText: "700 EUR week" },
+  ]);
+});
+
+test("the department decides when the title says nothing", async () => {
+  const { postings } = await read({ title: "Keeper of Piers", department: "Data" });
+  expect(postings).toMatchObject([{ category: "data" }]);
+});
+
 test.each<[string, object]>([
   ["no title", { title: "" }],
   ["a date that isn't one", { published_at: "soon" }],
@@ -112,8 +124,8 @@ test.each<[string, object]>([
   expect(page).toMatchObject({ postings: [{ sourceId: "1" }], invalid: 1 });
 });
 
-test("a board whose jobs name another company is another company's", async () => {
-  answerWith({ offers: fixture.offers.map((offer) => ({ ...offer, company_name: "Tessera" })) });
+test("a board with a job of another company is another company's", async () => {
+  answerWith({ offers: [...fixture.offers, { ...first, company_name: "Tessera" }] });
   await expect(board.fetchPage(null, testHttp())).rejects.toThrow("wrong_company");
 });
 

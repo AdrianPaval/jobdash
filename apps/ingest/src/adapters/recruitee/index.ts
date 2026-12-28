@@ -1,8 +1,8 @@
 import { z } from "zod";
 import type { Adapter } from "../adapter";
-import { boardAdapter, everyJobNames } from "../board";
+import { boardAdapter, everyJobIsFrom } from "../board";
 import { categoryOfOpening } from "../board-category";
-import { openToItaly, type Place } from "../board-place";
+import { openToItaly, placeOf } from "../board-place";
 import { NO_SALARY, salaryFrom } from "../board-salary";
 import type { Company } from "../company";
 import type { Mapped } from "../read-items";
@@ -56,13 +56,8 @@ const itemSchema = z.object({
 });
 type Item = z.infer<typeof itemSchema>;
 
-const placesOf = ({ locations, remote }: Item): Place[] =>
-  locations.map(({ city, country, country_code }) => ({
-    text: [city?.trim(), country].filter(Boolean).join(", "),
-    city: city?.trim() || null,
-    countries: [country_code],
-    isRemote: remote,
-  }));
+const placesOf = ({ locations, remote }: Item) =>
+  locations.map((place) => placeOf({ ...place, code: place.country_code }, remote));
 
 /** A job can offer more than one: the one with the most freedom counts. */
 function workModeOf({ remote, hybrid, on_site }: Item) {
@@ -93,9 +88,7 @@ const mapItem =
       descriptionHtml: `${item.description}${item.requirements ?? ""}`,
       hasFullDescription: true,
       ...place,
-      ...(salary
-        ? salaryFrom({ ...salary, interval: salary.period ? `per-${salary.period}` : null })
-        : NO_SALARY),
+      ...(salary ? salaryFrom({ ...salary, interval: salary.period }) : NO_SALARY),
       postedAt: item.published_at,
       expiresAt: item.close_at ?? null,
     };
@@ -105,7 +98,7 @@ export const recruitee = (company: Company): Adapter =>
   boardAdapter(company, {
     url: urlOf(company.slug),
     itemsOf: (answer) => answerSchema.safeParse(answer).data?.offers ?? null,
-    areOurs: (items) => everyJobNames(items, company),
+    areOurs: (items) => everyJobIsFrom(items, company),
     mapItem: mapItem(company),
     recorded,
   });

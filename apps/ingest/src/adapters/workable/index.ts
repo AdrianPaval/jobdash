@@ -1,9 +1,8 @@
-import { eligibleCountriesIn } from "@jobdash/core";
 import { z } from "zod";
 import type { Adapter } from "../adapter";
 import { boardAdapter, isNameOf } from "../board";
 import { categoryOfOpening } from "../board-category";
-import { openToItaly, type Place } from "../board-place";
+import { openToItaly, placeOf } from "../board-place";
 import { NO_SALARY } from "../board-salary";
 import type { Company } from "../company";
 import type { Mapped } from "../read-items";
@@ -28,7 +27,11 @@ const itemSchema = z.object({
   locations: z.array(
     z.object({
       country: z.string(),
-      countryCode: z.string().nullish(),
+      /** Or empty. */
+      countryCode: z
+        .string()
+        .regex(/^([A-Z]{2})?$/)
+        .nullish(),
       city: z.string().nullish(),
       /** The employer chose not to show it. */
       hidden: z.boolean().default(false),
@@ -37,15 +40,10 @@ const itemSchema = z.object({
 });
 type Item = z.infer<typeof itemSchema>;
 
-const placesOf = ({ locations, telecommuting }: Item): Place[] =>
+const placesOf = ({ locations, telecommuting }: Item) =>
   locations
     .filter(({ hidden }) => !hidden)
-    .map(({ country, countryCode, city }) => ({
-      text: [city, country].filter(Boolean).join(", "),
-      city: city || null,
-      countries: countryCode ? [countryCode] : eligibleCountriesIn(country),
-      isRemote: telecommuting,
-    }));
+    .map((place) => placeOf({ ...place, code: place.countryCode }, telecommuting));
 
 const repeatedSchema = z.looseObject({ shortcode: z.string(), locations: z.array(z.unknown()) });
 

@@ -99,11 +99,21 @@ test("a place that the employer hides isn't shown, and doesn't count", async () 
   expect(await read({ locations: [hidden, madrid] })).toMatchObject({ postings: [], skipped: 1 });
 });
 
+test("a job whose places are all hidden is dropped", async () => {
+  const page = await read({ locations: [{ ...milan, hidden: true }] });
+  expect(page).toMatchObject({ postings: [], skipped: 1, invalid: 0 });
+});
+
 test("a remote job is open to its own country only", async () => {
   const { postings } = await read({ telecommuting: true, locations: [milan] });
   expect(postings).toMatchObject([{ workMode: "remote", eligibleCountries: ["IT"] }]);
   const abroad = await read({ telecommuting: true, locations: [madrid] });
   expect(abroad).toMatchObject({ postings: [], skipped: 1 });
+});
+
+test("a city is shown without the spaces around it", async () => {
+  const { postings } = await read({ locations: [{ ...milan, city: "Milan " }] });
+  expect(postings).toMatchObject([{ city: "Milan", locationText: "Milan, Italy" }]);
 });
 
 test("a place without a code goes by the country's name", async () => {
@@ -120,6 +130,7 @@ test.each<[string, object]>([
   ["no title", { title: " " }],
   ["a date that isn't one", { published_on: "yesterday" }],
   ["a place we don't know", { locations: [{ ...milan, countryCode: "", country: "Lantern" }] }],
+  ["a country code that isn't one", { locations: [{ ...milan, countryCode: "Italy" }] }],
   ["no id", { shortcode: undefined }],
 ])("one bad job is counted and costs no other: %s", async (_name, fields) => {
   const page = await read({ shortcode: "GOOD" }, fields);
