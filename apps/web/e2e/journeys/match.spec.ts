@@ -1,7 +1,7 @@
 import { buildFixtureCatalog, catalogSql } from "@jobdash/core/testing";
 import { createDb } from "@jobdash/db/client";
 import type { Page } from "@playwright/test";
-import { expectAccessible, expectNothingCutOff } from "../checks";
+import { expectAccessible, expectBigTargets, expectNothingCutOff } from "../checks";
 import { expect, removeJobs, test } from "../fixtures";
 import type { Messages } from "../messages";
 
@@ -106,6 +106,7 @@ test("the skills a member adds reach Search, and a changed one counts on the nex
   await expect(panel).toContainText(percent(53));
   await panel.getByText(jobs.how.title).click();
   await expect(panel.getByText(jobs.how.share)).toBeVisible();
+  await expectBigTargets(page.locator("main"));
   await expectAccessible(page);
 
   await page.goto("/cvs");
@@ -146,5 +147,6 @@ test("a member with CVs but none active, or without skills, is told what is miss
   await page.reload();
   await expect(page.getByText(jobs.inactive)).toBeVisible();
   await expect(row("Toolmaker")).toContainText(jobs.noCv.inactive);
+  await expectBigTargets(page.locator("main"));
   await expectAccessible(page);
 });

@@ -3,9 +3,7 @@ import { job, jobSkill } from "@jobdash/db/schema/jobs";
 import { inArray, sql } from "drizzle-orm";
 import type { CvProfile } from "../cv/profile";
 import { inList } from "../in-list";
-
-/** With fewer, a percentage would say more than we know (ADR 0020). */
-const MIN_SKILLS = 3;
+import { MIN_SKILLS } from "./config";
 
 export type Match = {
   /** The share of the job's skill weight that is on the CV. Null when too little is known of the job. */
@@ -15,16 +13,16 @@ export type Match = {
   of: number;
 };
 
-type Totals = Pick<typeof job.$inferSelect, "skillsStatus" | "skillWeightTotal">;
+type Totals = Pick<typeof job.$inferSelect, "skillsStatus" | "skillCount" | "skillWeightTotal">;
 
-/** How well a CV fits a job whose skills are at hand. */
+/** The match of a CV with a job whose skills are at hand. */
 export function matchOf(
-  { skillsStatus, skillWeightTotal }: Totals,
+  { skillsStatus, skillCount, skillWeightTotal }: Totals,
   skills: { weight: number; isOnCv: boolean }[],
 ): Match {
   const held = skills.filter(({ isOnCv }) => isOnCv);
   const covered = held.reduce((sum, { weight }) => sum + weight, 0);
-  const isKnown = skillsStatus !== "pending" && skills.length >= MIN_SKILLS;
+  const isKnown = skillsStatus !== "pending" && skillCount >= MIN_SKILLS;
   return {
     percent: isKnown && skillWeightTotal ? Math.round((100 * covered) / skillWeightTotal) : null,
     have: held.length,
@@ -38,13 +36,16 @@ export function matchOf(
  */
 export function matchShare(db: Db, { skills }: CvProfile) {
   const covered = db
-    .select({ jobId: jobSkill.jobId, weight: sql<number>`sum(${jobSkill.weight})`.as("covered") })
+    .select({
+      jobId: jobSkill.jobId,
+      coveredWeight: sql<number>`sum(${jobSkill.weight})`.as("covered_weight"),
+    })
     .from(jobSkill)
     .where(inArray(jobSkill.skillId, inList(skills.map(({ skillId }) => skillId))))
     .groupBy(jobSkill.jobId)
     .as("covered_jobs");
   const share = sql<number | null>`case
     when ${job.skillsStatus} <> 'pending' and ${job.skillCount} >= ${MIN_SKILLS}
-    then coalesce(${covered.weight}, 0) / ${job.skillWeightTotal} end`;
+    then coalesce(${covered.coveredWeight}, 0) / ${job.skillWeightTotal} end`;
   return { covered, share };
 }

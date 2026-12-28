@@ -4,7 +4,10 @@ import { useTranslations } from "next-intl";
 import type { NoCv } from "../no-cv";
 import { SkillChip } from "./skill-chips";
 
-const LINK = "font-semibold text-ink underline underline-offset-2";
+const LINK = "inline-block py-1 font-semibold text-ink underline underline-offset-2";
+
+/** One width for all, so that the figures line up. */
+const FIGURE = "inline-block w-[3.2em] text-right";
 
 type CellProps = { match: JobRow["match"]; noCv: NoCv | null };
 
@@ -13,14 +16,14 @@ export function MatchCell({ match, noCv }: CellProps) {
   const t = useTranslations("jobs");
   if (match && match.percent !== null)
     return (
-      <span className="font-bold">
+      <span className={`${FIGURE} font-bold`}>
         <span className="sr-only">{t("match")}: </span>
         {t("percent", { percent: match.percent })}
       </span>
     );
   const reason = noCv ? t(`noCv.${noCv.why}`) : t("unknownMatch");
   return (
-    <span title={reason} className="text-mute">
+    <span title={reason} className={`${FIGURE} text-mute`}>
       <span aria-hidden>—</span>
       <span className="sr-only">{reason}</span>
     </span>
@@ -81,7 +84,7 @@ export function MatchDetail({ match, noCv, cvName = "" }: DetailProps) {
           <span className="min-w-0 [overflow-wrap:anywhere]">{t("matchWith", { cv: cvName })}</span>
         </p>
       )}
-      {of > 0 && <p className="text-meta">{t("have", { have, of })}</p>}
+      {percent !== null && <p className="text-meta">{t("have", { have, of })}</p>}
       <details className="mt-1 text-meta">
         <summary className="w-fit cursor-pointer py-1 font-semibold underline underline-offset-2">
           {t("how.title")}

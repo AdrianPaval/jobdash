@@ -115,7 +115,7 @@
     "gone": "This job has closed, or it never existed.",
     "match": "Match",
     "percent": "{percent, number}%",
-    "unknownMatch": "Too few known skills in this job to work out a match",
+    "unknownMatch": "Too little is known about this job’s skills to work out a match",
     "noCv": {
       "none": "Add a CV to see your match",
       "inactive": "Choose a CV to see your match",

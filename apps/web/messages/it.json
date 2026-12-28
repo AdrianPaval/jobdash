@@ -115,7 +115,7 @@
     "gone": "Questo annuncio è stato chiuso, oppure non è mai esistito.",
     "match": "Corrispondenza",
     "percent": "{percent, number}%",
-    "unknownMatch": "In questo annuncio ci sono troppo poche competenze note per calcolare la corrispondenza",
+    "unknownMatch": "Sappiamo troppo poco delle competenze di questo annuncio per calcolare la corrispondenza",
     "noCv": {
       "none": "Aggiungi un CV per vedere la corrispondenza",
       "inactive": "Scegli un CV per vedere la corrispondenza",
@@ -133,7 +133,7 @@
     "held": "nel tuo CV",
     "missing": "mancante",
     "matchWith": "di corrispondenza con {cv}",
-    "have": "{have, number} competenze su {of, number} in comune",
+    "have": "{have, plural, one {# competenza} other {# competenze}} su {of, number} in comune",
     "how": {
       "title": "Come si calcola?",
       "share": "Ogni competenza citata nell’annuncio ha un peso. La corrispondenza è la parte di quel peso che è nel tuo CV.",

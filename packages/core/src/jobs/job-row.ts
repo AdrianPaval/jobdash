@@ -86,6 +86,7 @@ export const JOB_ROW = {
   otherPostings,
   jobSkills,
   skillsStatus: job.skillsStatus,
+  skillCount: job.skillCount,
   skillWeightTotal: job.skillWeightTotal,
 };
 
@@ -103,7 +104,7 @@ type Stored = Omit<JobRow, "isNew" | "attribution" | "alsoOn" | "skills" | "matc
 export function toJobRow(stored: Stored, now: number, profile: CvProfile | null): JobRow {
   const { firstSeenAt, isBacklog, url, sourceKey, sourceCompany, ...rest } = stored;
   const { otherPostings: others, jobSkills: stringified, ...stats } = rest;
-  const { skillsStatus, skillWeightTotal, ...row } = stats;
+  const { skillsStatus, skillCount, skillWeightTotal, ...row } = stats;
   const onCv = new Set(profile?.skills.map(({ skillId }) => skillId));
   const skills = jobSkillsSchema
     .parse(JSON.parse(stringified))
@@ -116,6 +117,6 @@ export function toJobRow(stored: Stored, now: number, profile: CvProfile | null)
       .parse(JSON.parse(others))
       .map((other) => attributionFor(other, other.url)),
     skills: skills.map(({ slug, label, isOnCv }) => ({ slug, label, isOnCv })),
-    match: onCv.size > 0 ? matchOf({ skillsStatus, skillWeightTotal }, skills) : null,
+    match: onCv.size > 0 ? matchOf({ skillsStatus, skillCount, skillWeightTotal }, skills) : null,
   };
 }

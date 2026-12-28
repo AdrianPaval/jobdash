@@ -55,7 +55,10 @@ export default async function JobsPage({ searchParams }: PageProps<"/jobs">) {
             {noCv?.why === "inactive" && (
               <p className="mb-3">
                 {t("jobs.inactive")}{" "}
-                <Link href="/cvs" className="font-semibold underline underline-offset-2">
+                <Link
+                  href="/cvs"
+                  className="inline-block py-1 font-semibold underline underline-offset-2"
+                >
                   {t("shell.cvs")}
                 </Link>
               </p>

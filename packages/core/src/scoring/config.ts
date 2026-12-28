@@ -10,6 +10,12 @@ export type SkillCategory = (typeof SKILL_CATEGORIES)[number];
  */
 export const SCORING_VERSION = 1;
 
+/**
+ * A job with fewer skills has no match: a percentage would say more than we know. It counts when a job
+ * is read, so changing it needs no new version, only new words in `jobs.how`.
+ */
+export const MIN_SKILLS = 3;
+
 const IMPORTANCE_WEIGHT: Record<Importance, number> = { required: 2, preferred: 1, unspecified: 1 };
 const CATEGORY_FACTOR: Record<SkillCategory, number> = {
   programming_language: 1,
