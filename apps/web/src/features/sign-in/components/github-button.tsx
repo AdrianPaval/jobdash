@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Button } from "@/ui/button";
 import { authClient, reasonOfCode, type ErrorReason } from "./auth-client";
+import { useScriptRuns } from "./auth-form";
 
 type Props = {
   /** The page it stands on, where GitHub's refusals come back to. */
@@ -15,6 +16,7 @@ type Props = {
 /** Signs in with GitHub. Only the sign-up page also lets it create an account, with the invite's ticket. */
 export function GitHubButton({ from, error }: Props) {
   const t = useTranslations("signIn");
+  const ready = useScriptRuns();
   const [pending, setPending] = useState(false);
   const [reason, setReason] = useState<ErrorReason | undefined>(
     error === undefined ? undefined : (reasonOfCode(String(error)) ?? "gitHubFailed"),
@@ -45,7 +47,7 @@ export function GitHubButton({ from, error }: Props) {
           {t(reason)}
         </p>
       )}
-      <Button disabled={pending} onClick={() => void go()}>
+      <Button disabled={pending || !ready} onClick={() => void go()}>
         {t("gitHub")}
       </Button>
     </div>

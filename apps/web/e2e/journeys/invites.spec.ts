@@ -12,8 +12,8 @@ type Choice = { role?: "user" | "member"; lang?: "en" | "it" };
 /** Issues an invite on the owner's page and reads its link, which is there only now. */
 async function issueInvite(page: Page, t: Messages, { role = "user", lang = "en" }: Choice = {}) {
   await page.goto("/admin/invites");
-  await page.getByLabel(t.invites.role).selectOption(role);
-  await page.getByLabel(t.invites.language).selectOption(lang);
+  await page.getByRole("combobox", { name: t.invites.role }).selectOption(role);
+  await page.getByRole("combobox", { name: t.invites.language }).selectOption(lang);
   await page.getByRole("button", { name: t.invites.create }).click();
   await expect(page.getByRole("heading", { name: t.invites.ready })).toBeFocused();
   const link = (await page.locator("code").first().textContent()) ?? "";
@@ -64,7 +64,9 @@ test("the owner invites someone, who joins in the invite's language and shows up
   await expectNothingCutOff(page);
   await expectBigTargets(page.locator("main"));
   await page.reload();
-  await expect(page.getByText(t.invites.status.active)).toBeVisible();
+  await expect(
+    page.locator("main").getByText(t.invites.status.active, { exact: true }),
+  ).toBeVisible();
   expect(await page.content(), "the code is shown once").not.toContain(code);
 
   const visitor = await openWindow(browser, baseURL, t === texts.en ? "en-GB" : "it-IT");
@@ -83,13 +85,15 @@ test("the owner invites someone, who joins in the invite's language and shows up
   await expect(visitor.page.getByText(theirs.signIn.alreadySignedIn)).toBeVisible();
 
   await page.goto("/admin/users");
-  const entry = page.getByRole("listitem").filter({ hasText: email });
+  const entry = page.locator("main").getByRole("listitem").filter({ hasText: email });
   await expect(entry).toContainText(t.admin.role.member);
   await expectAccessible(page);
   await expectNothingCutOff(page);
   await expectBigTargets(page.locator("main"));
   await entry.getByRole("link").click();
-  await expect(page.getByText(t.invites.status.used_up)).toBeVisible();
+  await expect(
+    page.locator("main").getByText(t.invites.status.used_up, { exact: true }),
+  ).toBeVisible();
 
   await page.goto("/admin/users");
   await entry.getByRole("button", { name: t.users.ban, exact: true }).click();
@@ -136,7 +140,7 @@ test("a code can be typed in, and one that doesn't work says nothing more", asyn
     await visitor.page.getByRole("button", { name: t.signIn.continue }).click();
   };
   await enter("00000-00000-00000-00000");
-  await expect(visitor.page.getByRole("alert")).toHaveText(t.signIn.invalidInvite);
+  await expect(visitor.page.locator("main").getByRole("alert")).toHaveText(t.signIn.invalidInvite);
   await enter(code.toLowerCase().replaceAll("-", " "));
   await expect(visitor.page).toHaveURL("/sign-up");
   await join(visitor.page, t, "grace@example.com");
@@ -175,7 +179,7 @@ test("someone joins with GitHub, and comes back the same way", async ({
     await visitor.page.goto("/sign-in");
     await expectAccessible(visitor.page);
     await withGitHub.click();
-    await expect(visitor.page.getByRole("alert")).toHaveText(t.signIn.noAccount);
+    await expect(visitor.page.locator("main").getByRole("alert")).toHaveText(t.signIn.noAccount);
     await visitor.page.goto(link);
     await expect(visitor.page).toHaveURL("/sign-up");
     await withGitHub.click();
@@ -225,7 +229,7 @@ test("a reset link lets someone choose a new password, once", async ({
   await visitor.page.goto("/jobs");
   await expect(visitor.page, "signed out everywhere").toHaveURL("/sign-in");
   await choose("a-third-horse-battery");
-  await expect(visitor.page.getByRole("alert")).toHaveText(t.signIn.badLink);
+  await expect(visitor.page.locator("main").getByRole("alert")).toHaveText(t.signIn.badLink);
   await expectAccessible(visitor.page);
   await expectNothingCutOff(visitor.page);
 

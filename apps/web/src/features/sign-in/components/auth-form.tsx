@@ -6,7 +6,7 @@ import type { ErrorReason } from "./auth-client";
 
 const never = () => () => undefined;
 /** False in the server's HTML, true once the page's script runs. */
-const useScriptRuns = () =>
+export const useScriptRuns = () =>
   useSyncExternalStore(
     never,
     () => true,

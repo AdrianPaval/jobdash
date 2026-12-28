@@ -89,7 +89,7 @@ The `ai_usage` ledger checks every limit **before** a call, as a reservation (00
   - Each session records whether its sign-in passed the second factor (`session.two_factor_passed`). Better Auth only records that 2FA is set up.
   - Until a session has passed the code, the owner can use it only to set up 2FA or sign out. This also covers Better Auth's own endpoints, which would otherwise accept the password alone.
   - Trusted devices, which skip the code for 30 days, are refused for everyone. The owner can't turn 2FA off.
-- **Guests and members:** 2FA optional. Sessions last **7 days**, sliding, refreshed daily. Pages can't renew a cookie, so the app shell must call `/api/auth/get-session` from the browser for sessions to slide (issue 1.10, when guests exist).
+- **Guests and members:** 2FA optional. Sessions last **7 days**, sliding, refreshed daily. Pages can't renew a cookie, so the app shell calls `/api/auth/get-session` from the browser for sessions to slide, when a page opens and when its tab comes back (2026-12-28). Reading the session also writes `last_active_at`, at most once a day.
 
 ### Invite issuance (owner only)
 
@@ -175,4 +175,5 @@ Details in [0006](0006-better-auth.md).
 - **`twoFactor` and the `member` role work with the Drizzle adapter on D1: yes.**
 - **The bootstrap script's hash verifies in the deployed Worker: yes.**
 - **Banned users** get the same status and message as a wrong password. Better Auth answers 403 by default, so our own session rule runs before the admin plugin's.
+- **Built 2026-12-28** ([#14](https://github.com/AdrianPaval/jobdash/issues/14)), before AI extraction ([#13](https://github.com/AdrianPaval/jobdash/issues/13)). So the user list has no AI spend yet, and caps can't be changed. The page that turns 2FA on or off comes with the Account page ([#16](https://github.com/AdrianPaval/jobdash/issues/16)); until then linking and unlinking GitHub stay closed too.
 - **Refusing a sign-up** needs a check in `hooks.before` as well as in `user.create.before`. Otherwise an email that has an account gets a different answer.
