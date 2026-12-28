@@ -150,8 +150,8 @@ export function SkillPicker({ options, language, onCv, onAdd, autoFocus }: Props
 }
 
 const LIST_HEIGHT = 320;
-/** Two options: fewer are no use, so a list with less room than this runs under the edge. */
-const MIN_HEIGHT = 82;
+/** One option, which is all that fits above the keyboard of a phone held sideways. The rest scrolls. */
+const MIN_HEIGHT = 42;
 /** The same as the "phone" variant in globals.css. */
 const PHONE = "(width < 48rem) or (height < 30rem)";
 
@@ -166,7 +166,7 @@ function useRoomBelow(box: RefObject<HTMLInputElement | null>, isOpen: boolean) 
     if (!isOpen || !view) return;
     const measure = () => {
       const bottom = (box.current?.getBoundingClientRect().bottom ?? 0) - view.offsetTop;
-      setRoom(Math.max(MIN_HEIGHT, Math.min(LIST_HEIGHT, view.height - bottom - 12)));
+      setRoom(Math.max(MIN_HEIGHT, Math.min(LIST_HEIGHT, view.height - bottom - 8)));
     };
     const makeRoom = () => {
       if (window.matchMedia(PHONE).matches) box.current?.scrollIntoView({ block: "start" });

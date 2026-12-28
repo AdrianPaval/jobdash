@@ -2,7 +2,7 @@ import type { SkillOption } from "@jobdash/core";
 import axe from "axe-core";
 import { NextIntlClientProvider } from "next-intl";
 import { useState } from "react";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { page, userEvent } from "vitest/browser";
 import en from "../../../../messages/en.json";
@@ -108,8 +108,10 @@ test("a skill that is on the CV says so, and isn't added again", async () => {
   await expect.element(page.getByText("8", { exact: true })).toBeInTheDocument();
 });
 
-test("on a phone held sideways the field moves to the top, so the list has room above the keyboard", async () => {
+test("on a phone held sideways the field moves to the top, and the list ends above the keyboard", async () => {
   await page.viewport(863, 360);
+  const aboveKeyboard = 112; // The field is at 0 here, and a real phone left 102 with it at 8.
+  vi.spyOn(window.visualViewport!, "height", "get").mockReturnValue(aboveKeyboard);
   await render(
     <div style={{ paddingBlock: 800 }}>
       <Form />
@@ -118,6 +120,9 @@ test("on a phone held sideways the field moves to the top, so the list has room 
   await box().fill("a");
   await expect.element(page.getByRole("option").first()).toBeVisible();
   await expect.poll(() => box().element().getBoundingClientRect().top).toBeLessThan(24);
+  const list = page.getByRole("listbox").element();
+  await expect.poll(() => list.getBoundingClientRect().bottom).toBeLessThanOrEqual(aboveKeyboard);
+  vi.restoreAllMocks();
   await page.viewport(1280, 800);
 });
 

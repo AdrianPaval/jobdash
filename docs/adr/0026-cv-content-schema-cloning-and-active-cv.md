@@ -378,3 +378,9 @@ Decided in [Decide how a CV gets into P1](../planning/issues/34-p1-cv.md) on 202
 - **It is one helper,** `insertCapped` in `packages/core`, with a kept test on two test-only tables shaped like `cv` and `cv_skill`. [#11](https://github.com/AdrianPaval/jobdash/issues/11) uses it for the real ones.
 - **A refused insert doesn't stop the batch.** Zero rows isn't an error, so every child insert carries its own `WHERE EXISTS` on the parent.
 - **Drizzle can't put `db.run(sql)` in a D1 `batch()`;** `db.insert(table).select(sql)` works.
+
+## Verified (2026-12-28)
+
+- **The skill picker on a real Android phone (Chrome): yes, upright.** The list shows in full above the keyboard, and adding a skill keeps the keyboard open and the focus in the field.
+- **Held sideways it is tight.** The keyboard leaves about 100px, so the field moves to the very top and the list shrinks to one option at a time, which scrolls. The full-screen sheet wouldn't have more room, so the fallback isn't used.
+- **Not checked yet: a real iPhone (Safari).** An emulated phone can't show it, because it has no on-screen keyboard.
