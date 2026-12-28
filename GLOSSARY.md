@@ -38,16 +38,17 @@ Columns: **Term** · **Definition** · **Code** (table, column or type) · **IT 
 |---|---|---|---|---|
 | Skill | One entry in our curated taxonomy, with EN/IT labels and one category. | `skill` | Competenza | tag, keyword, ability |
 | Skill category | The fixed coarse type of a skill (programming language, tool, soft skill, spoken language…). | `skill.category` | Categoria | |
-| Taxonomy | Our curated set of skills and roles, versioned, seeded from ESCO and O*NET. | `app_setting` (version) | | ontology |
+| Taxonomy | Our curated set of skills and roles, versioned, checked against O*NET. | `app_setting` (version) | | ontology |
 | Alias | Another name for a skill or role, in any language. | `skill_alias`, `role_alias` | | synonym (in code) |
 | Match key | The normalized form used to look up aliases (lowercase, no diacritics or punctuation). | `match_key` | | slug |
 | Ambiguous alias | A short alias (Go, R, C…) that the dictionary skips and only the LLM resolves. | `is_ambiguous` | | |
 | Role | A curated role family (e.g. Frontend Developer) that groups job titles. | `role`, `job.role_id` | Ruolo | job title (for the entity), position, category |
+| Taxonomy version | The number of the skill and role lists that a job was read with. A newer one makes the next run read the open jobs again. | `job.taxonomy_version`, `app_setting` | | |
 | Seniority | The level parsed from a job title: intern, junior, mid, senior, lead, unknown. | `job.seniority` | Livello | grade, rank |
 | Job skill | A skill a job asks for, with importance, years, method and the original mention. | `job_skill` | | requirement (in code) |
 | Importance | Required, preferred or unspecified. | `importance` | Richiesta · Preferibile | priority, weight |
 | Extraction method | How a job skill was found: dictionary, LLM, or both. | `method` | | |
-| Skills status | Where a job is in extraction: pending, dictionary, done, llm_skipped. | `job.skills_status` | | |
+| Skills status | Where a job is in extraction: pending, dictionary, done, llm_skipped. Until the AI step exists, `dictionary` is the last one. | `job.skills_status` | | |
 | Extractor version | The model + prompt version that produced a job's LLM skills. | `extractor_version` | | |
 | Unmapped term | A skill mention or title that matched nothing, awaiting owner review. | `unmapped_term` | | unknown skill, orphan |
 | Review queue | The owner admin page listing unmapped terms seen at least 3 times. | admin route | | |

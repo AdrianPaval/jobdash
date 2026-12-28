@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { PageHeader } from "@/features/shell/components/page-header";
 import { SourceList } from "@/features/sources/components/source-list";
+import { TaxonomyCredits } from "@/features/sources/components/taxonomy-credits";
 import { requireSignedIn } from "@/server/auth/get-auth";
 import { getActor } from "@/server/get-actor";
 import { getCore } from "@/server/get-core";
@@ -22,6 +23,7 @@ export default async function SourcesPage() {
       <PageHeader title={t("shell.sources")} />
       <p className="mb-3.5 max-w-[65ch] text-pretty text-mute">{t("sources.about")}</p>
       <SourceList sources={sources.value} />
+      <TaxonomyCredits />
     </>
   );
 }

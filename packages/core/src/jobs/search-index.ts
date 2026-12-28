@@ -1,6 +1,7 @@
 import type { Db } from "@jobdash/db/client";
 import { jobFts, matchesWords } from "@jobdash/db/schema/job-fts";
-import { company, job } from "@jobdash/db/schema/jobs";
+import { company, job, jobSkill } from "@jobdash/db/schema/jobs";
+import { role, skill, skillAlias } from "@jobdash/db/schema/skills";
 import { and, eq, inArray, isNull, notExists, notInArray, sql, type SQL } from "drizzle-orm";
 
 /** More words than anyone types. */
@@ -19,6 +20,30 @@ export function matchesQuery(db: Db, query: string): SQL | undefined {
   return inArray(job.id, db.select({ id: jobFts.rowid }).from(jobFts).where(matchesWords(words)));
 }
 
+/** The role's name in both languages. */
+const roleLabels = sql<string>`coalesce((
+  select ${role.labelEn} || ' ' || coalesce(${role.labelIt}, '') from ${role} where ${role.id} = ${job.roleId}
+), '')`;
+
+/**
+ * Every name of every skill, so that "k8s" finds Kubernetes. Every name goes in as one
+ * word too: of "Power BI" the index would only know "power" and "bi", and people type "powerbi". In a fixed
+ * order, because the repair compares it.
+ */
+const skillLabels = sql<string>`coalesce((
+  select group_concat(name, ' ') from (
+    select ${skill.labelEn} as name from ${skill}
+      inner join ${jobSkill} on ${jobSkill.skillId} = ${skill.id} where ${jobSkill.jobId} = ${job.id}
+    union select ${skill.labelIt} from ${skill}
+      inner join ${jobSkill} on ${jobSkill.skillId} = ${skill.id} where ${jobSkill.jobId} = ${job.id}
+    union select ${skillAlias.alias} from ${skillAlias}
+      inner join ${jobSkill} on ${jobSkill.skillId} = ${skillAlias.skillId} where ${jobSkill.jobId} = ${job.id}
+    union select ${skillAlias.matchKey} from ${skillAlias}
+      inner join ${jobSkill} on ${jobSkill.skillId} = ${skillAlias.skillId}
+      where ${jobSkill.jobId} = ${job.id}
+    order by name)
+), '')`;
+
 const addJobs = (db: Db, isWanted: SQL) =>
   db.insert(jobFts).select(
     db
@@ -26,8 +51,8 @@ const addJobs = (db: Db, isWanted: SQL) =>
         rowid: job.id,
         title: job.title,
         company: company.name,
-        roleLabels: sql<string>`''`.as("role_labels"),
-        skillLabels: sql<string>`''`.as("skill_labels"),
+        roleLabels: roleLabels.as("role_labels"),
+        skillLabels: skillLabels.as("skill_labels"),
       })
       .from(job)
       .innerJoin(company, eq(company.id, job.companyId))
@@ -54,6 +79,8 @@ export const repairIndex = (db: Db) => [
             isNull(job.closedAt),
             eq(job.title, jobFts.title),
             eq(company.name, jobFts.company),
+            eq(roleLabels, jobFts.roleLabels),
+            eq(skillLabels, jobFts.skillLabels),
           ),
         ),
     ),

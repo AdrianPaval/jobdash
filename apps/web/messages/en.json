@@ -78,7 +78,7 @@
       "hybrid": "Hybrid",
       "onsite": "On-site"
     },
-    "query": "Search by title or company",
+    "query": "Search by title, company or skill",
     "scope": "Where",
     "remote": "Remote",
     "italy": "Italy",
@@ -102,6 +102,8 @@
     "pickOne": "Pick a job to read it here.",
     "close": "Close",
     "back": "Back",
+    "skills": "Skills",
+    "moreSkills": "and {count, plural, one {# more} other {# more}}",
     "description": "Description",
     "noDescription": "There is no description for this job. Its source may have one.",
     "goneTitle": "No longer listed",
@@ -145,6 +147,10 @@
       "fetched": "Read last time",
       "new": "New",
       "closed": "Closed"
+    },
+    "taxonomy": {
+      "title": "Skills and roles",
+      "onet": "This page includes information from the <onet>O*NET 31.1 Database</onet> by the U.S. Department of Labor, Employment and Training Administration (USDOL/ETA), used under the <licence>CC BY 4.0</licence> license. O*NET® is a trademark of USDOL/ETA. We have modified some of this information. USDOL/ETA has not approved, endorsed, or tested these modifications."
     }
   },
   "runs": {

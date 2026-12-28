@@ -22,7 +22,8 @@ const OWNERS = new Map([
   ["cv", ["cv"]],
   ["ingest", ["health", "ingest", "jobs", "sources"]],
   ["job-fts", ["jobs"]],
-  ["jobs", ["ingest", "jobs", "sources"]],
+  ["jobs", ["ingest", "jobs", "scoring", "skills", "sources"]],
+  ["skills", ["ingest", "jobs", "scoring", "skills"]],
 ]);
 
 const ONLY_TESTS = "Only tests import this.";
@@ -30,8 +31,8 @@ const DATABASE = "Apps never query the database. Put the query in @jobdash/core.
 
 /** What each workspace may not import, first match wins. */
 const REFUSED = {
-  "apps/web": [[/^(drizzle-orm|@jobdash\/db\/schema)(\/|$)/, DATABASE]],
-  "apps/ingest": [[/^(drizzle-orm|@jobdash\/db\/schema)(\/|$)/, DATABASE]],
+  "apps/web": [[/^(drizzle-orm|@jobdash\/db\/(schema|seed))(\/|$)/, DATABASE]],
+  "apps/ingest": [[/^(drizzle-orm|@jobdash\/db\/(schema|seed))(\/|$)/, DATABASE]],
   "packages/core": [],
   "packages/db": [[/^@jobdash\/core(\/|$)/, "db never imports core."]],
 };
@@ -42,7 +43,7 @@ const REFUSED_EVERYWHERE = [
     "Import from @jobdash/core or @jobdash/core/schemas, never from inside the package.",
   ],
   [
-    /^@jobdash\/db(?!\/(client|schema\/[\w-]+)$)/,
+    /^@jobdash\/db(?!\/(client|seed|schema\/[\w-]+)$)/,
     "Import from @jobdash/db/client or one file of @jobdash/db/schema/, never from inside the package.",
   ],
 ];

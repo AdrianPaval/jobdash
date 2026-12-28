@@ -4,5 +4,5 @@ export { makeActor, makePosting, makeUser } from "./factories";
 export { sequentialIds, steppingClock } from "./fakes";
 export type { IsolationCase, IsolationMap } from "./isolation";
 export { EVERY_JOB, listAllJobs } from "./list-all-jobs";
-export { newSource, runBoards, runSource } from "./run-source";
+export { extractAllSkills, newSource, runBoards, runSource } from "./run-source";
 export { testCore, type TestCore } from "./test-core";

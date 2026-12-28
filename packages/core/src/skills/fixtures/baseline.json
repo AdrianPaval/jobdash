@@ -1,0 +1,14 @@
+{
+  "all": {
+    "precision": 95.7,
+    "recall": 70.9
+  },
+  "en": {
+    "precision": 96,
+    "recall": 64.9
+  },
+  "it": {
+    "precision": 95.4,
+    "recall": 78.2
+  }
+}

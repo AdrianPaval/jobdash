@@ -30,6 +30,14 @@ test("looks in the catalog too, and a longer word isn't a company", async () => 
   expect((await check(`"${company?.name}opolis"`)).code).toBe(0);
 });
 
+test("a labelled posting may ask for a company's tool, but not name its website or another company", async () => {
+  const labelled = "packages/core/src/skills/fixtures/en.json";
+  expect((await check('"You know Datadog."', labelled)).code).toBe(0);
+  expect((await check('"You know Datadog."')).code).toBe(1);
+  expect((await check('"https://www.datadoghq.com"', labelled)).code).toBe(1);
+  expect((await check('"You know Satispay."', labelled)).code).toBe(1);
+});
+
 test("fails when there is nothing to check", async () => {
   expect((await check("{}", "elsewhere/board.json")).code).toBe(1);
 });

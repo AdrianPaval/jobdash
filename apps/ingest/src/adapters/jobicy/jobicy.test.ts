@@ -4,6 +4,7 @@ import { network, testHttp } from "../../testing/network";
 import page1 from "./fixtures/page-1.json";
 import page2 from "./fixtures/page-2.json";
 import { jobicy } from "./index";
+import { recorded } from "./recorded";
 
 const FEED = "https://jobicy.com/api/jobs";
 
@@ -159,6 +160,16 @@ test("asks which postings are still open, and an unknown one is neither open nor
   expect(await jobicy.checkOpen?.ask(["1", "2", "3"], testHttp())).toEqual({
     open: ["1"],
     closed: ["2"],
+  });
+});
+
+test("outside production a check gets through with the ids of the test jobs", async () => {
+  network.use(
+    msw.get(`${FEED}/status`, ({ request }) => recorded(new URL(request.url), Date.now())),
+  );
+  expect(await jobicy.checkOpen?.ask(["1", "catalog-2"], testHttp())).toEqual({
+    open: ["1"],
+    closed: [],
   });
 });
 

@@ -148,6 +148,10 @@ const newJob = (run: Run, item: Prepared, firstSeenAt: Date) => ({
   firstSeenAt,
   lastSeenAt: run.seenAt,
   updatedAt: run.now,
+  seniority: "unknown",
+  skillsStatus: "pending", // the dictionary step reads it, once every source is done
+  skillWeightTotal: 0,
+  skillCount: 0,
 });
 
 /**

@@ -9,7 +9,7 @@ import { JOB_ROW, toJobRow, type JobRow } from "./job-row";
 import { matchesQuery } from "./search-index";
 
 export type JobSearch = {
-  /** Words to find in the title or the company. Each may be only the start of one. */
+  /** Words to find in the title, the company, the role or the skills. Each may be only the start of one. */
   query: string;
   /** The two scopes. Both on: remote jobs open to Italy. Both off: Global, every job. */
   remote: boolean;

@@ -25,6 +25,7 @@ Decided in [Decide relevancy and market-fit scoring](../planning/issues/14-relev
 - **weight = importance weight × category factor.**
   - Importance weight: required **2**, preferred **1**, unspecified **1**.
   - Category factor: **1.0** for programming language, framework/library, cloud/platform, database, tool and practice; **0.5** for domain knowledge and spoken language; **0.25** for soft skill.
+- **Worked example** (2026-12-27): the dictionary finds TypeScript, React, PostgreSQL and Agile (1 each), English (0.5) and teamwork (0.25) in a job. Its `skill_count` is **6** and its `skill_weight_total` **4.75**.
 - Only an **exact skill match** counts. There is no credit for related skills (Next.js doesn't count toward React).
 - The weights, factors and thresholds live **in code**, as one versioned scoring config in the shared `db` package with unit tests. Changing it bumps `scoring_version`.
 
