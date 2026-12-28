@@ -93,8 +93,7 @@ export function SkillPicker({ options, language, onCv, onAdd, autoFocus }: Props
           onBlur={() => {
             setIsOpen(false);
           }}
-          // At least 16px on a phone: iOS zooms the page into a smaller field.
-          className="min-w-0 flex-1 bg-transparent py-[9px] text-ellipsis outline-none placeholder:text-mute phone:text-[16px]"
+          className="min-w-0 flex-1 bg-transparent py-[9px] text-ellipsis outline-none placeholder:text-mute"
         />
       </label>
       <p role="status" className="sr-only">

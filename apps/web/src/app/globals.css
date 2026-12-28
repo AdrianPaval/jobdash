@@ -124,6 +124,14 @@
   button:not(:disabled) {
     cursor: pointer;
   }
+  /* iOS zooms the page into a field with smaller text. */
+  @variant phone {
+    input,
+    select,
+    textarea {
+      font-size: 16px;
+    }
+  }
 }
 
 /* An ink surface. The light theme's focus ring is the same blue, so here it turns white. */

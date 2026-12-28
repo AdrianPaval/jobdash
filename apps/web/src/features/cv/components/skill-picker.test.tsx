@@ -111,7 +111,7 @@ test("a skill that is on the CV says so, and isn't added again", async () => {
 test("on a phone held sideways the field moves to the top, and the list ends above the keyboard", async () => {
   await page.viewport(863, 360);
   const aboveKeyboard = 112; // The field is at 0 here, and a real phone left 102 with it at 8.
-  vi.spyOn(window.visualViewport!, "height", "get").mockReturnValue(aboveKeyboard);
+  vi.spyOn(VisualViewport.prototype, "height", "get").mockReturnValue(aboveKeyboard);
   await render(
     <div style={{ paddingBlock: 800 }}>
       <Form />
