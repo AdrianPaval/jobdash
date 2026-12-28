@@ -251,11 +251,14 @@ test("in the phone's sheet the message and its Undo can be reached", async ({ pa
   const sheet = page.getByRole("dialog");
   const undo = sheet.getByRole("button", { name: applyNext.undo });
   const remove = sheet.getByRole("button", { name: applyNext.removeFrom });
-  await sheet.getByRole("button", { name: applyNext.save }).click();
+  const save = sheet.getByRole("button", { name: applyNext.save });
+  await save.click();
   for (const press of [() => undo.click(), () => undo.press("Enter")]) {
     await remove.click();
     await expect(sheet.getByRole("status")).toContainText(applyNext.removed);
+    await expect(save).toBeVisible();
     await press();
+    await expect(sheet.getByRole("status")).toContainText(applyNext.undone);
     await expect(remove).toBeVisible();
   }
   await expectAccessible(page);
