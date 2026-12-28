@@ -21,7 +21,7 @@ A job-search dashboard on Cloudflare: Next.js 16 through OpenNext (`apps/web`) a
 - Create clients per request: a Worker can't share I/O between requests.
 - Migrations only expand; a drop or rename waits for a later deploy (ADR 0012).
 - Every auth request goes through `handleAuthRequest`, and pages ask `requireSignedIn()` who is signed in. Better Auth's own errors hold emails and tokens: log them only through `safe-log.ts`.
-- Texts live in `apps/web/messages/`. A client component's group must be listed in `app/layout.tsx`, which every visitor receives; an owner page gives its own group to a provider around the component. No Zod in client components (ADR 0015).
+- Texts live in `apps/web/messages/`. A client component's group must be listed in `app/layout.tsx`, which every visitor receives; a page that needs a large group gives its own group to a provider around the component. No Zod in client components (ADR 0015).
 - Colours, sizes and corners come from the tokens in `app/globals.css`: Tailwind's own are off.
 - An admin page calls `requireOwner()` in the page and in `generateMetadata`, not only in the layout.
 - The displayed name lives in `apps/web/src/brand.ts`, the public address in `APP_URL` in `apps/web/wrangler.jsonc`.
