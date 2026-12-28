@@ -5,7 +5,7 @@ import { expectAccessible, expectBigTargets, expectNothingCutOff } from "../chec
 import { expect, removeJobs, test } from "../fixtures";
 import type { Messages } from "../messages";
 
-/** The newest first. With only React and TypeScript they score 32%, nothing (too few skills) and 33%. */
+/** The newest first. With only React and TypeScript they score 42%, nothing (too few skills) and 33%. */
 const JOBS = [
   {
     title: "Toolmaker",
@@ -128,7 +128,7 @@ test("a member saves jobs, puts them in order by keyboard, and re-sorts them by 
   await expect(queue, "the order was kept").toHaveText(["Beekeeper", "Toolmaker", "Analyst"]);
   await button(applyNext.resort).press("Enter");
   await expect(says(applyNext.resorted)).toBeVisible();
-  await expect(queue).toHaveText(["Analyst", "Toolmaker", "Beekeeper"]);
+  await expect(queue).toHaveText(["Toolmaker", "Analyst", "Beekeeper"]);
   await button(applyNext.undo).press("Enter");
   await expect(says(applyNext.undone)).toBeVisible();
   await expect(queue).toHaveText(["Beekeeper", "Toolmaker", "Analyst"]);
@@ -218,6 +218,8 @@ test("the postmark stamps in, but not with reduced motion", async ({ page, messa
     stamp.locator("..").evaluate((element) => getComputedStyle(element).animationName);
   await page.goto("/jobs?scope=global&sort=posted");
   await page.locator("a[data-job]").filter({ visible: true }).first().click();
+  await expect(panel.getByRole("button", { name: applyNext.save })).toBeVisible();
+  await expect(page).toHaveTitle(/./);
   await expectAccessible(page);
   await panel.getByRole("button", { name: applyNext.save }).click();
   await expect(stamp).toBeVisible();

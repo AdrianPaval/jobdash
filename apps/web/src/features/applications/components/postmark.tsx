@@ -41,36 +41,39 @@ export function Postmark({ savedAt, position, size, isNew, isDecoration }: Props
         width={width}
         height={height}
         viewBox={`0 0 ${width} ${height}`}
-        className="block -rotate-12 overflow-visible font-display font-bold text-stamp"
+        className="block overflow-visible font-display font-bold text-stamp"
       >
-        <g fill="none" stroke="currentColor" strokeWidth={1.6}>
-          <circle cx={middle} cy={middle} r={middle - 1.5} />
-          {!isRow && (
+        {/* It turns around the circle, which so stays in the middle of its row. */}
+        <g transform={`rotate(-12 ${middle} ${middle})`}>
+          <g fill="none" stroke="currentColor" strokeWidth={1.6}>
+            <circle cx={middle} cy={middle} r={middle - 1.5} />
+            {!isRow && (
+              <>
+                <circle cx={middle} cy={middle} r={middle - 5} strokeWidth={1} />
+                {[-10, 0, 10].map((y) => (
+                  <path key={y} d={`M${height + 4} ${middle + y} q8 -5 16 0 t16 0 t16 0 t16 0`} />
+                ))}
+              </>
+            )}
+          </g>
+          {isRow ? (
+            <text {...text} y={middle} dy="0.35em" fontSize={[18, 18, 15, 12][digits - 1] ?? 10}>
+              {position}
+            </text>
+          ) : (
             <>
-              <circle cx={middle} cy={middle} r={middle - 5} strokeWidth={1} />
-              {[-10, 0, 10].map((y) => (
-                <path key={y} d={`M${height + 4} ${middle + y} q8 -5 16 0 t16 0 t16 0 t16 0`} />
-              ))}
+              <text {...text} y={middle - 10} fontSize={9}>
+                {t("stamp").toLocaleUpperCase(locale)}
+              </text>
+              <text {...text} y={middle + 4} fontSize={14}>
+                {formatDay(savedAt, locale).toLocaleUpperCase(locale)}
+              </text>
+              <text {...text} y={middle + 17} fontSize={11}>
+                {t("number", { position: String(position) })}
+              </text>
             </>
           )}
         </g>
-        {isRow ? (
-          <text {...text} y={middle} dy="0.35em" fontSize={[18, 18, 15, 12][digits - 1] ?? 10}>
-            {position}
-          </text>
-        ) : (
-          <>
-            <text {...text} y={middle - 10} fontSize={9}>
-              {t("stamp").toLocaleUpperCase(locale)}
-            </text>
-            <text {...text} y={middle + 4} fontSize={14}>
-              {formatDay(savedAt, locale).toLocaleUpperCase(locale)}
-            </text>
-            <text {...text} y={middle + 17} fontSize={11}>
-              {t("number", { position: String(position) })}
-            </text>
-          </>
-        )}
       </svg>
     </span>
   );
