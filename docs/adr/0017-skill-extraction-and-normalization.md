@@ -73,6 +73,7 @@ Source: [research 05](../planning/research/05-skill-extraction-taxonomy.md). Als
 - About 50 EN + 50 IT hand-labelled postings are kept as repo fixtures (skill IDs + importance).
   - The repo is public, so each one is a **rewrite** of a real posting: the skill wording is kept exactly, and company, product and all other text are fictional.
   - An agent drafts the labels and **the owner checks every one**, because a Claude model also does the extraction.
+    (2026-12-28: for the first baseline the owner checked a small sample and accepted the rest unchecked. The first scores are only as good as those drafts, and a corrected label means a new baseline.)
   - The LLM stage can also run by hand on a private, git-ignored set of real postings. Only its scores go in the report.
 - A script reports precision and recall per stage and per `extractor_version`.
 - The dictionary stage runs in CI. The LLM stage runs on demand.
