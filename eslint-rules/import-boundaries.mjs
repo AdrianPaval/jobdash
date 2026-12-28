@@ -23,7 +23,7 @@ const OWNERS = new Map([
   ["ingest", ["health", "ingest", "jobs", "sources"]],
   ["job-fts", ["jobs"]],
   ["jobs", ["ingest", "jobs", "scoring", "skills", "sources"]],
-  ["skills", ["ingest", "jobs", "scoring", "skills"]],
+  ["skills", ["cv", "ingest", "jobs", "scoring", "skills"]],
 ]);
 
 const ONLY_TESTS = "Only tests import this.";

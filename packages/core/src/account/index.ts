@@ -3,11 +3,9 @@ import { eq } from "drizzle-orm";
 import { can, type Actor } from "../access/index";
 import type { Deps } from "../create-core";
 import { fail, ok, type Result } from "../result";
+import { DEFAULT_SCOPE, type Scope } from "./scope";
 
-/** Which jobs a user looks at. Both on: remote jobs open to Italy. Both off: Global. */
-export type Scope = { remote: boolean; italy: boolean };
-
-const DEFAULT_SCOPE: Scope = { remote: true, italy: true };
+export type { Scope };
 
 export const createAccount = ({ db, clock }: Deps, actor: Actor) => ({
   /** The scope this user chose last. */

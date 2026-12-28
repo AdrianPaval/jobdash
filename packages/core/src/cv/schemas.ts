@@ -1,0 +1,33 @@
+import { CV_LANGUAGES, LANGUAGE_LEVELS, MAX_SKILL_YEARS } from "@jobdash/db/schema/cv";
+import { z } from "zod";
+import { MAX_CV_SKILLS } from "./limits";
+
+const name = z.string().trim().max(80);
+const language = z.enum(CV_LANGUAGES);
+const targetRoleId = z.number().int().positive().nullable();
+const skillId = z.number().int().positive();
+
+export const cvIdSchema = z.object({ id: z.string().min(1).max(64) });
+
+/** Without a name, a CV is called after its role and language. */
+export const newCvSchema = z.object({ name, language, targetRoleId });
+export type NewCv = z.infer<typeof newCvSchema>;
+
+export const cvSkillSchema = z.object({
+  skillId,
+  /** 0 is under a year. */
+  years: z.number().int().min(0).max(MAX_SKILL_YEARS).nullable(),
+  /** For a spoken language only. */
+  level: z.enum(LANGUAGE_LEVELS).nullable(),
+});
+export type CvSkillInput = z.infer<typeof cvSkillSchema>;
+
+/** Only what changed. It says how things should be, so sending it twice is safe. */
+export const cvChangesSchema = cvIdSchema.extend({
+  name: name.min(1).optional(),
+  language: language.optional(),
+  targetRoleId: targetRoleId.optional(),
+  setSkills: z.array(cvSkillSchema).max(MAX_CV_SKILLS).optional(),
+  removeSkills: z.array(skillId).max(MAX_CV_SKILLS).optional(),
+});
+export type CvChanges = z.infer<typeof cvChangesSchema>;

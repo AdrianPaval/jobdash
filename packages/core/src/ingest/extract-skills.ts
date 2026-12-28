@@ -6,7 +6,7 @@ import { SCORING_VERSION, skillTotals, weightOf } from "../scoring/config";
 import { readDictionaries, taxonomyVersion } from "../skills/dictionary";
 import { findMentions, matchKey } from "../skills/match";
 import { roleIn, seniorityIn } from "../skills/title";
-import { inList } from "./in-list";
+import { inList } from "../in-list";
 
 /** A step reads this many texts at most, a few hundred kilobytes. */
 const JOBS_PER_STEP = 50;

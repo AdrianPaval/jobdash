@@ -10,6 +10,7 @@ export {
 } from "./access/index";
 export { systemClock, type Clock } from "./clock";
 export { createCore, type Core, type Deps } from "./create-core";
+export type { Cv, CvSkill, CvSummary } from "./cv/index";
 export type { UserFacades } from "./facades";
 export type { Scope } from "./account/index";
 export type { Health } from "./health/index";
@@ -24,5 +25,7 @@ export {
 } from "./ingest/index";
 export { KNOWN_ATS, type Attribution } from "./jobs/attribution";
 export type { JobDetail, JobList, JobRow, JobSearch, JobSkill } from "./jobs/index";
+export type { Label } from "./labels";
 export { fail, ok, type Result } from "./result";
+export type { RoleOption, SkillOption } from "./skills/index";
 export type { RunList, SourceList, SourceRuns, SourceState } from "./sources/index";

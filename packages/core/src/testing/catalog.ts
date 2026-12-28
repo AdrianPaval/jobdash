@@ -9,7 +9,7 @@ import { SQLiteSyncDialect, type SQLiteTable } from "drizzle-orm/sqlite-core";
 import { plainText, sanitizeDescription } from "../ingest/description";
 import { fingerprintOf } from "../ingest/fingerprint";
 import { companyKey, requisitionKeyOf } from "../ingest/matchable";
-import { inList } from "../ingest/in-list";
+import { inList } from "../in-list";
 import { refreshJobs } from "../ingest/refresh-jobs";
 import { SCORING_VERSION, skillTotals, weightOf } from "../scoring/config";
 import { parseTaxonomy } from "../skills/taxonomy";

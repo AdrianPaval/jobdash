@@ -4,7 +4,7 @@ import { and, desc, eq, inArray, isNull, ne, or } from "drizzle-orm";
 import type { Deps } from "../create-core";
 import { isBoard } from "./board-key";
 import { closePostings, LIFECYCLE } from "./close-postings";
-import { inList } from "./in-list";
+import { inList } from "../in-list";
 import type { CloseReason } from "./lifecycle";
 
 /** Above this share of invalid items, the source has probably changed (ADR 0016). */
