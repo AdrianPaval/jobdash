@@ -9,7 +9,9 @@
     "./schema/auth": "./src/schema/auth.ts",
     "./schema/ingest": "./src/schema/ingest.ts",
     "./schema/job-fts": "./src/schema/job-fts.ts",
-    "./schema/jobs": "./src/schema/jobs.ts"
+    "./schema/jobs": "./src/schema/jobs.ts",
+    "./schema/skills": "./src/schema/skills.ts",
+    "./seed": "./seed/index.ts"
   },
   "scripts": {
     "generate": "drizzle-kit generate",

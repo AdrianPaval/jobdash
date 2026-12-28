@@ -148,11 +148,11 @@ messages/en.json, messages/it.json
 - **i18n:**
   - Messages live in `apps/web/messages/{en,it}.json`, namespaced by feature, with keys typed through next-intl's `AppConfig`.
   - `pnpm i18n:check` fails CI when the EN and IT key sets differ.
-  - `core` never returns user-facing text, only codes. Catalog labels go through `localized(row, locale)`, falling back to English.
+  - `core` never returns user-facing text, only codes. Catalog labels go through `localized(row, locale)`, falling back to English. (2026-12-27: there is no such helper. `core` returns both labels, the English one where there is no Italian one, and the component picks.)
 - **Scripts:**
   - Root `scripts/`, run as root pnpm scripts: `db:bootstrap-owner`, `db:seed`, `ingest:run`, `sources:validate-board`, `skills:eval`, `i18n:check`.
   - `db:bootstrap-owner` hashes the password with Better Auth's exported hasher and writes through `wrangler d1 execute` (0021).
-  - The extraction eval set lives in `packages/core/skills/eval/`.
+  - The extraction eval set lives in `packages/core/src/skills/fixtures/` (2026-12-27: with the other fixtures, so that `check:fixtures` reads it).
 - **Naming:**
   - npm scope `@jobdash/*`, kept as the internal name whatever the app ends up being called (2026-12-25).
   - kebab-case file names.

@@ -493,6 +493,8 @@ Chips are custom Badge variants (ok, gap, opt). A chip shows a skill's state by 
 - **ok (on your CV):** Green Wash fill, Green Rule border, Match Green text at weight 600 and a check icon.
 - **gap (missing, required):** Vermilion Wash fill with a 1.5px Vermilion border, an X icon and weight-600 text.
 - **opt (missing, preferred or unspecified):** a transparent fill with a dashed Ruling border and Franking Grey text. A non-required skill that is on your CV keeps the dashed border but takes the ok colours and check icon. In the detail panel, preferred skills carry a small "preferred" suffix.
+- **In a row:** the first 8, technical skills first, then "+4" for the rest. The detail panel has them all under "Skills" (2026-12-27).
+- **Until there are CVs and required skills** (issues #11 and #13), every chip is the dashed one of the no-CV state, without state text or a legend: there is only one state to explain (2026-12-27).
 - Every chip ends with screen-reader-only state text (", missing, required"). A legend above the table pairs each state with its meaning.
 
 ### Toggles and segmented controls

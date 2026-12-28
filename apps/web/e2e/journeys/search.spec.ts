@@ -1,6 +1,6 @@
 import { buildFixtureCatalog, catalogSql } from "@jobdash/core/testing";
 import { createDb } from "@jobdash/db/client";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expectAccessible, expectBigTargets, expectNothingCutOff } from "../checks";
 import { expect, removeJobs, test } from "../fixtures";
 import type { Messages } from "../messages";
@@ -103,6 +103,51 @@ test("a reader finds a job by typing, narrows the list and reads the job, by key
   // The toggles are remembered, not only in the address.
   await page.goto("/jobs");
   await expect(page).toHaveURL("/jobs?scope=global");
+});
+
+test("a reader sees what a job asks for, in the language of the page, and finds it by a skill", async ({
+  page,
+  app,
+  messages,
+  locale,
+}) => {
+  const { openers, panel } = partsOf(page, messages);
+  const [first] = catalogUntilNow();
+  if (!first) throw new Error("The catalog is empty");
+  const skills = [
+    ...["kubernetes", "aws", "docker", "terraform", "ansible", "linux", "python"],
+    ...["microservices", "english", "teamwork"],
+  ];
+  await app.DB.exec(catalogSql(createDb(app.DB), [{ ...first, skills }]));
+  const isItalian = locale?.startsWith("it");
+  const chips = (within: Locator) =>
+    within
+      .getByRole("list", { name: messages.jobs.skills })
+      .filter({ visible: true })
+      .getByRole("listitem");
+  const expected = [
+    ...["Ansible", "AWS", "Docker", "Kubernetes", "Linux"],
+    isItalian ? "Microservizi" : "Microservices",
+    ...["Python", "Terraform"],
+  ];
+
+  // The posting's own names don't matter: "k8s" finds Kubernetes.
+  await page.goto("/jobs?scope=global&q=k8s+qualita");
+  await expect(openers).toHaveText([QUALITY]);
+  await expect(chips(page.locator("main"))).toHaveText([...expected, /^\+2/]);
+  await expectAccessible(page);
+  await expectNothingCutOff(page);
+
+  await openers.first().click();
+  await expect(chips(panel)).toHaveText([
+    ...expected,
+    ...(isItalian ? ["Inglese", "Lavoro di squadra"] : ["English", "Teamwork"]),
+  ]);
+  await expectAccessible(page);
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto("/jobs?scope=global&q=k8s+qualita");
+  await expect(chips(page.locator("main"))).toHaveCount(9);
+  await expectAccessible(page);
 });
 
 test("a search with a job open can be reloaded and shared, and a script in a job does nothing", async ({

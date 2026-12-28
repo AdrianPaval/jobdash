@@ -87,7 +87,7 @@ Decided in [Decide the testing strategy](../planning/issues/21-testing-strategy.
   - rate-limited.
 - **`pnpm test:ai-live`:** opt-in contract tests. Each task's schema round-trips once per provider through the **preview** AI Gateway (about $2 cap, cheap tier). Run only by hand (`workflow_dispatch`), never on PRs or a schedule. (2026-12-26: `pnpm check:ai` came first. It tests the pinned AI SDK, the gateway and one batch per provider, and no task's schema.)
 - **Extraction eval (0017) is an eval, not a test.** `pnpm skills:eval`:
-  - **Dictionary stage:** runs in CI and fails if precision or recall drops more than **2 points** below the committed `baseline.json`. It works as a ratchet: an improvement updates the baseline in the same PR.
+  - **Dictionary stage:** runs in CI and fails if precision or recall drops more than **2 points** below the committed `baseline.json`, over all postings or for one language. (2026-12-27: it is a step of the required `test` job, not a job of its own. The set is `packages/core/src/skills/fixtures`.) It works as a ratchet: an improvement updates the baseline in the same PR.
   - **LLM stage:** runs by hand against real models through the preview Gateway. Its report is committed and quoted in the README.
 
 ### Journeys
@@ -138,7 +138,7 @@ Decided in [Decide the testing strategy](../planning/issues/21-testing-strategy.
 
 1. `lint`: ESLint, including the `defineAction` rule and the no-inline-snapshot rule; Prettier check; `typecheck`; `i18n:check`.
 2. `test`: the workerd, component and Node Vitest projects.
-3. `skills:eval`: the dictionary-stage ratchet.
+3. `skills:eval`: the dictionary-stage ratchet (a step of `test`).
 4. `build`: the OpenNext build of `web`, plus the ingest bundle.
 5. `e2e`: the full hermetic Playwright suite (EN + IT, axe, CSP).
 6. `preview`:
@@ -220,9 +220,9 @@ Details and sources: [research for build 0.3](../planning/research/build-0.3-tes
 - **Better Auth's hashing, its Drizzle adapter and `testUtils()` work in the workerd pool.** The auth tests stay in the Node project, next to the code in `apps/web`.
 - **`pageExtensions` keeps the test route out of a normal build:** `route.e2e.ts` is a route only when `E2E=1`. It also answers 404 unless `APP_ENV` is `local`.
 - The journeys meet the real sign-in rate limit. A journey that needs many sign-ins uses `signInAs`; the limit is never loosened for tests.
-- **Built 2026-12-27** ([#9](https://github.com/AdrianPaval/jobdash/issues/9)): `pnpm check:fixtures`, in the lint job. The boards' fixtures are written by hand in the shape of the real answers, not recorded.
+- **Built 2026-12-27** ([#9](https://github.com/AdrianPaval/jobdash/issues/9)): `pnpm check:fixtures`, in the lint job. The boards' fixtures are written by hand in the shape of the real answers, not recorded. In the labelled postings of `skills:eval` a company's name may stand when it is also a skill, such as Datadog; its website may not.
 - **Built 2026-12-27:** `buildFixtureCatalog`, `db:seed`, `fixtures:record`, `@msw/cloudflare` and Jobicy's fixtures.
-  - The catalog holds companies, jobs, postings and FTS rows. `job_skill` rows join it with their table.
+  - The catalog holds companies, jobs, postings and FTS rows. Since 2026-12-27 also roles, levels and `job_skill` rows.
   - `db:seed` writes only the catalog, over fixed ids, so running it again moves the dates up to today and never touches the preview's owner. It refuses production.
   - `fixtures:record` works from a saved response or a raw copy in R2, never from the source. It writes nothing if real text is left, or if the source has a field it doesn't know.
   - Two journeys cover the list: with the catalog, and after a run that the owner starts, which reads the recorded fixtures.

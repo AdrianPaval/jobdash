@@ -4,7 +4,7 @@ import { jobDetail } from "./detail";
 import { searchJobs, type JobSearch } from "./search";
 
 export type { JobDetail } from "./detail";
-export type { JobRow } from "./job-row";
+export type { JobRow, JobSkill } from "./job-row";
 export type { JobList, JobSearch } from "./search";
 
 export const createJobs = (deps: Deps, actor: Actor) => ({

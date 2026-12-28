@@ -46,7 +46,9 @@ In the workerd tier, create rows with the factories and assert only on those; ne
 
 ## Gotchas
 
-- `job_fts` is a virtual table: its migrations are written by hand (`pnpm --filter @jobdash/db exec drizzle-kit generate --custom --name <what>`), and whatever changes a job's title, company or `closed_at` adds `indexJobs` to its batch.
+- `job_fts` is a virtual table: its migrations are written by hand (`pnpm --filter @jobdash/db exec drizzle-kit generate --custom --name <what>`), and whatever changes a job's title, company, role, skills or `closed_at` adds `indexJobs` to its batch.
+- The skills and roles are lists in `packages/db/seed`. After an edit: raise the version there, then `pnpm taxonomy:migrate <what_changed>`. `pnpm skills:eval` scores them.
+- Drizzle rebuilds a table to add a CHECK to it: write such a migration as `ALTER TABLE … ADD` by hand (`0007`).
 - `pnpm build` fails on Windows: OpenNext needs symlinks. Build in CI or WSL. `pnpm dev` works everywhere.
 - Copy each `.dev.vars.example` to `.dev.vars` first; without it, local runs behave like production.
 - `apps/web/wrangler.jsonc`: `previews` inherits no bindings, so add each new one twice. The same goes for `env.preview` in `apps/ingest`.

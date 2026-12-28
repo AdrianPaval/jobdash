@@ -65,13 +65,35 @@ export async function runIngest(
       return done;
     }),
   );
+  const skillsRead = await readSkills(env, step);
   const status = await step.do("finish run", () => ingestIn(env).finishRun(runId));
   const resting = restingKeys.map((key) => [key, { status: "resting" }] as const);
   return {
     // So that a run which asked nobody can't pass for one that worked.
     status: sourceKeys.length > 0 ? status : "nothing_read",
     sources: Object.fromEntries([...reports.flat(), ...resting]) as Record<string, unknown>,
+    skillsRead,
   };
+}
+
+/** How many jobs got their skills. Null when that failed: the sync stands, and the next run goes on. */
+async function readSkills(env: IngestEnv, step: WorkflowStep) {
+  let read = 0;
+  let after: number | null = null;
+  try {
+    for (let batch = 1; batch === 1 || after !== null; batch++) {
+      const from: number | null = after;
+      const done: { read: number; next: number | null } = await step.do(`skills: ${batch}`, () =>
+        ingestIn(env).extractSkills({ after: from }),
+      );
+      read += done.read;
+      after = done.next;
+    }
+    return read;
+  } catch (error) {
+    console.error("The dictionary step stopped", error);
+    return null;
+  }
 }
 
 async function runSource(run: Run, adapter: Adapter) {

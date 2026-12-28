@@ -78,7 +78,7 @@
       "hybrid": "Ibrido",
       "onsite": "In sede"
     },
-    "query": "Cerca per titolo o azienda",
+    "query": "Cerca per titolo, azienda o competenza",
     "scope": "Dove",
     "remote": "Da remoto",
     "italy": "Italia",
@@ -102,6 +102,8 @@
     "pickOne": "Scegli un annuncio per leggerlo qui.",
     "close": "Chiudi",
     "back": "Indietro",
+    "skills": "Competenze",
+    "moreSkills": "e {count, plural, one {un’altra} other {altre #}}",
     "description": "Descrizione",
     "noDescription": "Questo annuncio non ha una descrizione. Forse la trovi alla fonte.",
     "goneTitle": "Non più pubblicato",
@@ -145,6 +147,10 @@
       "fetched": "Letti l’ultima volta",
       "new": "Nuovi",
       "closed": "Chiusi"
+    },
+    "taxonomy": {
+      "title": "Competenze e ruoli",
+      "onet": "Questa pagina contiene informazioni tratte dal <onet>database O*NET 31.1</onet> dello U.S. Department of Labor, Employment and Training Administration (USDOL/ETA), usate con licenza <licence>CC BY 4.0</licence>. O*NET® è un marchio di USDOL/ETA. Abbiamo modificato alcune di queste informazioni. USDOL/ETA non ha approvato, sostenuto né verificato queste modifiche."
     }
   },
   "runs": {

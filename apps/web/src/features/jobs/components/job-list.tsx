@@ -7,7 +7,11 @@ import { FIRST_DIRECTION, type SearchAddress } from "../address";
 import { NewTag, PostedOn, usePlace } from "./job-facts";
 import { JobRows, OpenJobLink, RowLink } from "./job-rows";
 import { SearchLink } from "./search-navigation";
+import { SkillChips } from "./skill-chips";
 import { SOURCE_LINK, SourceLinks } from "./source-links";
+
+/** The detail panel has the rest. */
+const CHIPS_PER_ROW = 8;
 
 type Props = { jobs: JobRow[]; search: SearchAddress };
 
@@ -179,7 +183,7 @@ function SortPills({ search }: { search: SearchAddress }) {
 
 type TitleProps = { job: JobRow; search: SearchAddress; hasColumns?: boolean };
 
-/** The title, with below it what has no column of its own at this width, and the source. */
+/** The title, with below it what has no column of its own at this width, the source and the skills. */
 function JobTitle({ job, search, hasColumns }: TitleProps) {
   const t = useTranslations("jobs");
   const where = usePlace(job);
@@ -213,6 +217,9 @@ function JobTitle({ job, search, hasColumns }: TitleProps) {
           )}
         />
       </p>
+      <div className="mt-1.5 empty:hidden">
+        <SkillChips skills={job.skills} max={CHIPS_PER_ROW} />
+      </div>
     </>
   );
 }

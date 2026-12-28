@@ -39,6 +39,7 @@ jobs:
       - run: pnpm exec playwright install --with-deps --only-shell chromium
       - run: pnpm test:coverage
       - run: node scripts/coverage-summary.ts >> "$GITHUB_STEP_SUMMARY"
+      - run: pnpm skills:eval
 
   build:
     runs-on: ubuntu-latest

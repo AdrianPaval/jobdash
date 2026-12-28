@@ -4,7 +4,11 @@
  */
 import { globSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import "./bundler-imports.ts";
 import { companies } from "../apps/ingest/config/companies.ts";
+
+const { SEED } = await import("../packages/db/seed/index.ts");
+const { parseTaxonomy } = await import("../packages/core/src/skills/taxonomy.ts");
 
 /** Every recorded answer, the generated catalog, and the companies that stand in for real ones. */
 const FIXTURES = [
@@ -21,17 +25,19 @@ const files = globSync(FIXTURES, {
 if (files.length === 0) throw new Error("There are no fixtures here, so nothing was checked");
 
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** The postings of `skills:eval` keep the words of a skill, and some companies make one. */
+const LABELLED_POSTINGS = /[\\/]skills[\\/]fixtures[\\/]/;
+const skills = new Set(parseTaxonomy(SEED).skills.map(({ slug }) => slug));
 /** As a word of its own, also inside an address or a longer name with other marks around it. */
-const wordsOf = ({ name, domain, slug }: (typeof companies)[number]) =>
-  new RegExp(
-    `(?<![\\p{L}\\p{N}])(${[name, domain, slug].map(escaped).join("|")})(?![\\p{L}\\p{N}])`,
-    "iu",
-  );
+function namesCompany(file: string, { name, domain, slug }: (typeof companies)[number]) {
+  const words = LABELLED_POSTINGS.test(file) && skills.has(slug) ? [domain] : [name, domain, slug];
+  return new RegExp(`(?<![\\p{L}\\p{N}])(${words.map(escaped).join("|")})(?![\\p{L}\\p{N}])`, "iu");
+}
 
 const found = files.flatMap((file) => {
   const text = readFileSync(join(root, file), "utf8");
   return companies
-    .filter((company) => wordsOf(company).test(text))
+    .filter((company) => namesCompany(file, company).test(text))
     .map(({ name }) => `${file.replaceAll("\\", "/")}: names ${name}`);
 });
 
