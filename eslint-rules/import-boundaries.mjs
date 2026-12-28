@@ -14,7 +14,7 @@ const isTest = (file) => /\.(test|spec|e2e)\.tsx?$|\/(testing|e2e)\//.test(pathO
 
 /**
  * The core modules that may touch each file of tables, `@jobdash/db/schema/<key>` (ADR 0026). User
- * data has one owner. A file that isn't listed is refused everywhere, so a new one must be added.
+ * data has one owner, except for Better Auth's tables. A file that isn't listed is refused everywhere, so a new one must be added.
  */
 const OWNERS = new Map([
   ["account", ["account"]],

@@ -145,7 +145,7 @@ The taxonomy version (with its source versions) lives in `app_setting`, under `t
 - There is no tenant concept. A recruiter's **sandbox** is simply their own guest account.
 
 **`invite`**
-`id` text, `code_hash` UNIQUE (the plain code is shown once, never stored), `created_by` FK user, `email` null (if set, only that address can redeem it), `role` (default `user`), `max_uses` (default 1), `expires_at`, `revoked_at` null, `created_at`. (2026-12-28: there is no `used_count`; the uses are the rows below, counted.)
+`id` text, `code_hash` UNIQUE (the plain code is shown once, never stored), `created_by` FK user, `email` null (if set, only that address can redeem it), `role`, `max_uses` (default 1), `expires_at`, `revoked_at` null, `created_at`. (2026-12-28: there is no `used_count`; the uses are the rows below, counted.)
 
 **`invite_redemption`**
 `id` PK, `invite_id` FK (cascade), `user_id` UNIQUE null, `claimed_at`. (Changed 2026-12-28.) The row is written just before the user, with the ID the user will get, so `user_id` can't be a foreign key. `purgeUser` sets it to null: the use stays spent and nothing points at the person. [0021](0021-roles-capabilities-and-invites.md) says which rows count.

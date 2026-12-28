@@ -138,6 +138,18 @@ test("a claim that a crash left behind stops counting after ten minutes", async 
   expect(await listed()).toMatchObject({ uses: 0, status: "active" });
 });
 
+test("a user that a crash left without a way to sign in gives the use back after ten minutes", async () => {
+  const world = await start();
+  const { userId } = await world.claim();
+  await makeUser(world, { id: userId });
+  world.clock.advance(10 * MINUTE - 1);
+  expect(await world.check()).toEqual(INVALID);
+  world.clock.advance(1);
+  expect(await world.check()).toMatchObject({ ok: true });
+  const list = await world.users.list();
+  expect(list.ok && list.value.some((one) => one.id === userId)).toBe(false);
+});
+
 test("a use stays spent for good once its user exists", async () => {
   const { join, check, clock } = await start();
   await join();

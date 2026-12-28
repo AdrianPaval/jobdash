@@ -1,15 +1,11 @@
-import {
-  invite,
-  inviteRedemption,
-  type INVITE_LANGUAGES,
-  type INVITE_ROLES,
-} from "@jobdash/db/schema/invites";
-import { and, eq, sql } from "drizzle-orm";
+import { invite, inviteRedemption, type INVITE_LANGUAGES } from "@jobdash/db/schema/invites";
+import { and, eq, exists, sql } from "drizzle-orm";
 import type { Deps } from "../create-core";
 import { insertIf } from "../insert-capped";
 import { fail, ok, type Result } from "../result";
 import { returnCheck, takeCheck } from "./check-limit";
 import { hashCode } from "./code";
+import type { InvitedRole } from "./schemas";
 import { isOpen } from "./uses";
 
 /** Longer than any way to type a code. Hashing more would be work for nothing. */
@@ -46,9 +42,7 @@ type Claim = { inviteId: string; userId: string; email: string };
 export async function claimUse(
   { db, clock, ids }: Deps,
   { inviteId, userId, email }: Claim,
-): Promise<
-  Result<{ role: (typeof INVITE_ROLES)[number] }, "invite_invalid" | "invite_email_mismatch">
-> {
+): Promise<Result<{ role: InvitedRole }, "invite_invalid" | "invite_email_mismatch">> {
   const [wanted] = await db
     .select({ role: invite.role, email: invite.email })
     .from(invite)
@@ -60,10 +54,12 @@ export async function claimUse(
     db,
     inviteRedemption,
     { id: ids.new(), inviteId, userId, claimedAt: new Date(now) },
-    sql`exists ${db
-      .select({ one: sql`1` })
-      .from(invite)
-      .where(and(eq(invite.id, inviteId), isOpen(db, now)))}`,
+    exists(
+      db
+        .select({ one: sql`1` })
+        .from(invite)
+        .where(and(eq(invite.id, inviteId), isOpen(db, now))),
+    ),
   );
   return meta.changes === 1 ? ok({ role: wanted.role }) : fail("invite_invalid");
 }

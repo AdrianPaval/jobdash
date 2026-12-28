@@ -77,7 +77,7 @@ export function invites(visitor: Visitor) {
       /** For the sign-up page, which is of no use without a ticket. Our own code only. */
       hasInviteTicket: createAuthEndpoint(
         "/invite/ticket",
-        { method: "GET", requireHeaders: true, metadata: { scope: "server" } },
+        { method: "GET", requireHeaders: true, metadata: { SERVER_ONLY: true } },
         async (ctx) => ctx.json({ isValid: (await readTicket(ctx)) !== null }),
       ),
     },

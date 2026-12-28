@@ -1,4 +1,3 @@
-import type { Db } from "@jobdash/db/client";
 import { inviteCheck } from "@jobdash/db/schema/invites";
 import { and, eq, gt, lt, sql } from "drizzle-orm";
 import type { Deps } from "../create-core";
@@ -9,7 +8,7 @@ const DAY_MS = 24 * 60 * MINUTE_MS;
 const LIMITS = [
   { periodMs: 10 * MINUTE_MS, max: 5 },
   { periodMs: DAY_MS, max: 20 },
-];
+] as const;
 
 const startOf = (periodMs: number, now: number) => new Date(now - (now % periodMs));
 
@@ -33,7 +32,7 @@ export async function takeCheck({ db, clock }: Deps, address: string) {
 
 /** Gives a check back, because its code was right. */
 export async function returnCheck({ db, clock }: Deps, address: string) {
-  const giveBack = (db: Db, periodMs: number) =>
+  const giveBack = ({ periodMs }: { periodMs: number }) =>
     db
       .update(inviteCheck)
       .set({ count: sql`${inviteCheck.count} - 1` })
@@ -45,6 +44,6 @@ export async function returnCheck({ db, clock }: Deps, address: string) {
           gt(inviteCheck.count, 0),
         ),
       );
-  const [short, day] = LIMITS.map(({ periodMs }) => giveBack(db, periodMs));
-  if (short && day) await db.batch([short, day]);
+  const [first, ...rest] = LIMITS;
+  await db.batch([giveBack(first), ...rest.map(giveBack)]);
 }

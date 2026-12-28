@@ -1,6 +1,6 @@
 import type { Db } from "@jobdash/db/client";
 import { invite, inviteRedemption } from "@jobdash/db/schema/invites";
-import { and, eq, gt, inArray, isNotNull, isNull, not, or, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, isNotNull, isNull, lte, not, or, sql } from "drizzle-orm";
 import { userExists } from "../access/user-exists";
 
 /** A sign-up takes seconds. A claim without a user after this long belongs to one that crashed. */
@@ -13,6 +13,18 @@ export const isSpent = (now: number) =>
     userExists(inviteRedemption.userId),
     gt(inviteRedemption.claimedAt, new Date(now - CLAIM_LASTS_MS)),
   );
+
+/** Whoever claimed a use too long ago to be still signing up. */
+export const pastClaimants = (db: Db, now: number) =>
+  db
+    .select({ userId: inviteRedemption.userId })
+    .from(inviteRedemption)
+    .where(
+      and(
+        isNotNull(inviteRedemption.userId),
+        lte(inviteRedemption.claimedAt, new Date(now - CLAIM_LASTS_MS)),
+      ),
+    );
 
 /** Whether an invite can still be used. */
 export const isOpen = (db: Db, now: number) =>

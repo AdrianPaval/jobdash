@@ -15,10 +15,15 @@ async function enter(code: string): Promise<ErrorReason | undefined> {
   return undefined;
 }
 
-/** An invite's code, from the link that opened the page or typed in. */
-export function InviteForm() {
+/**
+ * An invite's code, from the link that opened the page or typed in. `hasLapsed` is for a visitor sent
+ * back because the time to sign up ran out.
+ */
+export function InviteForm({ hasLapsed }: { hasLapsed: boolean }) {
   const t = useTranslations("signIn");
-  const [link, setLink] = useState<"checking" | ErrorReason>();
+  const [link, setLink] = useState<"checking" | ErrorReason | undefined>(
+    hasLapsed ? "invalidInvite" : undefined,
+  );
   useSecretFromLink((code) => {
     setLink("checking");
     void enter(code)

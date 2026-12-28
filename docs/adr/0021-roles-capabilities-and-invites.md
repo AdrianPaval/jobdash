@@ -114,11 +114,11 @@ The `ai_usage` ledger checks every limit **before** a call, as a reservation (00
 
 1. **Check the code.** The invite page POSTs the code. If valid, the server sets a signed, httpOnly, `SameSite=Lax` **invite ticket** cookie (invite ID, 30-minute life) and shows sign-up: email + password, or "Continue with GitHub".
 2. **Claim a use.** In `databaseHooks.user.create.before`, read the ticket, choose the new user's ID and claim one use with a single conditional statement: `INSERT INTO invite_redemption … SELECT … WHERE` the invite is open and has fewer uses than `max_uses`. Zero rows changed means the invite was used up or expired in the meantime: refuse.
-3. **Settle it.** After every request to Better Auth that made a claim, however it ended: a user without a way to sign in is removed, and a claim without a user is **released** (deleted). D1 has no transactions, and no hook hears about every failure. A claim that a crash leaves behind stops counting after **10 minutes**, so nothing has to run periodically. A use counts when its user exists, when its user has been deleted, or during those 10 minutes.
+3. **Settle it.** After every request to Better Auth that made a claim, however it ended: a user without a way to sign in is removed, and a claim without a user is **released** (deleted). D1 has no transactions, and no hook hears about every failure. A claim that a crash leaves behind stops counting after **10 minutes**, and a user it left without a way to sign in is removed at the next code check, so nothing has to run periodically. A use counts when its user exists, when its user has been deleted, or during those 10 minutes.
    - **Changed 2026-12-28.** The plan was a `used_count`, corrected from the redemptions, which would go with their user. Deleting a user would then have made a used code valid again.
 4. **GitHub path:** the same flow, if Phase 0 confirms the hook can read the cookie during OAuth signup (0006). **Fallback:** the owner pre-creates the account by email from the user list, and GitHub sign-in links to it by verified email (`disableImplicitSignUp` stays on). (2026-12-26: the hook can read it, so the fallback isn't used. It would also need the account created with `email_verified` on.)
 5. **Failure messages:** one generic message for unknown, expired, revoked and used-up codes alike: "This invite isn't valid. It may have expired or already been used. Ask for a new one." Once the code is proven valid, specific messages are fine (e.g. email mismatch, weak password).
-6. **Rate limits** on code checks: **5 per IP per 10 minutes, 20 per IP per day**, keyed on `cf-connecting-ip`. (2026-12-26: Better Auth applies one rule per path and none to Server Functions, so issue 1.10 needs a limiter of its own for these two. 2026-12-28: it's the table `invite_check`, and only **wrong** codes count, so that ten interviewers can join from one office.)
+6. **Rate limits** on code checks: **5 per IP per 10 minutes, 20 per IP per day**, keyed on `cf-connecting-ip`. (2026-12-26: Better Auth applies one rule per path and none to Server Functions, so issue 1.10 needs a limiter of its own for these two. 2026-12-28: it's the table `invite_check`, and only **wrong** codes count, so that ten interviewers can join from one office. The windows are fixed: they start on the clock, so someone may use up two of them in a row. Every check is counted until its answer is known, so more than five right codes from one address in the same instant can still be told to wait.)
 7. **Banned users** signing in get the same generic message as any failed sign-in.
 
 ### Account self-service
@@ -140,7 +140,7 @@ The `ai_usage` ledger checks every limit **before** a call, as a reservation (00
 stateDiagram-v2
   direction LR
   [*] --> active: owner issues (code shown once)
-  active --> used_up: used_count = max_uses
+  active --> used_up: uses = max_uses
   active --> expired: now > expires_at
   active --> revoked: owner revokes
   used_up --> [*]

@@ -19,12 +19,13 @@ export default async function SignUpPage({ searchParams }: PageProps<"/sign-up">
   ]);
   if (status !== "signed-out") redirect("/jobs");
   const ticket = await getAuth().api.hasInviteTicket({ headers: await headers() });
-  if (!ticket.isValid) redirect("/invite");
+  // Back from GitHub after the ticket ran out: the invite page says so.
+  if (!ticket.isValid) redirect(error === undefined ? "/invite" : "/invite?error=INVITE_REQUIRED");
 
   return (
     <>
       <h1 className="mb-4 font-display text-title font-bold">{t("signUpTitle")}</h1>
-      <p className="mb-4 text-mute">{t("signUpIntro")}</p>
+      {error === undefined && <p className="mb-4 text-mute">{t("signUpIntro")}</p>}
       <SignUpForm />
       {getGitHub() && <GitHubButton from="/sign-up" error={error} />}
       <p className="mt-6 border-t border-line-soft pt-4">

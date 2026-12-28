@@ -19,7 +19,7 @@ export function GitHubButton({ from, error }: Props) {
   const ready = useScriptRuns();
   const [pending, setPending] = useState(false);
   const [reason, setReason] = useState<ErrorReason | undefined>(
-    error === undefined ? undefined : (reasonOfCode(String(error)) ?? "gitHubFailed"),
+    error === undefined ? undefined : (reasonOfCode(error) ?? "gitHubFailed"),
   );
 
   async function go() {

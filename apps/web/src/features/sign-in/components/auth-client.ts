@@ -24,15 +24,15 @@ export function errorReason({ status }: { status: number }, refused: ErrorReason
 }
 
 /** What Better Auth and our invite rules call a refusal, on the sign-up form and on the way back from GitHub. */
-const REASONS: Record<string, ErrorReason> = {
-  INVITE_REQUIRED: "invalidInvite", // the ticket ran out
-  INVITE_INVALID: "invalidInvite",
-  INVITE_EMAIL_MISMATCH: "emailMismatch",
-  USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: "emailTaken",
-  account_not_linked: "emailTaken",
-  PASSWORD_TOO_SHORT: "badPassword",
-  PASSWORD_TOO_LONG: "badPassword",
-  INVALID_TOKEN: "badLink",
-  signup_disabled: "noAccount",
-};
-export const reasonOfCode = (code: string | undefined) => REASONS[code ?? ""];
+const REASONS = new Map<unknown, ErrorReason>([
+  ["INVITE_REQUIRED", "invalidInvite"], // the ticket ran out
+  ["INVITE_INVALID", "invalidInvite"],
+  ["INVITE_EMAIL_MISMATCH", "emailMismatch"],
+  ["USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL", "emailTaken"],
+  ["account_not_linked", "emailTaken"],
+  ["PASSWORD_TOO_SHORT", "badPassword"],
+  ["PASSWORD_TOO_LONG", "badPassword"],
+  ["INVALID_TOKEN", "badLink"],
+  ["signup_disabled", "noAccount"],
+]);
+export const reasonOfCode = (code: unknown) => REASONS.get(code);

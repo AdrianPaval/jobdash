@@ -1,12 +1,6 @@
-/** Crockford's base32: no I, L, O or U, so a code survives being read out. 32 symbols, 5 bits each. */
-const ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
-const LENGTH = 20;
+import { randomBase32 } from "../random";
 
-/** Random text in that alphabet. 256 is a multiple of 32, so every symbol is as likely. */
-export const randomBase32 = (length: number) =>
-  Array.from(crypto.getRandomValues(new Uint8Array(length)), (byte) => ALPHABET[byte % 32]).join(
-    "",
-  );
+const LENGTH = 20;
 
 /** A new code of 100 random bits, in the form people see. */
 export const newCode = () => randomBase32(LENGTH).replace(/.{5}(?=.)/g, "$&-");

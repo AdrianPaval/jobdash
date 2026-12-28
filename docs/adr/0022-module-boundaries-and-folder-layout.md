@@ -182,7 +182,7 @@ messages/en.json, messages/it.json
 
 ## Consequences
 
-- **Extended by [0026](0026-cv-content-schema-cloning-and-active-cv.md):** every user-owned table has one owner module (`cv`: `cv`, `cv_skill`, `cv_snapshot`, `cv_import`; `account`: `user_pref` and `exportData()`, with each module contributing `exportFor(userId)`). `core.as(actor)` holds a lazy, memoised `activeProfile()` that `jobs`, `applications` and `insights` use implicitly; `scoring` takes a `CvProfile` value and never reads CV tables. Atomic writes across modules use internal statement builders (`cv.snapshotStatements`, `account.activeCvStatements`) joined into the caller's `db.batch()`.
+- **Extended by [0026](0026-cv-content-schema-cloning-and-active-cv.md):** every user-owned table has one owner module (Better Auth's tables are shared by `access` and `users` since 2026-12-28; `cv`: `cv`, `cv_skill`, `cv_snapshot`, `cv_import`; `account`: `user_pref` and `exportData()`, with each module contributing `exportFor(userId)`). `core.as(actor)` holds a lazy, memoised `activeProfile()` that `jobs`, `applications` and `insights` use implicitly; `scoring` takes a `CvProfile` value and never reads CV tables. Atomic writes across modules use internal statement builders (`cv.snapshotStatements`, `account.activeCvStatements`) joined into the caller's `db.batch()`.
 
 - **Amends [0009](0009-monorepo-pnpm-workspaces.md):**
   - a fourth workspace, `packages/core`;

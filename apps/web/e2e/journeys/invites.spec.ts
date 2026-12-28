@@ -83,6 +83,7 @@ test("the owner invites someone, who joins in the invite's language and shows up
   expect(visitor.addresses.join("\n"), "the code stays out of every address").not.toContain(code);
   await visitor.page.goto(link);
   await expect(visitor.page.getByText(theirs.signIn.alreadySignedIn)).toBeVisible();
+  await expect(visitor.page, "the code left the address bar").toHaveURL("/invite");
 
   await page.goto("/admin/users");
   const entry = page.locator("main").getByRole("listitem").filter({ hasText: email });
@@ -149,6 +150,9 @@ test("a code can be typed in, and one that doesn't work says nothing more", asyn
   await late.page.goto(link);
   await expect(late.page.getByRole("status")).toHaveText(t.signIn.invalidInvite);
   await expect(late.page, "the code left the address bar").toHaveURL("/invite");
+  // Where GitHub's way back leads when the time to sign up ran out.
+  await late.page.goto("/sign-up?error=INVITE_REQUIRED");
+  await expect(late.page.getByRole("status")).toHaveText(t.signIn.invalidInvite);
   expect([...visitor.violations, ...late.violations]).toEqual([]);
   await visitor.context.close();
   await late.context.close();

@@ -4,7 +4,7 @@ import { render } from "vitest-browser-react";
 import { userEvent } from "vitest/browser";
 import { Button } from "./button";
 import { Checkbox } from "./checkbox";
-import { Field } from "./field";
+import { Field, SelectField } from "./field";
 
 const form = (onSubmit: () => void) => (
   <form
@@ -44,5 +44,22 @@ test("a button sends the form only when it says so", async () => {
 
 test("has no accessibility errors", async () => {
   const screen = await render(form(vi.fn()));
+  expect((await axe.run(screen.container)).violations).toEqual([]);
+});
+
+test("a field's help and a choice's label reach a screen reader", async () => {
+  const screen = await render(
+    <>
+      <Field label="Email" name="email" help="Only this address may use it." />
+      <SelectField label="Role" name="role" defaultValue="member">
+        <option value="user">Guest</option>
+        <option value="member">Member</option>
+      </SelectField>
+    </>,
+  );
+  await expect
+    .element(screen.getByLabelText("Email"))
+    .toHaveAccessibleDescription("Only this address may use it.");
+  await expect.element(screen.getByRole("combobox", { name: "Role" })).toHaveValue("member");
   expect((await axe.run(screen.container)).violations).toEqual([]);
 });

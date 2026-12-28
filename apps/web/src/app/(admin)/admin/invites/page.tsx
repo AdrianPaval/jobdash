@@ -1,3 +1,4 @@
+import { INVITE_DAYS, MAX_INVITE_USES } from "@jobdash/core/schemas";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { NextIntlClientProvider } from "next-intl";
@@ -25,7 +26,7 @@ export default async function InvitesPage() {
     <>
       <PageHeader title={t("invites")} />
       <NextIntlClientProvider messages={{ admin, errors, invites: texts }}>
-        <NewInvite />
+        <NewInvite dayChoices={INVITE_DAYS} mostUses={MAX_INVITE_USES} />
         <InviteList invites={invites.value} />
       </NextIntlClientProvider>
     </>

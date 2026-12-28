@@ -1,7 +1,6 @@
 "use server";
 
-import { newInviteSchema } from "@jobdash/core/schemas";
-import { z } from "zod";
+import { newInviteSchema, revokeInviteSchema } from "@jobdash/core/schemas";
 import { defineAction } from "@/server/define-action";
 
 export const createInvite = defineAction(
@@ -10,6 +9,6 @@ export const createInvite = defineAction(
 );
 
 export const revokeInvite = defineAction(
-  { capability: "invite:revoke", input: z.object({ id: z.string() }) },
+  { capability: "invite:revoke", input: revokeInviteSchema },
   (core, input) => core.admin.invites.revoke(input),
 );

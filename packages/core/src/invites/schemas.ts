@@ -21,3 +21,6 @@ export const newInviteSchema = z
   })
   .refine(({ email, maxUses }) => !email || maxUses === 1, { path: ["maxUses"] });
 export type NewInvite = z.infer<typeof newInviteSchema>;
+
+/** Which invite to stop. */
+export const revokeInviteSchema = z.object({ id: z.string() });

@@ -543,7 +543,7 @@ Companies' boards stand under the name of their host, on one white sheet with a 
 ### Owner's invites and users
 `/admin/invites` and `/admin/users` (2026-12-28). A row of text links under a Ruling hairline joins the owner's pages. The current one is Letter Ink with a 2px ink underline.
 - **New invite:** a sheet at most 720px wide, two fields to a row (one on phone), with an Ink "Create invite". Once made, the link and the code appear below it, each in a boxed `code` with a small Copy button, under "Copy it now. It isn't shown again." The focus moves to that heading.
-- **All invites, and users:** one white sheet each, an entry per invite or person between Faint Ruling hairlines, the same at every width. State in words at weight 600, never by colour. The rest in one Meta line.
+- **All invites, and users:** one white sheet each, an entry per invite or person between Faint Ruling hairlines, the same at every width. State in words at weight 600, never by colour, with the role beside it. Dates and the like in one Meta line.
 - **A user's actions:** small secondary buttons under the entry. What happened is said below them. Only Delete asks first: a flat 460px alertdialog that names the email, with focus on Cancel and an Ink Delete.
 
 ### Invite, sign-up and reset pages

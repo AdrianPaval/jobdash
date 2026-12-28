@@ -1,10 +1,10 @@
 import { session, user, verification } from "@jobdash/db/schema/auth";
-import { and, desc, eq, ne, sql } from "drizzle-orm";
+import { and, desc, eq, exists, ne, sql } from "drizzle-orm";
 import { can, type Actor, type Capability } from "../access/index";
 import type { Deps } from "../create-core";
-import { randomBase32 } from "../invites/code";
 import type { InvitedRole } from "../invites/schemas";
 import { invitesOf } from "../invites/uses";
+import { randomBase32 } from "../random";
 import { fail, ok, type Result } from "../result";
 import { purgeUser } from "./purge";
 
@@ -32,10 +32,21 @@ export function createUsers(deps: Deps, actor: Actor) {
   /** The owner is never the target: nobody else could undo it. */
   const target = (id: string) => and(eq(user.id, id), ne(user.role, "admin"));
   const targetExists = (id: string) =>
-    sql`exists ${db
-      .select({ one: sql`1` })
-      .from(user)
-      .where(target(id))}`;
+    exists(
+      db
+        .select({ one: sql`1` })
+        .from(user)
+        .where(target(id)),
+    );
+
+  const setBanned = (id: string, banned: boolean) =>
+    db.batch([
+      db
+        .update(user)
+        .set({ banned, banExpires: null, updatedAt: new Date(clock.now()) })
+        .where(target(id)),
+      db.delete(session).where(and(eq(session.userId, id), targetExists(id))),
+    ]);
 
   async function change(
     id: string,
@@ -82,17 +93,15 @@ export function createUsers(deps: Deps, actor: Actor) {
     /** Refuses every sign-in from now on and ends the sessions there are, in one step. */
     ban: async ({ id }: { id: string }): Outcome => {
       if (!can(actor.role, "user:ban")) return fail("not_found");
-      const [{ meta }] = await db.batch([
-        db
-          .update(user)
-          .set({ banned: true, banExpires: null, updatedAt: new Date(clock.now()) })
-          .where(target(id)),
-        db.delete(session).where(and(eq(session.userId, id), targetExists(id))),
-      ]);
+      const [{ meta }] = await setBanned(id, true);
       return meta.changes === 1 ? ok(undefined) : fail("not_found");
     },
-    unban: ({ id }: { id: string }): Outcome =>
-      change(id, "user:ban", { banned: false, banExpires: null }),
+    /** Whatever session a sign-in under way at the ban still made goes too, or it would work again. */
+    unban: async ({ id }: { id: string }): Outcome => {
+      if (!can(actor.role, "user:ban")) return fail("not_found");
+      const [{ meta }] = await setBanned(id, false);
+      return meta.changes === 1 ? ok(undefined) : fail("not_found");
+    },
     /** Removes the account and everything in it. */
     delete: async ({ id }: { id: string }): Outcome => {
       if (!can(actor.role, "user:delete")) return fail("not_found");

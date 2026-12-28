@@ -68,7 +68,10 @@ test("a ban ends every session of that user at once, and nobody else's", async (
   expect(await world.sessionsOf(id)).toEqual([]);
   expect(await world.sessionsOf(other)).toHaveLength(1);
   expect(await world.listed(id)).toMatchObject({ isBanned: true });
+  // One that a sign-in under way at the ban still made doesn't come back to life.
+  await world.signIn(id);
   expect(await world.users.unban({ id })).toEqual(DONE);
+  expect(await world.sessionsOf(id)).toEqual([]);
   expect(await world.listed(id)).toMatchObject({ isBanned: false });
 });
 

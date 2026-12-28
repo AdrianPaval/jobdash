@@ -1,6 +1,7 @@
 import type { InviteListItem } from "@jobdash/core";
 import { useLocale, useTranslations } from "next-intl";
 import { formatTime } from "@/i18n/format-date";
+import { SECTION_HEADING } from "@/ui/section-heading";
 import { RevokeInvite } from "./revoke-invite";
 
 /** Every invite and what became of it. The code of none: nobody has it any more. */
@@ -9,7 +10,7 @@ export function InviteList({ invites }: { invites: InviteListItem[] }) {
   const locale = useLocale();
   return (
     <section className="mt-6 max-w-[720px]">
-      <h2 className="mb-2 font-display text-[17px] leading-[1.2] font-bold">{t("invites.list")}</h2>
+      <h2 className={`${SECTION_HEADING} mb-2`}>{t("invites.list")}</h2>
       {invites.length === 0 ? (
         <p className="text-mute">{t("invites.none")}</p>
       ) : (
