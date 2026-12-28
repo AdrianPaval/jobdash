@@ -2,7 +2,9 @@ import "server-only";
 import { isOwner } from "@jobdash/core";
 import type { BetterAuthPlugin } from "better-auth";
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
+import { describeError, logSafely } from "./safe-log";
 
+const DAY_MS = 24 * 60 * 60 * 1000;
 const OWNER_SESSION_MS = 12 * 60 * 60 * 1000;
 
 const CODE_PATHS = ["/two-factor/verify-totp", "/two-factor/verify-backup-code"];
@@ -14,6 +16,7 @@ const BEFORE_CODE_PATHS = ["/get-session", "/sign-out", "/sign-in/email"];
 /** And these, only while 2FA isn't set up yet. */
 const SET_UP_PATHS = ["/two-factor/enable", "/two-factor/verify-totp"];
 
+type SignedIn = { user: { id: string; lastActiveAt?: Date | null } };
 type StoredUser = { role?: string; banned?: boolean | null; banExpires?: Date | null };
 
 const isBanned = ({ banned, banExpires }: StoredUser) =>
@@ -66,6 +69,23 @@ export function sessionRules() {
       },
     }),
     hooks: {
+      after: [
+        {
+          // Every page and action asks who is signed in here, so this is where activity shows. Not at
+          // sign-in: a password alone makes a session too, before the code.
+          matcher: ({ path }) => path === "/get-session",
+          handler: createAuthMiddleware(async (ctx) => {
+            const { user } = (ctx.context.returned as Partial<SignedIn> | null) ?? {};
+            if (!user) return;
+            if (user.lastActiveAt && Date.now() - user.lastActiveAt.getTime() < DAY_MS) return;
+            await ctx.context.internalAdapter
+              .updateUser(user.id, { lastActiveAt: new Date() })
+              .catch((error: unknown) => {
+                logSafely("error", describeError(error)); // no reason to sign anyone out
+              });
+          }),
+        },
+      ],
       before: [
         {
           // Pages check this too, but Better Auth's own endpoints would accept the password alone.

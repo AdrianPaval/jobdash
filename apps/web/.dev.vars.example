@@ -2,3 +2,6 @@
 APP_ENV=local
 # Signs the local sessions. Not a real secret: the other environments have their own.
 BETTER_AUTH_SECRET=local-development-only-not-a-real-secret
+# Only for trying GitHub sign-in on this computer, with a GitHub app of your own.
+GITHUB_CLIENT_ID=
+GITHUB_CLIENT_SECRET=

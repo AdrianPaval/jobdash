@@ -1,4 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
+import { createCore, randomIds, systemClock } from "@jobdash/core";
 import { createDb } from "@jobdash/db/client";
 import { getPlatformProxy } from "wrangler";
 import { createAuth } from "../create-auth";
@@ -23,8 +24,12 @@ export async function startAuth(folder?: string) {
     );
     await DB.batch(statements.map((statement) => DB.prepare(statement)));
   }
+  const db = createDb(DB);
+  const deps = { db, files: FILES, clock: systemClock, ids: randomIds };
+  const core = createCore(deps);
   const auth = createAuth({
-    db: createDb(DB),
+    db,
+    visitor: core.visitor(),
     baseURL: ORIGIN,
     secret: SECRET,
     github: { clientId: "test-client", clientSecret: "test-secret" },
@@ -32,6 +37,8 @@ export async function startAuth(folder?: string) {
   return {
     auth,
     DB,
+    core,
+    deps,
     /** The bindings and variables of a local Worker, for code that reads them itself. */
     env: { DB, FILES, APP_ENV: "local", BETTER_AUTH_SECRET: SECRET },
     stop: () => proxy.dispose(),

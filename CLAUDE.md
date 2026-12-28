@@ -9,7 +9,8 @@ A job-search dashboard on Cloudflare: Next.js 16 through OpenNext (`apps/web`) a
 - Logic and queries go in `core`, one folder per feature, behind `core.as(actor)` (users) or `core.system()` (ingest, scripts). Routes and the Workflow stay thin.
 - `db` holds the schema, migrations and client factory only.
 - Apps import `@jobdash/core`, `@jobdash/core/schemas` and `@jobdash/db/client`. User-owned tables have one owner module in `core`, and only it imports their schema file. Lint enforces both; `eslint-rules/import-boundaries.test.ts` lists the cases.
-- Web uses `core.system()` for one thing: `/api/health`.
+- Web uses `core.system()` for one thing: `/api/health`. Sign-up, which has no session yet, uses `core.visitor()`.
+- An account is deleted only by `purgeUser` in `core/users`. A new table that holds a user's ID without a foreign key is cleared there.
 - Facades go in `packages/core/src/facades.ts`. Each method checks `can(actor.role, …)`.
 - Every Server Function is `export const name = defineAction({ capability, input, fresh? }, handler)`. Lint refuses any other export.
 
