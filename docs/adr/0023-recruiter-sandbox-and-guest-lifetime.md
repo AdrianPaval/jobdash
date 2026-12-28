@@ -126,7 +126,7 @@ stateDiagram-v2
 
 - **Amends [0018](0018-core-data-model.md):** `user` gains `last_active_at`, `sandbox_seed_version` and `welcome_dismissed_at`.
 - **Extends [0021](0021-roles-capabilities-and-invites.md):** `create.after` also seeds guests; the user list gains "deletes on"; a member → guest switch sets `last_active_at`; guests gain a Reset sandbox action.
-- **Extends [0016](0016-daily-ingestion-sync-design.md)'s daily Workflow** with an isolated housekeeping step (guest expiry; a natural home for 0021's invite `used_count` reconcile too).
+- **Extends [0016](0016-daily-ingestion-sync-design.md)'s daily Workflow** with an isolated housekeeping step (guest expiry; 0021's invites need no reconcile since 2026-12-28).
 - **Amends DESIGN.md:** the demo label's wording depends on the environment (above).
 - New EN/IT copy: the welcome note, the Account page's deletion line and Reset dialog, "Load demo data", the label variants.
 - **Placement, following [0022](0022-module-boundaries-and-folder-layout.md)'s layout:** a new **`core/sandbox`** feature module (added to 0022's list) holds the persona fixture, `seedSandbox`, reset and guest expiry, using the injected `clock` and `ids`. Better Auth's `create.after` in `web/src/server/auth` stays thin and calls it. Reset sandbox and "Load demo data" are one Server Function built with `defineAction` and a guest-only capability (`sandbox:reset`), backed by `core.as(actor).sandbox`. Guest expiry and `purgeUser` are `core.system()` operations, called by the ingest Worker's housekeeping step; self-delete and owner delete reach `purgeUser` through `beforeDelete`. `pnpm db:seed` (root `scripts/`) and tests use the same fixture.

@@ -4,9 +4,11 @@ import { createApplications } from "./applications/index";
 import type { Deps } from "./create-core";
 import { createCv } from "./cv/index";
 import { readActiveProfile, type CvProfile } from "./cv/profile";
+import { createInvites } from "./invites/index";
 import { createJobs } from "./jobs/index";
 import { createSkills } from "./skills/index";
 import { createSources } from "./sources/index";
+import { createUsers } from "./users/index";
 
 /**
  * What a signed-in user can do, one facade per feature. Every method checks `can(actor.role, …)`
@@ -18,6 +20,11 @@ export function createFacades(deps: Deps, actor: Actor) {
   const activeProfile = () => (profile ??= readActiveProfile(deps.db, actor.userId));
   return {
     account: createAccount(deps, actor),
+    /** The owner's pages. To anyone else, each method answers "not found". */
+    admin: {
+      invites: createInvites(deps, actor),
+      users: createUsers(deps, actor),
+    },
     applications: createApplications(deps, actor, activeProfile),
     cv: createCv(deps, actor),
     jobs: createJobs(deps, actor, activeProfile),

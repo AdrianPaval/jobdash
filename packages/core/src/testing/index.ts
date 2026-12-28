@@ -1,6 +1,7 @@
 /** For tests only, in every tier. Lint refuses it anywhere else. */
 export { buildFixtureCatalog, catalogSql, catalogStatements, type FixtureCatalog } from "./catalog";
 export {
+  addAccount,
   makeActor,
   makeCv,
   makeExternal,

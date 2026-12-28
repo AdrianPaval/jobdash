@@ -134,17 +134,17 @@ Columns: **Term** · **Definition** · **Code** (table, column or type) · **IT 
 | Reset sandbox | A guest's action that deletes their own CVs, imports and applications and reseeds with the latest seed. Keeps auth rows and the AI ledger. | `core/sandbox`, capability `sandbox:reset` | Reimposta sandbox | restore, wipe |
 | Last active | When a user last made a signed-in request, recorded at most once a day; drives guest expiry and the user list. | `user.last_active_at` | Ultima attività | last login, last seen |
 | Guest expiry | Hard deletion of a guest account 30 days after its last activity. Members and the owner are exempt; banned guests are not. | housekeeping step | | cleanup, retention job |
-| Housekeeping step | The isolated step at the end of the daily ingest run that deletes expired guests (and reconciles invite use counts). | ingest Workflow | | cron job, janitor |
-| Purge user | The one deletion path for an account: R2 objects, then the user row with cascade. Used by self-delete, owner delete and guest expiry. Different from purging a source. | `purgeUser` | | wipe, erase |
+| Housekeeping step | The isolated step at the end of the daily ingest run that deletes expired guests. | ingest Workflow | | cron job, janitor |
+| Purge user | The one deletion path for an account: R2 objects, rows without a foreign key, then the user row with cascade. Used by self-delete, owner delete and guest expiry. Different from purging a source. | `purgeUser` | | wipe, erase |
 | Welcome note | The dismissible first-visit sheet on Search for guests. No tour. | `user.welcome_dismissed_at` | Benvenuto | tour, onboarding wizard |
 | Invite | Permission to create an account, redeemed with a code. Open by default, single use, expires in 7 days by default; never grants owner. ADR 0021. | `invite` | Invito | referral, token |
 | Invite code | The secret shown once to the invitee: 20 Crockford base32 characters (100 bits). Only its SHA-256 hash is stored. | `code_hash` | Codice invito | password, token |
-| Redemption | One use of an invite by a new user. | `invite_redemption` | | activation |
+| Redemption | One use of an invite by a new user. Outlives the user, without their ID. | `invite_redemption` | | activation |
 | Invite link | The copyable URL that carries an invite code in its fragment (`/invite#<code>`), so the code never reaches the server's logs. | invite route | Link di invito | magic link |
-| Invite status | Derived state of an invite: active, used up, expired or revoked. | derived from `used_count`, `expires_at`, `revoked_at` | Attivo · Esaurito · Scaduto · Revocato | |
+| Invite status | Derived state of an invite: active, used up, expired or revoked. | derived from the redemptions, `expires_at`, `revoked_at` | Attivo · Esaurito · Scaduto · Revocato | |
 | Revoke | Stopping an invite from being redeemed again. Doesn't affect accounts already created. | `invite.revoked_at` | Revoca | cancel, delete (for invites) |
 | Invite ticket | The short-lived signed cookie set after a valid code check, read when the account is created. | cookie | | session, token |
-| Claim | Taking one use of an invite with a single conditional update at account creation; released if creation fails. | `used_count` | | reserve, consume |
+| Claim | Taking one use of an invite with a single conditional insert just before the account is created; released if creation fails, and void after 10 minutes without a user. | `invite_redemption.claimed_at` | | reserve, consume |
 | Capability | A named permission (e.g. `invite:create`) granted to a role in the one capability map in code. Checked in every Server Function and data-access call. | capability map | | permission (in code), right, scope |
 | Capability map | The single static mapping from role to capabilities. | `core/access` (`createAccessControl`) | | ACL, policy file |
 | Ban | The owner cutting off a user: all sessions revoked, sign-in refused. | `user.banned` | | block, suspend, disable |

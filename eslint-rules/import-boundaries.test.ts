@@ -15,6 +15,8 @@ const COMPONENT = "apps/web/src/features/jobs/components/job-row.tsx";
 const CV = "packages/core/src/cv/index.ts";
 const JOBS = "packages/core/src/jobs/search.ts";
 const SOURCES = "packages/core/src/sources/index.ts";
+const INVITES = "packages/core/src/invites/index.ts";
+const USERS = "packages/core/src/users/index.ts";
 const INGEST = "packages/core/src/ingest/runs.ts";
 
 const REFUSED: [string, string, string][] = [
@@ -44,6 +46,8 @@ const REFUSED: [string, string, string][] = [
   ["the skills in a module that has none", CORE, "@jobdash/db/schema/skills"],
   ["the seed lists in an app", ROUTE, "@jobdash/db/seed"],
   ["the seed lists in an app", WORKFLOW, "@jobdash/db/seed"],
+  ["the invites outside their module", USERS, "@jobdash/db/schema/invites"],
+  ["sessions and passwords in the invites module", INVITES, "@jobdash/db/schema/auth"],
   ["tables nobody owns yet", JOBS, "@jobdash/db/schema/brand-new"],
   ["another workspace through @/", ROUTE, "@/../../../packages/db/src/schema/auth"],
   ["core's test helpers by path", "packages/core/src/create-core.ts", "./testing/index"],
@@ -74,6 +78,8 @@ const ALLOWED: [string, string, string][] = [
   ["the sources in the jobs module", JOBS, "@jobdash/db/schema/ingest"],
   ["the runs in the sources module", SOURCES, "@jobdash/db/schema/ingest"],
   ["the shared jobs in the sources module", SOURCES, "@jobdash/db/schema/jobs"],
+  ["the invites in their module", INVITES, "@jobdash/db/schema/invites"],
+  ["the accounts in the users module", USERS, "@jobdash/db/schema/auth"],
   ["core in an app", ROUTE, "@jobdash/core"],
   ["core's schemas in an app", WORKFLOW, "@jobdash/core/schemas"],
   ["the database client factory in an app", ROUTE, "@jobdash/db/client"],

@@ -50,9 +50,10 @@ The owner sees their own data only, like everyone else. Nobody reads another use
 | Invites: issue, list, revoke | | | ✓ |
 | Users: list, ban/unban, delete, change role (user ↔ member), generate reset link | | | ✓ |
 
-- **No impersonation.** The admin plugin's impersonation endpoints are disabled, and so are all its other HTTP endpoints: three of them can create an owner, and none checks the second factor. Owner pages call it from the server. The owner never sees inside a guest's CVs, applications or AI output.
+- **No impersonation.** The admin plugin's impersonation endpoints are disabled, and so are all its other HTTP endpoints: three of them can create an owner, and none checks the second factor. (2026-12-28: owner pages don't call them either. `core.as(actor).admin` does the work, so the capability check, the isolation tests and one atomic `batch()` cover it.) The owner never sees inside a guest's CVs, applications or AI output.
 - The **user list** shows email, role, created, last active, AI spend (day / 30 days), and the invite used. It shows no content.
-- **Ban** revokes all the user's sessions at once. **Delete** reuses the self-delete path (0006's delete hook, R2 purge).
+- **Ban** revokes all the user's sessions at once. **Delete** calls `purgeUser`, the one deletion path (2026-12-28).
+- The list leaves the owner out: nothing on it applies to them (2026-12-28).
 
 ### AI caps
 
@@ -79,7 +80,7 @@ The `ai_usage` ledger checks every limit **before** a call, as a reservation (00
 
 - **Page level (UX only).** One layout per route group: `(app)` requires a session; `(admin)` requires `admin` **with a passed 2FA**. A failed check redirects to sign-in. Admin routes answer **404, not 403**, to anyone else, signed-out visitors included, because a redirect would show that the address exists. Only an owner who still has to set up 2FA is redirected (2026-12-27). Next builds a page, its title and its layout side by side, so each of the three checks: the layout alone would let the text or the title travel along with the 404. The 404 hides the page's content, not that the address exists: status, title and visible text are the same as for a missing address, but the raw HTML names the `(admin)` route group, and a request with an `RSC` header gets a redirect where a missing address gets a 404. Only middleware could even that out, and the repo is public, so we accept it. Layouts don't run on Server Function calls, so this layer never protects a mutation.
 - **Data level (authoritative).** Every Server Function and every data-access-layer entry point checks the session again, then the capability, from **one static map in code** (role → capabilities, built with `createAccessControl`), e.g. `can(session, "invite:create")`. A banned, deleted or expired session fails here. User-owned queries are always scoped to the session's user ID (0018).
-- **Fresh session** (signed in within the last 15 minutes) is additionally required for destructive owner actions: purge source, delete user, change budgets and caps.
+- **Fresh session** (signed in within the last 15 minutes) is additionally required for destructive owner actions: purge source, delete user, change budgets and caps, and create a reset link, which opens someone's account (2026-12-28).
 
 ### Sessions and owner security
 
@@ -104,25 +105,27 @@ The `ai_usage` ledger checks every limit **before** a call, as a reservation (00
 
 - The owner copies a link: `https://<domain>/invite#<code>`. The code sits in the **URL fragment**, so it never reaches the server, logs or `Referer`. Client JS reads it and POSTs it.
 - The invite page also accepts a **typed code**, for codes read out on a call.
-- The page opens in the invite's language (sets the locale cookie, 0008) and has the usual EN/IT switch.
+- The page opens in the invite's language (sets the locale cookie, 0008) and has the usual EN/IT switch. (2026-12-28: only a valid code tells which language that is. While the code is checked, and when it's refused, the page is in the browser's language.)
+- The page takes the code out of the address bar as soon as it has read it (2026-12-28).
 - A signed-in user opening an invite link sees "You're already signed in."
 - `/sign-up` without an invite ticket redirects to the invite page.
 
 ### Redemption
 
 1. **Check the code.** The invite page POSTs the code. If valid, the server sets a signed, httpOnly, `SameSite=Lax` **invite ticket** cookie (invite ID, 30-minute life) and shows sign-up: email + password, or "Continue with GitHub".
-2. **Claim a use.** In `databaseHooks.user.create.before`, read the ticket and claim one use with a single conditional statement: `UPDATE invite SET used_count = used_count + 1 WHERE id = ? AND used_count < max_uses AND revoked_at IS NULL AND expires_at > ?`. Zero rows changed means the invite was used up or expired in the meantime: refuse.
-3. **Record it.** After creation (`create.after`), insert `invite_redemption` and clear the ticket. D1 has no transactions, so if user creation fails after the claim, the use is **released** (decrement). A periodic reconcile (`used_count` = count of redemptions) catches anything a crash leaves behind.
+2. **Claim a use.** In `databaseHooks.user.create.before`, read the ticket, choose the new user's ID and claim one use with a single conditional statement: `INSERT INTO invite_redemption … SELECT … WHERE` the invite is open and has fewer uses than `max_uses`. Zero rows changed means the invite was used up or expired in the meantime: refuse.
+3. **Settle it.** After every request to Better Auth that made a claim, however it ended: a user without a way to sign in is removed, and a claim without a user is **released** (deleted). D1 has no transactions, and no hook hears about every failure. A claim that a crash leaves behind stops counting after **10 minutes**, so nothing has to run periodically. A use counts when its user exists, when its user has been deleted, or during those 10 minutes.
+   - **Changed 2026-12-28.** The plan was a `used_count`, corrected from the redemptions, which would go with their user. Deleting a user would then have made a used code valid again.
 4. **GitHub path:** the same flow, if Phase 0 confirms the hook can read the cookie during OAuth signup (0006). **Fallback:** the owner pre-creates the account by email from the user list, and GitHub sign-in links to it by verified email (`disableImplicitSignUp` stays on). (2026-12-26: the hook can read it, so the fallback isn't used. It would also need the account created with `email_verified` on.)
 5. **Failure messages:** one generic message for unknown, expired, revoked and used-up codes alike: "This invite isn't valid. It may have expired or already been used. Ask for a new one." Once the code is proven valid, specific messages are fine (e.g. email mismatch, weak password).
-6. **Rate limits** on code checks: **5 per IP per 10 minutes, 20 per IP per day**, keyed on `cf-connecting-ip`. (2026-12-26: Better Auth applies one rule per path and none to Server Functions, so issue 1.10 needs a limiter of its own for these two.)
+6. **Rate limits** on code checks: **5 per IP per 10 minutes, 20 per IP per day**, keyed on `cf-connecting-ip`. (2026-12-26: Better Auth applies one rule per path and none to Server Functions, so issue 1.10 needs a limiter of its own for these two. 2026-12-28: it's the table `invite_check`, and only **wrong** codes count, so that ten interviewers can join from one office.)
 7. **Banned users** signing in get the same generic message as any failed sign-in.
 
 ### Account self-service
 
 - Every user can change their password (current password required), link or unlink GitHub (at least one sign-in method must remain), export their data (0018) and delete their account (0006).
 - **Email can't be changed**, by the user or the owner: a new address can't be verified, and email-bound invites and GitHub linking rely on it. The workaround is a new invite.
-- **Lost password:** there's no self-serve reset. The owner generates a **one-time reset link** (Better Auth verification token, 1-hour expiry) from the user list and passes it on like an invite. The owner never sets or sees the password.
+- **Lost password:** there's no self-serve reset. The owner generates a **one-time reset link** (Better Auth verification token, 1-hour expiry) from the user list and passes it on like an invite: `/reset-password#<token>`. A newer link replaces an older one, and a new password ends every session (2026-12-28). The owner never sets or sees the password.
 
 ### Owner bootstrap
 

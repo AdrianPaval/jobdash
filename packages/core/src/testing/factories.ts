@@ -1,5 +1,5 @@
 import { application } from "@jobdash/db/schema/application";
-import { user, type Role } from "@jobdash/db/schema/auth";
+import { account, user, type Role } from "@jobdash/db/schema/auth";
 import { cvSkill } from "@jobdash/db/schema/cv";
 import { role, skill } from "@jobdash/db/schema/skills";
 import { eq, sql } from "drizzle-orm";
@@ -11,8 +11,11 @@ import type { TestCore } from "./test-core";
 type World = Pick<Deps, "db" | "clock" | "ids">;
 
 /** A user row. Better Auth writes real ones, so `core` has no operation for it. */
-export async function makeUser({ db, clock, ids }: World, values: { role?: Role } = {}) {
-  const id = ids.new();
+export async function makeUser(
+  { db, clock, ids }: World,
+  values: { id?: string; role?: Role } = {},
+) {
+  const { id } = { id: ids.new(), ...values };
   const now = new Date(clock.now());
   const [row] = await db
     .insert(user)
@@ -20,6 +23,15 @@ export async function makeUser({ db, clock, ids }: World, values: { role?: Role 
     .returning();
   if (!row) throw new Error("The user wasn't created");
   return row;
+}
+
+/** A way for them to sign in. */
+export async function addAccount({ db, clock, ids }: World, userId: string) {
+  const now = new Date(clock.now());
+  await db.insert(account).values({
+    ...{ id: ids.new(), accountId: userId, providerId: "credential", userId, password: "hash" },
+    ...{ createdAt: now, updatedAt: now },
+  });
 }
 
 /** A user who has just signed in, the owner with a code. */

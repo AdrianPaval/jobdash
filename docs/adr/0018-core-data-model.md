@@ -145,10 +145,13 @@ The taxonomy version (with its source versions) lives in `app_setting`, under `t
 - There is no tenant concept. A recruiter's **sandbox** is simply their own guest account.
 
 **`invite`**
-`id` text, `code_hash` UNIQUE (the plain code is shown once, never stored), `created_by` FK user, `email` null (if set, only that address can redeem it), `role` (default `user`), `max_uses` (default 1), `used_count`, `expires_at` null, `revoked_at` null, `created_at`.
+`id` text, `code_hash` UNIQUE (the plain code is shown once, never stored), `created_by` FK user, `email` null (if set, only that address can redeem it), `role` (default `user`), `max_uses` (default 1), `expires_at`, `revoked_at` null, `created_at`. (2026-12-28: there is no `used_count`; the uses are the rows below, counted.)
 
 **`invite_redemption`**
-`invite_id` FK, `user_id` FK (cascade), `redeemed_at`. PK `(invite_id, user_id)`.
+`id` PK, `invite_id` FK (cascade), `user_id` UNIQUE null, `claimed_at`. (Changed 2026-12-28.) The row is written just before the user, with the ID the user will get, so `user_id` can't be a foreign key. `purgeUser` sets it to null: the use stays spent and nothing points at the person. [0021](0021-roles-capabilities-and-invites.md) says which rows count.
+
+**`invite_check`**
+`address`, `period_ms`, `started_at`, `count`. PK `(address, period_ms, started_at)`. Wrong invite codes per network address, deleted after a day (2026-12-28).
 
 Default expiry and roles are settled in [0021](0021-roles-capabilities-and-invites.md): `expires_at` is NOT NULL (default 7 days), `role` is `CHECK (role IN ('user','member'))`, and `user.role` may also be `member`. Sandbox seeding and guest lifetime are settled in [0023](0023-recruiter-sandbox-and-guest-lifetime.md), which adds `user.last_active_at`, `sandbox_seed_version` and `welcome_dismissed_at`.
 

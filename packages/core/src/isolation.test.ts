@@ -7,7 +7,9 @@ import {
   makeActor,
   makeCv,
   makeExternal,
+  makeOwner,
   makePosting,
+  makeUser,
   newSource,
   runSource,
   testCore,
@@ -54,6 +56,29 @@ const twoLists = async (world: TestCore) => {
   };
   return [await withList(), await withList()] as const;
 };
+const INVITE = { role: "user", lang: "en", days: 7, maxUses: 1 } as const;
+
+type Admin = UserFacades["admin"];
+/**
+ * Only the owner gets an answer. A guest and a member get "not found", for an invite and a user that
+ * do exist, and change nothing about either.
+ */
+const ownerOnly =
+  (call: (admin: Admin, ids: { inviteId: string; userId: string }) => Promise<unknown>) =>
+  async (world: TestCore) => {
+    const { admin } = world.core.as(await makeOwner(world));
+    const invite = await admin.invites.create(INVITE);
+    const { id: userId } = await makeUser(world);
+    const ids = { inviteId: invite.ok ? invite.value.id : "", userId };
+    const seen = () => Promise.all([admin.invites.list(), admin.users.list()]);
+    for (const role of ["user", "member"] as const) {
+      const other = world.core.as(await makeActor(world, role)).admin;
+      const before = await seen();
+      expect(await call(other, ids)).toEqual(NOT_FOUND);
+      expect(await seen()).toEqual(before);
+    }
+    expect(await call(admin, ids), "the owner").toMatchObject({ ok: true });
+  };
 
 /** Every method of every facade, called by a user who must not see the data. */
 const CASES: IsolationMap<UserFacades> = {
@@ -148,6 +173,21 @@ const CASES: IsolationMap<UserFacades> = {
       const [mine, theirs] = await twoOwnersOfCvs(world);
       expect(await mine.cv.setActive({ id: theirs.id })).toEqual(NOT_FOUND);
       expect(await mine.cv.get({ id: mine.id })).toMatchObject({ value: { isActive: true } });
+    },
+  },
+  admin: {
+    invites: {
+      create: ownerOnly(({ invites }) => invites.create(INVITE)),
+      list: ownerOnly(({ invites }) => invites.list()),
+      revoke: ownerOnly(({ invites }, { inviteId }) => invites.revoke({ id: inviteId })),
+    },
+    users: {
+      list: ownerOnly(({ users }) => users.list()),
+      ban: ownerOnly(({ users }, { userId }) => users.ban({ id: userId })),
+      unban: ownerOnly(({ users }, { userId }) => users.unban({ id: userId })),
+      delete: ownerOnly(({ users }, { userId }) => users.delete({ id: userId })),
+      setRole: ownerOnly(({ users }, { userId }) => users.setRole({ id: userId, role: "member" })),
+      createResetLink: ownerOnly(({ users }, { userId }) => users.createResetLink({ id: userId })),
     },
   },
   jobs: {
