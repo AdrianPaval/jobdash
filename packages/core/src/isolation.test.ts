@@ -6,6 +6,7 @@ import {
   listAllJobs,
   makeActor,
   makeCv,
+  makeExternal,
   makePosting,
   newSource,
   runSource,
@@ -31,6 +32,29 @@ const twoOwnersOfCvs = async (world: TestCore) => {
   return [await withCv(), await withCv()] as const;
 };
 
+const idOf = ({ value }: { value: { id: string } }) => value.id;
+/** Two users who saved the same two jobs, in the same order. */
+const twoQueues = async (world: TestCore) => {
+  await runSource(world, newSource(), [makePosting(), makePosting({ title: "Data Analyst" })]);
+  const [first, second] = await listAllJobs(world);
+  const withQueue = async () => {
+    const actor = await makeActor(world);
+    const { applications } = world.core.as(actor);
+    const saved = [];
+    for (const job of [first, second]) {
+      const answer = await applications.save({ jobId: job?.id ?? 0 });
+      if (!answer.ok) throw new Error(answer.error.code);
+      saved.push(idOf(answer));
+    }
+    const order = async () => {
+      const answer = await applications.applyNext();
+      return answer.ok ? answer.value.queue.map(({ id }) => id) : [];
+    };
+    return { actor, applications, saved, order };
+  };
+  return [await withQueue(), await withQueue()] as const;
+};
+
 /** Every method of every facade, called by a user who must not see the data. */
 const CASES: IsolationMap<UserFacades> = {
   account: {
@@ -44,6 +68,53 @@ const CASES: IsolationMap<UserFacades> = {
       await theirs.saveScope({ remote: false, italy: true });
       await mine.saveScope({ remote: true, italy: false });
       expect(await theirs.scope()).toEqual({ ok: true, value: { remote: false, italy: true } });
+    },
+  },
+  applications: {
+    applyNext: async (world) => {
+      const [mine, theirs] = await twoQueues(world);
+      await makeExternal(world, theirs.actor, { externalTitle: "Theirs" });
+      const answer = await mine.applications.applyNext();
+      expect(await mine.order()).toEqual(mine.saved);
+      expect(JSON.stringify(answer)).not.toContain("Theirs");
+    },
+    saved: async (world) => {
+      const [mine, theirs] = await twoQueues(world);
+      const answer = await mine.applications.saved();
+      expect(answer).toMatchObject({ ok: true, value: { count: 2 } });
+      for (const id of theirs.saved) expect(JSON.stringify(answer)).not.toContain(id);
+    },
+    save: async (world) => {
+      const [mine, theirs] = await twoQueues(world);
+      const [job] = await listAllJobs(world);
+      const jobId = job?.id ?? 0;
+      const undo = { sortOrder: 1, savedAt: new Date(0) };
+      await mine.applications.unsave({ id: mine.saved[0] ?? "" });
+      await mine.applications.unsave({ id: mine.saved[1] ?? "" });
+      await mine.applications.save({ jobId, undo });
+      expect(await mine.order()).toHaveLength(1);
+      expect(await theirs.order()).toEqual(theirs.saved);
+    },
+    unsave: async (world) => {
+      const [mine, theirs] = await twoQueues(world);
+      for (const id of theirs.saved)
+        expect(await mine.applications.unsave({ id })).toEqual(NOT_FOUND);
+      expect(await theirs.order()).toEqual(theirs.saved);
+    },
+    reorder: async (world) => {
+      const [mine, theirs] = await twoQueues(world);
+      const backwards = [...theirs.saved].reverse();
+      expect(await mine.applications.reorder({ ids: backwards })).toEqual(NOT_FOUND);
+      await mine.applications.reorder({ ids: [...backwards, ...mine.saved] });
+      expect(await theirs.order()).toEqual(theirs.saved);
+      expect(await mine.order()).toEqual(mine.saved);
+    },
+    resortByMatch: async (world) => {
+      const [mine, theirs] = await twoQueues(world);
+      await makeCv(world, mine.actor, { skills: ["docker"] });
+      const answer = await mine.applications.resortByMatch();
+      expect(answer).toEqual({ ok: true, value: { previous: mine.saved } });
+      expect(await theirs.order()).toEqual(theirs.saved);
     },
   },
   // `cv.test.ts` asks for another user's CV in every role.
