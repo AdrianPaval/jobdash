@@ -15,7 +15,6 @@ export function MakeActive({ id, name, done }: { id: string; name: string; done:
   return (
     <Button
       size="small"
-      aria-label={t("cvs.makeActiveNamed", { name })}
       aria-disabled={isBusy}
       className="phone:min-h-10"
       onClick={() => {
@@ -30,6 +29,7 @@ export function MakeActive({ id, name, done }: { id: string; name: string; done:
       }}
     >
       {t("cvs.makeActive")}
+      <span className="sr-only">: {name}</span>
     </Button>
   );
 }

@@ -130,7 +130,6 @@
     "turnsOnSort": "“Re-sort by match” in Apply next",
     "active": "Active",
     "makeActive": "Make active",
-    "makeActiveNamed": "Make “{name}” active",
     "nowActive": "“{name}” is now your active CV.",
     "noRole": "No target role",
     "skillCount": "{count, plural, =0 {No skills} one {# skill} other {# skills}}",

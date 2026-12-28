@@ -130,7 +130,6 @@
     "turnsOnSort": "“Riordina per corrispondenza” nelle prossime candidature",
     "active": "Attivo",
     "makeActive": "Rendi attivo",
-    "makeActiveNamed": "Rendi attivo “{name}”",
     "nowActive": "Ora il CV attivo è “{name}”.",
     "noRole": "Nessun ruolo target",
     "skillCount": "{count, plural, =0 {Nessuna competenza} one {# competenza} other {# competenze}}",
