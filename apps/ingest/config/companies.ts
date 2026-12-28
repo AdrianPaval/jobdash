@@ -31,4 +31,32 @@ export const companies: Company[] = [
     domain: "datadoghq.com",
     addedAt: "2026-12-27",
   },
+  {
+    ats: "workable",
+    slug: "moneyfarm",
+    name: "Moneyfarm",
+    domain: "moneyfarm.com",
+    addedAt: "2026-12-28",
+  },
+  {
+    ats: "workable",
+    slug: "trustfull-1",
+    name: "Trustfull",
+    domain: "trustfull.com",
+    addedAt: "2026-12-28",
+  },
+  {
+    ats: "workable",
+    slug: "webranking",
+    name: "Webranking",
+    domain: "webranking.com",
+    addedAt: "2026-12-28",
+  },
+  {
+    ats: "recruitee",
+    slug: "miaplatform",
+    name: "Mia-Platform",
+    domain: "mia-platform.eu",
+    addedAt: "2026-12-28",
+  },
 ];

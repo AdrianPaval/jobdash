@@ -1,7 +1,7 @@
 import { Parser } from "htmlparser2";
 import { z } from "zod";
 import type { Adapter } from "../adapter";
-import { boardAdapter } from "../board";
+import { boardAdapter, everyJobNames } from "../board";
 import { categoryOfOpening } from "../board-category";
 import { openToItaly, placesIn } from "../board-place";
 import { NO_SALARY } from "../board-salary";
@@ -66,17 +66,11 @@ const mapItem =
     };
   };
 
-const ownerSchema = z.object({ company_name: z.string() });
-const simple = (name = "") => name.trim().toLowerCase();
-
 export const greenhouse = (company: Company): Adapter =>
   boardAdapter(company, {
     url: `${BOARDS}/${company.slug}/jobs?content=true`,
     itemsOf: (answer) => answerSchema.safeParse(answer).data?.jobs ?? null,
-    areOurs: (items) =>
-      items.every(
-        (item) => simple(ownerSchema.safeParse(item).data?.company_name) === simple(company.name),
-      ),
+    areOurs: (items) => everyJobNames(items, company),
     mapItem: mapItem(company),
     recorded,
   });

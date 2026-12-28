@@ -27,7 +27,7 @@ Columns: **Term** · **Definition** · **Code** (table, column or type) · **IT 
 | Pruning | Removing a description 90 days after its posting closed. | `posting_description` | | archiving |
 | Attribution | The credit and link to a job's sources, computed when displayed. | `core/jobs/attribution.ts` | Fonte: … | |
 | ATS | An applicant tracking system that hosts employers' job boards. | `ats`, `KNOWN_ATS` | | system, platform |
-| ATS board | One employer's public job board on an applicant tracking system (Ashby, Greenhouse, Lever, …). Each board is its own source, keyed `<ats>:<slug>`. ADR 0019. | `source.key`, `source.adapter`, `source.name` | | company feed, career scraper |
+| ATS board | One employer's public job board on an applicant tracking system (Ashby, Greenhouse, Lever, Recruitee, Workable). Each board is its own source, keyed `<ats>:<slug>`. ADR 0019. | `source.key`, `source.adapter`, `source.name` | | company feed, career scraper |
 | Company list | The owner-maintained, versioned config of ATS boards to ingest. | `apps/ingest/config/companies.ts` | | target list, watchlist |
 | Permission record | The provider's written permission, committed to the repo; a source flagged `requiresPermission` can't be enabled without it. | `docs/source-permissions/<source>.md` | | licence (unless a formal licence) |
 | Purge | Deleting every posting, description and raw file of one source, e.g. on licence revocation. Different from pruning. | purge action | | wipe, prune |

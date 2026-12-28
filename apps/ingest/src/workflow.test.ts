@@ -196,7 +196,8 @@ function answerWithBoards({ broken }: { broken?: string } = {}) {
   for (const board of boardsOf(fictionalCompanies)) {
     const slug = board.key.split(":")[1] ?? "";
     network.use(
-      msw.get(new RegExp(`^https://.+/${slug}(/jobs)?$`), ({ request }) => {
+      // The slug ends the path, or starts the host.
+      msw.get(new RegExp(`^https://(.+/${slug}(/jobs)?$|${slug}\\.)`), ({ request }) => {
         const { hostname } = new URL(request.url);
         asked.push(`${hostname} ${slug}`);
         return slug === broken
@@ -250,6 +251,8 @@ test("one broken board fails alone, and the next one of its system waits for it"
       "ashby:mosaico": { status: "ok", fetched: 2, new: 1, updated: 0, invalid: 0 },
       "greenhouse:fiordo": { status: "ok", fetched: 5, new: 2, updated: 0, invalid: 0 },
       "lever:cantiere-nove": { status: "ok", fetched: 5, new: 3, updated: 0, invalid: 0 },
+      "recruitee:pontile-studio": { status: "ok", fetched: 4, new: 2, updated: 0, invalid: 0 },
+      "workable:altopiano": { status: "ok", fetched: 4, new: 2, updated: 0, invalid: 0 },
     },
   });
   const asksOf = (host: string) => asked.filter((ask) => ask.startsWith(host));
@@ -261,7 +264,7 @@ test("one broken board fails alone, and the next one of its system waits for it"
   expect(asksOf("api.eu.lever.co")).toEqual(["api.eu.lever.co cantiere-nove"]);
   // A second run on the same day leaves the companies alone.
   expect(await run(byHand)).toMatchObject({ status: "nothing_read" });
-  expect(asked).toHaveLength(7);
+  expect(asked).toHaveLength(9);
 });
 
 test("a board that now belongs to another company is asked for once a day", async () => {
@@ -308,7 +311,14 @@ test("outside production a run reads the companies that don't exist", () => {
   companies.push(...realCompanies);
   const keys = (appEnv: "production" | "preview" | "local") =>
     sourcesIn(appEnv).flatMap(({ key, board }) => (board ? [key] : []));
-  const fictional = ["ashby:velaria", "ashby:mosaico", "greenhouse:fiordo", "lever:cantiere-nove"];
+  const fictional = [
+    "ashby:velaria",
+    "ashby:mosaico",
+    "greenhouse:fiordo",
+    "lever:cantiere-nove",
+    "recruitee:pontile-studio",
+    "workable:altopiano",
+  ];
   expect(keys("preview")).toEqual(fictional);
   expect(keys("local")).toEqual(fictional);
   expect(keys("production")).toEqual(realCompanies.map(({ ats, slug }) => `${ats}:${slug}`));

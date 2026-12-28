@@ -527,7 +527,7 @@ A plain semantic `<table>`: the database sorts and pages, so there is no table l
 - a Meta line with the last run and how it went ("Last read: 27 Dec 2026, 04:17 · complete"), "Not read yet", or, for a source that is switched off, "No longer read. Its jobs close when they expire, or after 60 days.";
 - open jobs, then what the last run read, added and closed, as label over value: four in a row, two by two on phone.
 
-The sites that host companies' own boards (Ashby, Greenhouse, Lever) come after the others, one entry each, once they have a board: the name as above, "Hosts the job boards of these companies:", then each company between Faint Ruling hairlines, with its name at weight 600, the same Meta line and the same four numbers.
+The sites that host companies' own boards (Ashby, Greenhouse, Lever, Recruitee, Workable) come after the others, one entry each, once they have a board: the name as above, "Hosts the job boards of these companies:", then each company between Faint Ruling hairlines, with its name at weight 600, the same Meta line and the same four numbers.
 
 ### Runs on the owner's page
 Under the button that starts a run, the last 14 runs of each source, to read only (2026-12-27). A table for each source on a white sheet: started (with "Daily · 95 sec" or "By hand · 95 sec" below it: what started it, and how long it took), result, and the counts right-aligned. A result that isn't OK is bold, with our code for the problem below it ("http_503"). On phone each run is a list entry, with its counts in one Meta line.

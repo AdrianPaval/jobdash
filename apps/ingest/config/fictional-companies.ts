@@ -34,4 +34,18 @@ export const fictionalCompanies: Company[] = [
     domain: "cantierenove.example",
     addedAt: "2026-06-15",
   },
+  {
+    ats: "recruitee",
+    slug: "pontile-studio",
+    name: "Pontile Studio",
+    domain: "pontilestudio.example",
+    addedAt: "2026-06-15",
+  },
+  {
+    ats: "workable",
+    slug: "altopiano",
+    name: "Altopiano",
+    domain: "altopiano.example",
+    addedAt: "2026-06-15",
+  },
 ];

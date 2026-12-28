@@ -111,7 +111,7 @@ test("jobs from companies' own boards and the Italian feed are found with Italy 
   await expect(async () => {
     await page.getByRole("button", { name: ingest.start }).press("Enter");
     await page.goto("/admin");
-    await expect(page.locator("summary")).toHaveCount(4, { timeout: 1_000 });
+    await expect(page.locator("summary")).toHaveCount(6, { timeout: 1_000 });
   }).toPass({ timeout: 30_000, intervals: [2_000] });
 
   // One line for each board, which opens to its runs.
@@ -136,6 +136,12 @@ test("jobs from companies' own boards and the Italian feed are found with Italy 
     "href",
     /^https:\/\/jobs\.ashby\.example\/velaria\//,
   );
+  await expect(
+    page.getByRole("link", { name: /^Pontile Studio · via Recruitee/ }).first(),
+  ).toHaveAttribute("href", /^https:\/\/pontile-studio\.recruitee\.example\/o\//);
+  await expect(
+    page.getByRole("link", { name: /^Altopiano · via Workable/ }).first(),
+  ).toHaveAttribute("href", /^https:\/\/apply\.workable\.example\/j\//);
   const italian = page.getByRole("row").filter({ hasText: "Sviluppatore Lanterne Harbour" });
   await expect(italian.getByRole("link", { name: /^iProgrammatori\.it/ })).toHaveAttribute(
     "href",
