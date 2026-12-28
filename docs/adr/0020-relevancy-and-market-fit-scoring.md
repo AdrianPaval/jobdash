@@ -68,7 +68,7 @@ Decided in [Decide relevancy and market-fit scoring](../planning/issues/14-relev
   - A request reads at most a few hundred rows and computes the score in TypeScript. Nothing is stored per CV.
 
 ### Explanation in the UI (EN/IT)
-- **Job detail panel:** "Matches 4 of 5 required · 2 of 6 preferred" above the ✓/✗ chips, with ⚠ years hints and a "How is this calculated?" popover listing the weights. Apply next rows show the same one-line reason.
+- **Job detail panel:** "Matches 4 of 5 required · 2 of 6 preferred" above the ✓/✗ chips, with ⚠ years hints and a "How is this calculated?" popover listing the weights. Apply next rows show the same one-line reason. "Re-sort by match" keeps the current order between equal scores.
   - *Until [#13](https://github.com/AdrianPaval/jobdash/issues/13) finds out which skills are required (2026-12-28):* the line is "Matches 3 of 6 skills", without red chips or years hints. The weights fold out in place, in a `<details>` and not a popover.
 - **CV page:** a market-fit card ("Frontend Developer · Remote · 214 jobs · last 90 days"), the ranked gap list with demand shares, and the covered list. The scope can be switched.
 - **About page:** a bilingual "How scoring works" section describing this formula. It doubles as portfolio material.

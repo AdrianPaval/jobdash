@@ -2,7 +2,7 @@
 
 All business rules and queries, one folder per feature. Apps build it once per request with `createCore({ db, files, clock, ids })`:
 
-- `core.as(actor)` gives a signed-in user's facades, which check capabilities and read only that user's data. So far: `jobs.search()` and `jobs.detail()`, `account.scope()` and `account.saveScope()`, `cv` with `list`, `get`, `create`, `update`, `delete` and `setActive`, and `skills.options()`, what a CV can name.
+- `core.as(actor)` gives a signed-in user's facades, which check capabilities and read only that user's data. So far: `jobs.search()` and `jobs.detail()`, `account.scope()` and `account.saveScope()`, `cv` with `list`, `get`, `create`, `update`, `delete` and `setActive`, `skills.options()`, what a CV can name, and `applications` with `applyNext`, `saved`, `save`, `unsave`, `reorder` and `resortByMatch`.
 - `core.system()` is for the ingest Worker, scripts and the health check. `ingest` holds a run's steps, and each may be repeated safely. The last of them reads the skills, the role and the level of new and changed jobs with a dictionary (`src/skills`).
 
 `pnpm skills:eval` scores that dictionary against `src/skills/fixtures`: 100 rewritten postings, whose skill wording is real and whose other text is fictional.

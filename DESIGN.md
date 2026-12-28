@@ -481,7 +481,7 @@ Corners are small and practical, and they scale with an element's size. Meter se
 ### Buttons
 Buttons are firm and plain: a weight-700 label, a 6px radius and no shadow.
 - **Shape:** 6px radius, 8px × 14px padding, a 16–18px Lucide icon at a 7px gap.
-- **Next (Save to Apply next):** Postal Yellow fill and border with Near Black text. Hover darkens it slightly (brightness .96). Once saved, it becomes a secondary button reading "Saved · Apply next #n", which unsaves on press.
+- **Next (Save to Apply next):** Postal Yellow fill and border with Near Black text. Hover darkens it slightly (brightness .96). Once saved, it becomes a secondary button reading "Saved · Apply next #n", which unsaves on press. In a row of Search the button is a plain 38px one with a bookmark, because 25 yellow buttons would leave no next action. The postmark then takes its place, and unsaves on press (2026-12-28).
 - **Ink (Sign in, New CV, Download PDF):** the main action where yellow isn't allowed. Postal Ink Blue fill and border with white text, and Raised Ink on hover. In dark, the pale blue of the postmark (#A9BEF2) with night-rail text, because the rail's own navy disappears on a dark sheet.
 - **Secondary (Open posting, Re-sort by match):** Sheet White with a Ruling border and Letter Ink text. Hover fills it with Hover Wash.
 - **Small (Apply in a job row):** 4px × 8px padding, weight 600.
@@ -547,12 +547,13 @@ A static aside at ≥1024px (360px wide, 400px from 1280px), which says "Pick a 
 **How the match is explained** (2026-12-28): under the figure, "Matches 3 of 6 skills" (from issue #13 on "4 of 5 required · 2 of 6 preferred"), then "How is this calculated?", which folds out in place with the weights. A native `<details>`, not a popover: it works by keyboard and in the phone's sheet with nothing on top of it.
 
 ### Apply next list
-Saved jobs as an ordered list of 8px-radius sheets on a 44px | fluid | match | postmark | arrows grid. The position number is set in Titillium 26px, Franking Grey except at the head, which is Letter Ink and carries the yellow "next" tag. On phone, the postmark and match columns hide and the arrows sit side by side at 40×40px.
+Saved jobs as an ordered list of 8px-radius sheets on a 44px | fluid | match | postmark | arrows grid. The position number is set in Titillium 26px, Franking Grey except at the head, which is Letter Ink and carries the yellow "next" tag. On phone, the postmark and match columns hide and the arrows sit side by side at 40×40px. Each row names its sources, as in Search. The last line is the reason, "Matches 3 of 6 skills"; on phone it begins with the match, "53% · Matches 3 of 6 skills" (2026-12-28).
 
 - **Row actions:** "Mark as sent" (small, secondary, never yellow) and a "…" menu with Open posting, Notes and next step (when the job has either), Edit details (external jobs) and Remove. On phone they share a line with the arrows.
 - **External rows:** the "External" tag, "—" for the match, no chips, and a postmark like any saved job.
 - **"No longer listed" group:** under the queue, a 17px heading with its count and one Meta line. Rows are flat on the ground with a dashed Franking Grey border and no number, match, postmark or arrows. Mark as sent and Remove are both visible.
-- **After a row leaves,** focus goes to the next row and the toast offers Undo.
+- **After a row leaves,** focus goes to the next row and the toast offers Undo. An external row asks first and has no Undo.
+- **Until issue #28** no row has "Mark as sent".
 
 ### Tracking strip
 How a sent application's history looks, in the list, on its page and in the detail panel. Decided in [Prototype the Applications page](docs/planning/issues/33-prototype-applications-page.md).
@@ -588,7 +589,7 @@ The same flat 460px dialogs as the CV ones. Confirm buttons are Ink.
 
 ### Postmark (signature)
 An authored SVG component in stamp ink, rotated -12°, with `role="img"` and a label ("Saved 23 DEC, #1"). It comes in three sizes:
-- **Row** (38px): a single ring holding the Apply next number only.
+- **Row** (38px): a single ring holding the Apply next number only, 18px and smaller from three digits on.
 - **Card** (64px) and **panel** (72px): a double ring with SAVED, the day and month, "N° n" and three cancel waves.
 
 When a job is saved, the postmark stamps in once over 260ms, settling from 1.35× scale and 8° of rotation. Reduced motion turns the animation off. The postmark appears only on saved jobs.
@@ -855,11 +856,10 @@ A CV whose saved content still fails validation after upgrading ("R2 · Readable
 ## Known follow-ups
 
 None of these block the production build.
-- The "N°" label in the 38px row postmark renders at about 5px. Consider making the row postmark number-only.
 - On phone, Apply next rows wrap their metadata to two or three lines.
 - At 1024px in Italian, the plane's language rows overflow by about 30px (found in the AI features prototype; from the CV builder). Let the CEFR Select shrink or wrap.
 - The contact and location fields on the CV page are under the 24px target size. Give them more height or spacing.
-- The Apply next nav item's accessible name must be "Apply next, 5" and match its visible text (WCAG 2.5.3). Build it from the visible label, a screen-reader-only comma and the badge, not an `aria-label`, and hide the label visually on the icon rail.
+- The Apply next nav item's accessible name must be "Apply next, 5" and match its visible text (WCAG 2.5.3). Built on 2026-12-28 as one screen-reader-only text beside the label and the badge, which are both `aria-hidden`: in a flex row browsers put a space before a comma of its own.
 - Native date fields follow the browser's language, not the app's. If that looks wrong in Italian, use a shadcn date picker.
 - On phone, a quick typo fix in a CV's text needs a tablet or computer (decided in the CV builder prototype). Skills and settings can be edited there. Revisit if real use asks for it.
 - Ideas from the review that could raise the ceiling: a registration label, Apply next set as a receipt ledger, and postmark text set along the ring.

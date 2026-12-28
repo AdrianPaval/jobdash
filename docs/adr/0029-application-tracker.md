@@ -237,4 +237,9 @@ The delete copy drops "and the copy of the CV you sent" when no CV was recorded.
 - **P1's Apply next** ships its "…" menu with Open posting and Remove; "Mark as sent" joins in P3.
 - The seed's date rules need the injected clock (0022).
 - `/privacy` gains the notes line when the tracker ships (P3).
+- **Built in [#12](https://github.com/AdrianPaval/jobdash/issues/12) (2026-12-28):** the table without the two snapshot columns (0018), `applyNext`, `reorder`, `resortByMatch`, `save`, `unsave`, and `saved`, which gives the nav count and each saved job's position in one read per request.
+  - `reorder` takes the listed ids only. They share out the `sort_order` values they already hold, so a closed or sent job keeps its own. A re-sort's Undo is a `reorder` with the order from before.
+  - The caps are constants in `core/applications/limits.ts`, until the owner has a page to change them (#13), like the CV caps (0026).
+  - The Undo of an unsave may save a job that has closed since. A plain save may not.
+  - Every external row asks before it is removed, because nothing else has a copy of it.
 - **To verify in [#28](https://github.com/AdrianPaval/jobdash/issues/28):** the never-saved "Mark as sent" batch on D1: a refused cap writes no application, snapshot or event, and an accepted one writes all three (it extends 0026's batch checks; fallback: check the cap first and accept a small overshoot on a race).
