@@ -32,7 +32,32 @@
     "qrCode": "Codice QR con la chiave",
     "keyTitle": "1. Aggiungi l’account",
     "codesTitle": "2. Salva i codici di riserva",
-    "codeTitle": "3. Inserisci il codice"
+    "codeTitle": "3. Inserisci il codice",
+    "gitHub": "Continua con GitHub",
+    "or": "oppure",
+    "inviteTitle": "Entra con un invito",
+    "inviteIntro": "Inserisci il codice che hai ricevuto. Se hai un link, ti basta aprirlo.",
+    "inviteCode": "Codice invito",
+    "checking": "Controllo dell’invito…",
+    "invalidInvite": "Questo invito non è valido. Potrebbe essere scaduto o già usato. Chiedine uno nuovo.",
+    "alreadySignedIn": "Hai già effettuato l’accesso.",
+    "goToApp": "Vai all’app",
+    "signUpTitle": "Crea il tuo account",
+    "signUpIntro": "Il tuo invito è valido. Scegli come vuoi accedere d’ora in poi.",
+    "createAccount": "Crea account",
+    "newPassword": "Nuova password",
+    "passwordHelp": "Almeno 8 caratteri.",
+    "badPassword": "Scegli una password da 8 a 128 caratteri.",
+    "emailTaken": "Questa email ha già un account. Accedi, oppure usane un’altra.",
+    "emailMismatch": "Questo invito è per un altro indirizzo email.",
+    "otherCode": "Inserisci un altro codice",
+    "noAccount": "Nessun account usa quel profilo GitHub. Per entrare ti serve un invito.",
+    "gitHubFailed": "L’accesso con GitHub non è riuscito. Riprova, oppure usa la password.",
+    "resetTitle": "Scegli una nuova password",
+    "resetIntro": "Verrai disconnesso ovunque, poi potrai accedere con la nuova password.",
+    "savePassword": "Salva password",
+    "badLink": "Questo link non è valido. Ognuno funziona una volta, per un’ora. Chiedine uno nuovo.",
+    "resetDone": "La password è stata cambiata."
   },
   "shell": {
     "skipToContent": "Vai al contenuto",
@@ -258,7 +283,22 @@
     }
   },
   "admin": {
-    "title": "Pagine del proprietario"
+    "title": "Pagine del proprietario",
+    "pages": "Pagine del proprietario",
+    "runs": "Esecuzioni",
+    "invites": "Inviti",
+    "users": "Utenti",
+    "copy": "Copia",
+    "copied": "Copiato",
+    "copyFailed": "La copia non è riuscita. Seleziona il testo e copialo.",
+    "role": {
+      "user": "Ospite",
+      "member": "Membro"
+    },
+    "language": {
+      "en": "Inglese",
+      "it": "Italiano"
+    }
   },
   "notFound": {
     "title": "Pagina non trovata",
@@ -313,5 +353,59 @@
       "degraded": "Incompleto",
       "failed": "Non riuscito"
     }
+  },
+  "invites": {
+    "new": "Nuovo invito",
+    "about": "Ricevi un link da inoltrare tu. Permette di creare un account, mai da proprietario.",
+    "role": "Ruolo",
+    "language": "Lingua",
+    "days": "Valido per",
+    "dayCount": "{days, plural, one {# giorno} other {# giorni}}",
+    "maxUses": "Quante persone",
+    "email": "Solo per questa email (facoltativo)",
+    "emailHelp": "Con un’email, l’invito vale per una persona.",
+    "create": "Crea invito",
+    "ready": "Il tuo invito è pronto",
+    "once": "Copialo adesso. Non verrà più mostrato.",
+    "link": "Link di invito",
+    "code": "Oppure il codice, da leggere a voce",
+    "list": "Tutti gli inviti",
+    "none": "Ancora nessun invito.",
+    "uses": "{uses, number} di {maxUses, number} usati",
+    "created": "Creato il {date}",
+    "expires": "Scade il {date}",
+    "expired": "Scaduto il {date}",
+    "revoke": "Revoca",
+    "revokeWhich": "Revoca l’invito creato il {date}",
+    "revoked": "Invito revocato.",
+    "status": {
+      "active": "Attivo",
+      "used_up": "Esaurito",
+      "expired": "Scaduto",
+      "revoked": "Revocato"
+    }
+  },
+  "users": {
+    "about": "Tutti gli iscritti. Non vedi mai i loro CV o le loro candidature.",
+    "none": "Non si è ancora iscritto nessuno.",
+    "joined": "Iscritto il {date}",
+    "lastActive": "Ultima attività {date}",
+    "neverActive": "Ancora nessuna attività",
+    "invite": "Invito creato il {date}",
+    "banned": "Bloccato",
+    "makeMember": "Rendi membro",
+    "makeGuest": "Rendi ospite",
+    "roleChanged": "Ruolo cambiato.",
+    "ban": "Blocca",
+    "unban": "Sblocca",
+    "isBanned": "Bloccato e disconnesso ovunque.",
+    "isUnbanned": "Il blocco è stato tolto.",
+    "resetLink": "Link di reimpostazione",
+    "resetReady": "Inoltra tu questo link. Funziona una volta, per un’ora, e non verrà più mostrato.",
+    "delete": "Elimina",
+    "actionsFor": "Azioni per {email}",
+    "deleteTitle": "Eliminare questo account?",
+    "deleteText": "{email} e tutto ciò che contiene l’account spariranno per sempre.",
+    "cancel": "Annulla"
   }
 }

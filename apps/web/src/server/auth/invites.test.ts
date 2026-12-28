@@ -145,6 +145,14 @@ test("a weak password or a taken email costs no use, and the visitor can try aga
   expect((await signUp(visitor, "new@example.com")).status).toBe(200);
 });
 
+test("our own pages can ask whether a visitor has a ticket, and browsers can't", async () => {
+  const { visitor } = await invited();
+  const ask = (headers: Headers) => app.auth.api.hasInviteTicket({ headers });
+  expect(await ask(visitor.headers())).toEqual({ isValid: true });
+  expect(await ask(browser(app).headers())).toEqual({ isValid: false });
+  expect((await visitor.get("/invite/ticket")).status).toBe(404);
+});
+
 test("a ticket works for one account", async () => {
   const { visitor } = await invited({ maxUses: 5 });
   await signUp(visitor, "first@example.com");
