@@ -32,10 +32,8 @@ export default async function ApplyNextPage() {
     getMessages(),
   ]);
   if (!list.ok || !saved) notFound();
-  const { queue, gone, cv } = list.value;
+  const { waiting, gone, cv } = list.value;
   const noCv = whyNoMatch(cv, mine?.cvs.length ?? 0);
-  const { cap } = saved;
-  const capText = t(actor.role === "user" ? "applyNext.capDemo" : "applyNext.cap", { cap });
   return (
     <NextIntlClientProvider messages={{ applyNext, jobs, errors }}>
       <PageHeader title={t("shell.applyNext")} />
@@ -51,19 +49,19 @@ export default async function ApplyNextPage() {
         </p>
       )}
       <div className="max-w-[1040px]">
-        {queue.length > 0 && (
+        {waiting.length > 0 && (
           <p className="mb-3 text-mute">
             {t("applyNext.hint")} {getEnv().APP_ENV !== "production" && <DemoLabel />}
           </p>
         )}
-        {queue.length === 0 && (
+        {waiting.length === 0 && (
           <div className="mb-6">
             <EmptyState title={t("applyNext.emptyTitle")} text={t("applyNext.empty")} />
           </div>
         )}
         {/* Always there: it puts the focus back after the last job is removed. */}
-        <SavingLimits capText={capText}>
-          <ApplyNextList queue={queue} gone={gone} noCv={noCv} />
+        <SavingLimits cap={saved.cap} isDemo={actor.role === "user"}>
+          <ApplyNextList waiting={waiting} gone={gone} noCv={noCv} />
         </SavingLimits>
       </div>
     </NextIntlClientProvider>

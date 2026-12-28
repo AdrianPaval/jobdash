@@ -1,4 +1,4 @@
-import type { JobRow, QueueRow } from "@jobdash/core";
+import type { JobRow, ApplyNextRow } from "@jobdash/core";
 import axe from "axe-core";
 import { NextIntlClientProvider } from "next-intl";
 import { startTransition, use, useState } from "react";
@@ -37,7 +37,7 @@ const job = (id: number, title: string, percent: number | null): JobRow => ({
   match: { percent, have: 3, of: 6 },
 });
 const savedAt = new Date("2026-12-23T09:00:00Z");
-const saved = (id: string, one: JobRow, closedAt: Date | null = null): QueueRow => ({
+const saved = (id: string, one: JobRow, closedAt: Date | null = null): ApplyNextRow => ({
   id,
   savedAt,
   closedAt,
@@ -46,7 +46,7 @@ const saved = (id: string, one: JobRow, closedAt: Date | null = null): QueueRow 
 });
 const A = saved("a", job(1, "Beekeeper", 53));
 const B = saved("b", job(2, "Toolmaker", null));
-const C: QueueRow = {
+const C: ApplyNextRow = {
   id: "c",
   savedAt,
   closedAt: null,
@@ -55,14 +55,14 @@ const C: QueueRow = {
 };
 const GONE = saved("d", job(4, "Analyst", 80), new Date("2026-12-12T12:00:00Z"));
 
-/** The page around the list, which reads the queue again when it is asked to refresh. */
+/** The page around the list, which reads the list again when it is asked to refresh. */
 function Page({
   rows,
   gone = [],
   noCv = null,
 }: {
-  rows: QueueRow[];
-  gone?: QueueRow[];
+  rows: ApplyNextRow[];
+  gone?: ApplyNextRow[];
   noCv?: NoCv | null;
 }) {
   const [answer, setAnswer] = useState<string[] | Promise<string[]>>(
@@ -76,7 +76,8 @@ function Page({
     });
   });
   const { applyNext, jobs, errors } = en;
-  const of = (group: QueueRow[]) => ids.flatMap((id) => group.find((row) => row.id === id) ?? []);
+  const of = (group: ApplyNextRow[]) =>
+    ids.flatMap((id) => group.find((row) => row.id === id) ?? []);
   return (
     <NextIntlClientProvider
       locale="en"
@@ -84,8 +85,8 @@ function Page({
       timeZone="Europe/Rome"
     >
       <ToastProvider dismiss="Dismiss">
-        <SavingLimits capText="Full">
-          <ApplyNextList queue={of(rows)} gone={of(gone)} noCv={noCv} />
+        <SavingLimits cap={100} isDemo={false}>
+          <ApplyNextList waiting={of(rows)} gone={of(gone)} noCv={noCv} />
         </SavingLimits>
       </ToastProvider>
     </NextIntlClientProvider>
@@ -139,6 +140,19 @@ test("a job moves by keyboard, says where it went, and keeps the focus on its ar
   await expect.element(arrow).toHaveFocus();
   await userEvent.keyboard("{Enter}");
   expect(server.reorderJobs.mock.calls).toEqual([[{ ids: ["c", "b"] }], [{ ids: ["c", "a"] }]]);
+});
+
+test("two moves to the same place are both announced, and Move down keeps the focus", async () => {
+  await render(<Page rows={[A, B, C]} />);
+  const says = announced("Moved to position 2 of 3.");
+  await button("Move down: Beekeeper").click();
+  await expect.element(says).toBeInTheDocument();
+  await expect.element(button("Move down: Beekeeper")).toHaveFocus();
+  const first = page.getByText("Moved to position 2 of 3.").element();
+  await button("Move down: Toolmaker").click();
+  await expect.poll(items).toEqual(["a", "b", "c"]);
+  await expect.element(says).toBeInTheDocument();
+  expect(first.isConnected, "the old words made room for new ones").toBe(false);
 });
 
 test("an order that wasn't kept goes back, and says so", async () => {
@@ -218,6 +232,7 @@ test("an external job asks before it goes, because it can't come back", async ()
   await dialog.getByRole("button", { name: "Yes, remove" }).click();
   await expect.poll(items).toEqual(["a"]);
   await expect.element(announced(en.applyNext.removed)).toBeVisible();
+  await expect.poll(() => document.activeElement?.getAttribute("data-saved")).toBe("a");
   await expect.element(button("Undo")).not.toBeInTheDocument();
 });
 

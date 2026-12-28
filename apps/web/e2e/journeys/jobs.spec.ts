@@ -35,6 +35,9 @@ test("a reader opens the source of a job and applies, by keyboard and on a phone
   await expect(apply).toHaveAttribute("href", newest.applyUrl);
   await source.focus();
   await page.keyboard.press("Tab");
+  const save = messages.applyNext.saveJob.replace("{title}", newest.title);
+  await expect(row.getByRole("button", { name: save })).toBeFocused();
+  await page.keyboard.press("Tab");
   await expect(apply).toBeFocused();
 
   await expectAccessible(page);

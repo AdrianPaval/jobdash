@@ -1,6 +1,6 @@
 "use client";
 
-import type { QueueRow } from "@jobdash/core";
+import type { ApplyNextRow } from "@jobdash/core";
 import { ArrowDownWideNarrow, ChevronDown, ChevronUp, ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -31,24 +31,24 @@ import { Postmark } from "./postmark";
 import { useSaving } from "./saving";
 
 type Props = {
-  queue: QueueRow[];
-  gone: QueueRow[];
+  waiting: ApplyNextRow[];
+  gone: ApplyNextRow[];
   /** Why nothing is matched, if nothing is. */
   noCv: NoCv | null;
 };
-type Job = NonNullable<QueueRow["job"]>;
+type Job = NonNullable<ApplyNextRow["job"]>;
 
-const titleOf = ({ job, external }: QueueRow) => (job ?? external).title;
+const titleOf = ({ job, external }: ApplyNextRow) => (job ?? external).title;
 
 /** The saved jobs in the user's order, and under them the ones that are no longer listed. */
-export function ApplyNextList({ queue, gone, noCv }: Props) {
+export function ApplyNextList({ waiting, gone, noCv }: Props) {
   const t = useTranslations();
   const router = useRouter();
   const showToast = useToast();
   const { remove } = useSaving();
   const [, start] = useTransition();
-  const [ids, showIds] = useOptimistic(queue.map(({ id }) => id));
-  const [moved, setMoved] = useState("");
+  const [ids, showIds] = useOptimistic(waiting.map(({ id }) => id));
+  const [moved, setMoved] = useState({ times: 0, text: "" });
   const all = useRef<HTMLDivElement>(null);
   const resortButton = useRef<HTMLButtonElement>(null);
 
@@ -59,9 +59,9 @@ export function ApplyNextList({ queue, gone, noCv }: Props) {
     const row = all.current?.querySelector<HTMLElement>(`[data-saved="${focusNext.current}"]`);
     focusNext.current = null;
     (row ?? all.current)?.focus();
-  }, [queue, gone]);
+  }, [waiting, gone]);
 
-  const byId = new Map(queue.map((row) => [row.id, row]));
+  const byId = new Map(waiting.map((row) => [row.id, row]));
   const rows = ids.flatMap((id) => byId.get(id) ?? []);
 
   const reorder = async (order: string[]) => {
@@ -77,7 +77,8 @@ export function ApplyNextList({ queue, gone, noCv }: Props) {
     const order = [...ids];
     order[from] = other;
     order[from + by] = id;
-    setMoved(t("applyNext.moved", { position: from + by + 1, count: ids.length }));
+    const text = t("applyNext.moved", { position: from + by + 1, count: ids.length });
+    setMoved(({ times }) => ({ times: times + 1, text }));
     start(async () => {
       showIds(order);
       await reorder(by === 1 ? [other, id] : [id, other]);
@@ -103,7 +104,7 @@ export function ApplyNextList({ queue, gone, noCv }: Props) {
       });
     });
   };
-  const removeFrom = (group: QueueRow[]) => async (id: string) => {
+  const removeFrom = (group: ApplyNextRow[]) => async (id: string) => {
     const at = group.findIndex((row) => row.id === id);
     focusNext.current = (group[at + 1] ?? group[at - 1])?.id ?? "";
     const isGone = await remove(id, (newId) => {
@@ -114,18 +115,19 @@ export function ApplyNextList({ queue, gone, noCv }: Props) {
 
   return (
     <div ref={all} tabIndex={-1} className="outline-none">
-      {queue.length > 1 && (
+      {waiting.length > 1 && (
         <div className="mb-3.5">
           <Resort ref={resortButton} noCv={noCv} onClick={resort} />
         </div>
       )}
       <p role="status" className="sr-only">
-        {moved}
+        {/* A new element each time, or a second move to the same place would not be read out. */}
+        <span key={moved.times}>{moved.text}</span>
       </p>
       {rows.length > 0 && (
         <ol className="flex flex-col gap-2">
           {rows.map((row, index) => (
-            <QueueItem
+            <WaitingItem
               key={row.id}
               row={row}
               position={index + 1}
@@ -193,7 +195,7 @@ function Resort({ noCv, onClick, ref }: ResortProps) {
 }
 
 type ItemProps = {
-  row: QueueRow;
+  row: ApplyNextRow;
   position: number;
   isLast: boolean;
   noCv: NoCv | null;
@@ -203,7 +205,7 @@ type ItemProps = {
 
 const ROW = "scroll-my-3 focus-visible:-outline-offset-2";
 
-function QueueItem({ row, position, isLast, noCv, onMove, onRemove }: ItemProps) {
+function WaitingItem({ row, position, isLast, noCv, onMove, onRemove }: ItemProps) {
   const t = useTranslations("applyNext");
   const tJobs = useTranslations("jobs");
   const { id, job, external } = row;
@@ -224,9 +226,12 @@ function QueueItem({ row, position, isLast, noCv, onMove, onRemove }: ItemProps)
       <div className="min-w-0">
         <RowTitle row={row}>
           {isFirst && (
-            <span className="ml-1.5 inline-block rounded-tag bg-postal-yellow px-1.5 align-[1px] text-tag font-bold text-on-yellow">
-              {t("next")}
-            </span>
+            <>
+              {" "}
+              <span className="inline-block rounded-tag bg-postal-yellow px-1.5 align-[1px] text-tag font-bold text-on-yellow">
+                {t("next")}
+              </span>
+            </>
           )}
         </RowTitle>
         <RowFacts row={row} />
@@ -316,7 +321,7 @@ function GoneItem({ row, onRemove }: Pick<ItemProps, "row" | "onRemove">) {
 }
 
 /** One of our jobs opens in Search, also when it has closed. */
-function RowTitle({ row, children }: { row: QueueRow; children?: ReactNode }) {
+function RowTitle({ row, children }: { row: ApplyNextRow; children?: ReactNode }) {
   const t = useTranslations("applyNext");
   return (
     <p className="text-row-title font-bold break-words">
@@ -337,7 +342,7 @@ function RowTitle({ row, children }: { row: QueueRow; children?: ReactNode }) {
   );
 }
 
-function RowFacts({ row: { job, external } }: { row: QueueRow }) {
+function RowFacts({ row: { job, external } }: { row: ApplyNextRow }) {
   if (job) return <JobFacts job={job} />;
   return <p className="text-meta break-words text-mute">{external.company}</p>;
 }
@@ -393,10 +398,8 @@ function Remove({ row, onRemove, children }: RemoveProps) {
   const [isBusy, start] = useTransition();
   const remove = () => {
     if (isBusy) return;
-    start(async () => {
-      setIsOpen(false);
-      await onRemove(row.id);
-    });
+    setIsOpen(false);
+    start(() => onRemove(row.id));
   };
   return (
     <>

@@ -34,10 +34,10 @@ const twoOwnersOfCvs = async (world: TestCore) => {
 
 const idOf = ({ value }: { value: { id: string } }) => value.id;
 /** Two users who saved the same two jobs, in the same order. */
-const twoQueues = async (world: TestCore) => {
+const twoLists = async (world: TestCore) => {
   await runSource(world, newSource(), [makePosting(), makePosting({ title: "Data Analyst" })]);
   const [first, second] = await listAllJobs(world);
-  const withQueue = async () => {
+  const withList = async () => {
     const actor = await makeActor(world);
     const { applications } = world.core.as(actor);
     const saved = [];
@@ -48,11 +48,11 @@ const twoQueues = async (world: TestCore) => {
     }
     const order = async () => {
       const answer = await applications.applyNext();
-      return answer.ok ? answer.value.queue.map(({ id }) => id) : [];
+      return answer.ok ? answer.value.waiting.map(({ id }) => id) : [];
     };
     return { actor, applications, saved, order };
   };
-  return [await withQueue(), await withQueue()] as const;
+  return [await withList(), await withList()] as const;
 };
 
 /** Every method of every facade, called by a user who must not see the data. */
@@ -72,20 +72,20 @@ const CASES: IsolationMap<UserFacades> = {
   },
   applications: {
     applyNext: async (world) => {
-      const [mine, theirs] = await twoQueues(world);
+      const [mine, theirs] = await twoLists(world);
       await makeExternal(world, theirs.actor, { externalTitle: "Theirs" });
       const answer = await mine.applications.applyNext();
       expect(await mine.order()).toEqual(mine.saved);
       expect(JSON.stringify(answer)).not.toContain("Theirs");
     },
     saved: async (world) => {
-      const [mine, theirs] = await twoQueues(world);
+      const [mine, theirs] = await twoLists(world);
       const answer = await mine.applications.saved();
       expect(answer).toMatchObject({ ok: true, value: { count: 2 } });
       for (const id of theirs.saved) expect(JSON.stringify(answer)).not.toContain(id);
     },
     save: async (world) => {
-      const [mine, theirs] = await twoQueues(world);
+      const [mine, theirs] = await twoLists(world);
       const [job] = await listAllJobs(world);
       const jobId = job?.id ?? 0;
       const undo = { sortOrder: 1, savedAt: new Date(0) };
@@ -96,13 +96,13 @@ const CASES: IsolationMap<UserFacades> = {
       expect(await theirs.order()).toEqual(theirs.saved);
     },
     unsave: async (world) => {
-      const [mine, theirs] = await twoQueues(world);
+      const [mine, theirs] = await twoLists(world);
       for (const id of theirs.saved)
         expect(await mine.applications.unsave({ id })).toEqual(NOT_FOUND);
       expect(await theirs.order()).toEqual(theirs.saved);
     },
     reorder: async (world) => {
-      const [mine, theirs] = await twoQueues(world);
+      const [mine, theirs] = await twoLists(world);
       const backwards = [...theirs.saved].reverse();
       expect(await mine.applications.reorder({ ids: backwards })).toEqual(NOT_FOUND);
       await mine.applications.reorder({ ids: [...backwards, ...mine.saved] });
@@ -110,7 +110,7 @@ const CASES: IsolationMap<UserFacades> = {
       expect(await mine.order()).toEqual(mine.saved);
     },
     resortByMatch: async (world) => {
-      const [mine, theirs] = await twoQueues(world);
+      const [mine, theirs] = await twoLists(world);
       await makeCv(world, mine.actor, { skills: ["docker"] });
       const answer = await mine.applications.resortByMatch();
       expect(answer).toEqual({ ok: true, value: { previous: mine.saved } });

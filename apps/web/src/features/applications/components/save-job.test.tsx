@@ -34,7 +34,7 @@ function Page({ Save }: { Save: typeof SaveInRow }) {
   return (
     <NextIntlClientProvider locale="en" messages={{ applyNext, jobs, errors }}>
       <ToastProvider dismiss="Dismiss">
-        <SavingLimits capText="You can track up to 100 jobs">
+        <SavingLimits cap={100} isDemo>
           <Save jobId={7} title="Beekeeper" saved={saved} />
         </SavingLimits>
       </ToastProvider>
@@ -97,12 +97,14 @@ test("at the cap it says how many a user may keep", async () => {
   server.saveJob.mockResolvedValue({ ok: false, message: "errors.cap_reached" });
   await render(<Page Save={SaveInPanel} />);
   await page.getByRole("button", { name: "Save to Apply next" }).click();
-  await expect.element(page.getByText("You can track up to 100 jobs")).toBeVisible();
+  await expect
+    .element(page.getByText("You can track up to 100 jobs in the demo. Remove one to add another."))
+    .toBeVisible();
   await expect.element(page.getByRole("button", { name: "Save to Apply next" })).toBeVisible();
 });
 
 test.each(["en", "it"] as const)(
-  "every postmark keeps its words inside its ring, in %s",
+  "every postmark keeps its words inside its ring and large enough to read, in %s",
   async (locale) => {
     const { applyNext } = locale === "it" ? it : en;
     const { container } = await render(
@@ -122,8 +124,10 @@ test.each(["en", "it"] as const)(
     await document.fonts.ready;
     for (const svg of container.querySelectorAll("svg")) {
       const rings = [...svg.querySelectorAll("circle")].map((ring) => ring.r.baseVal.value);
+      const isRow = svg.getBoundingClientRect().width < 40;
       const middle = svg.height.baseVal.value / 2;
       for (const text of svg.querySelectorAll("text")) {
+        if (isRow) expect(parseFloat(getComputedStyle(text).fontSize)).toBeGreaterThanOrEqual(10);
         const { x, y, width, height } = text.getBBox();
         // The box is a little higher than the letters, so its middle line is what has to fit.
         const reach = Math.hypot(Math.max(middle - x, x + width - middle), y + height / 2 - middle);

@@ -14,7 +14,7 @@ import { APPLICATION_CAPS } from "./limits";
 import type { SaveJob } from "./schemas";
 
 /** A saved job: one of ours, or an external one that the user described. */
-export type QueueRow = {
+export type ApplyNextRow = {
   id: string;
   savedAt: Date;
   /** Null while it is listed. An external job's is only right to the day. */
@@ -25,18 +25,18 @@ export type QueueRow = {
 );
 export type ApplyNext = {
   /** The jobs to apply to, in the user's order. */
-  queue: QueueRow[];
+  waiting: ApplyNextRow[];
   /** Those no longer listed. */
-  gone: QueueRow[];
+  gone: ApplyNextRow[];
   /** The CV they are matched against. */
   cv: JobList["cv"];
 };
 export type SavedJobs = {
-  /** How long the queue is. */
+  /** How many jobs wait in the list. */
   count: number;
   /** How many applications this user may keep. */
   cap: number;
-  /** Every saved job that is one of ours. Its place in the queue is null once it isn't listed. */
+  /** Every saved job that is one of ours. Its place in the list is null once it isn't listed. */
   jobs: { id: string; jobId: number; savedAt: Date; position: number | null }[];
 };
 /** What `save` needs to put a removed job back. */
@@ -61,7 +61,7 @@ export const createApplications = (
     .select({ jobId: application.jobId })
     .from(application)
     .where(and(isSaved, isNotNull(application.jobId)));
-  /** In the queue: still listed, as far as we know. */
+  /** In the numbered list: still listed, as far as we know. */
   const isListed = or(
     jobIsOpen(db, application.jobId),
     and(isNull(application.jobId), isNull(application.externalClosedOn)),
@@ -116,7 +116,7 @@ export const createApplications = (
         activeProfile(),
       ]);
       const jobOf = new Map(jobs.map((found) => [found.row.id, found]));
-      const all = rows.flatMap((row): QueueRow[] => {
+      const all = rows.flatMap((row): ApplyNextRow[] => {
         const { id, createdAt: savedAt, jobId, externalTitle, externalCompany } = row;
         const found = jobId === null ? undefined : jobOf.get(jobId);
         if (found)
@@ -141,7 +141,7 @@ export const createApplications = (
         ];
       });
       return ok({
-        queue: all.filter(({ closedAt }) => closedAt === null),
+        waiting: all.filter(({ closedAt }) => closedAt === null),
         gone: all.filter(({ closedAt }) => closedAt !== null),
         cv: profile && {
           id: profile.cvId,
@@ -165,14 +165,14 @@ export const createApplications = (
         .where(isSaved)
         .orderBy(...inOrder);
       let count = 0;
-      const jobs = rows.flatMap(({ id, jobId, savedAt, isListed: isInQueue }) => {
-        const position = isInQueue ? ++count : null;
+      const jobs = rows.flatMap(({ id, jobId, savedAt, isListed: isWaiting }) => {
+        const position = isWaiting ? ++count : null;
         return jobId === null ? [] : [{ id, jobId, savedAt, position }];
       });
       return ok({ count, cap: APPLICATION_CAPS[actor.role], jobs });
     },
 
-    /** Puts a job at the end of the queue, or with `undo` back where it was. Twice is once. */
+    /** Puts a job at the end of the list, or with `undo` back where it was. Twice is once. */
     save: async ({
       jobId,
       undo,
@@ -251,12 +251,12 @@ export const createApplications = (
       return (await putInOrder(wanted)) ? ok(undefined) : fail("not_found");
     },
 
-    /** Sorts the queue once, the best match first. `previous` is the order to go back to. */
+    /** Sorts the list once, the best match first. `previous` is the order to go back to. */
     resortByMatch: async (): Promise<Result<{ previous: string[] }, "not_found" | "no_match">> => {
       if (!mayManage) return fail("not_found");
       const profile = await activeProfile();
       if (!profile || profile.skills.length === 0) return fail("no_match");
-      const [queue, shares] = await db.batch([
+      const [waiting, shares] = await db.batch([
         db
           .select({ id: application.id, jobId: application.jobId })
           .from(application)
@@ -264,10 +264,10 @@ export const createApplications = (
           .orderBy(...inOrder),
         sharesOf(db, profile, savedJobIds),
       ]);
-      const previous = queue.map(({ id }) => id);
+      const previous = waiting.map(({ id }) => id);
       if (previous.length === 0) return ok({ previous });
       const shareOf = new Map(shares.map(({ jobId, share }) => [jobId, share]));
-      const scored = queue.map(({ id, jobId }) => ({
+      const scored = waiting.map(({ id, jobId }) => ({
         id,
         // Without a match it goes last. `sort` is stable, so equals keep the user's order.
         share: (jobId === null ? null : shareOf.get(jobId)) ?? -1,

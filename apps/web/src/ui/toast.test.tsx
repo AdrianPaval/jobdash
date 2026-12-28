@@ -33,6 +33,11 @@ test("the last message is read out, until it is dismissed", async () => {
   await expect.element(message("Two")).toBeVisible();
   await expect.element(message("One")).not.toBeInTheDocument();
   expect((await axe.run(screen.container)).violations).toEqual([]);
+  const before = message("Two").element();
+  await screen.getByRole("button", { name: "Two" }).click();
+  await expect
+    .poll(() => before.isConnected, { message: "the same words are read out again" })
+    .toBe(false);
   await screen.getByRole("button", { name: "Dismiss" }).click();
   await expect.element(status).toBeEmptyDOMElement();
 });
@@ -66,6 +71,12 @@ test("an action closes the message, which waits while someone is about to press 
   press("Remove");
   await expect.element(status.getByText("Removed.")).toBeVisible();
   (screen.getByRole("button", { name: "Undo" }).element() as HTMLElement).focus();
+  // A mouse that only passes over it changes nothing.
+  const box = status.getByText("Removed.").element().parentElement;
+  box?.dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));
+  box?.dispatchEvent(
+    new PointerEvent("pointerout", { bubbles: true, relatedTarget: document.body }),
+  );
   await vi.advanceTimersByTimeAsync(20_000);
   await expect.element(status.getByText("Removed.")).toBeVisible();
   press("Undo");

@@ -51,12 +51,9 @@ export default async function JobsPage({ searchParams }: PageProps<"/jobs">) {
   const noCv = whyNoMatch(cv, mine?.cvs.length ?? 0);
   const savedJobs = new Map(saved.jobs.map((one) => [one.jobId, one]));
   const [t, { jobs, applyNext, errors }] = await Promise.all([getTranslations(), getMessages()]);
-  const capText = t(actor.role === "user" ? "applyNext.capDemo" : "applyNext.cap", {
-    cap: saved.cap,
-  });
   return (
     <NextIntlClientProvider messages={{ jobs, applyNext, errors }}>
-      <SavingLimits capText={capText}>
+      <SavingLimits cap={saved.cap} isDemo={actor.role === "user"}>
         <SearchNavigation search={search}>
           <div className="lg:-mr-[calc(24px+env(safe-area-inset-right))] lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">
             <div className="min-w-0">

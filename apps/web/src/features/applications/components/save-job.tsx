@@ -41,8 +41,8 @@ export function SaveInRow(props: Props) {
   const t = useTranslations("applyNext");
   const labelOf = usePostmarkLabel();
   const { button, isBusy, isNew, toggle } = useSaveToggle(props);
-  const isListed = saved !== null && saved.position !== null;
-  const postmark = isListed ? labelOf(saved.savedAt, saved.position ?? 0) : t("stamp");
+  const position = saved?.position ?? null;
+  const postmark = saved && position !== null ? labelOf(saved.savedAt, position) : t("stamp");
   const label = saved ? t("removeJob", { postmark, title }) : t("saveJob", { title });
   return (
     <RowButton
@@ -58,10 +58,10 @@ export function SaveInRow(props: Props) {
           : "rounded-control border border-line bg-sheet text-mute hover:bg-hover hover:text-ink"
       }`}
     >
-      {isListed ? (
+      {saved && position !== null ? (
         <Postmark
           savedAt={saved.savedAt}
-          position={saved.position ?? 0}
+          position={position}
           size="row"
           isNew={isNew}
           isDecoration
