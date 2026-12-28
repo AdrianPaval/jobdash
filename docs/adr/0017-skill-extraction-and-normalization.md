@@ -23,7 +23,8 @@ Source: [research 05](../planning/research/05-skill-extraction-taxonomy.md). Als
   - a hand-curated tech list.
 - Each skill has `label_en`, `label_it`, an optional `esco_uri` and one **category** from a fixed enum: programming language, framework/library, cloud/platform, database, tool, practice/methodology, domain knowledge, soft skill, spoken language. ESCO's hierarchy is not imported.
 - The taxonomy carries a version, including the ESCO version it was seeded from.
-- The Data sources page shows the attributions (2026-12-27; About doesn't exist yet): "This service uses the ESCO classification of the European Commission" (marked as modified) and USDOL/ETA O*NET (CC BY 4.0).
+- **Built without ESCO** (2026-12-28, the owner's decision): the first lists and their Italian names are written by us and checked against O*NET 31.1. So no `esco_uri` is filled, no alias has the origin `esco`, and the version names no ESCO release. ESCO can still be merged later as a change of the taxonomy.
+- The Data sources page shows the attributions (2026-12-27; About doesn't exist yet. The ESCO one comes with its data): "This service uses the ESCO classification of the European Commission" (marked as modified) and USDOL/ETA O*NET (CC BY 4.0).
 
 ### EN/IT synonyms: one alias table
 - `skill_alias`: alias → skill_id, with `lang` (en | it | null) and `origin` (esco | onet | curated | owner).

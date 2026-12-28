@@ -150,7 +150,6 @@
     },
     "taxonomy": {
       "title": "Competenze e ruoli",
-      "esco": "Questo servizio utilizza la <esco>classificazione ESCO</esco> della Commissione europea. Ne abbiamo scelto una parte, l’abbiamo modificata e abbiamo aggiunto altri nomi.",
       "onet": "Questa pagina contiene informazioni tratte dal <onet>database O*NET 31.1</onet> dello U.S. Department of Labor, Employment and Training Administration (USDOL/ETA), usate con licenza <licence>CC BY 4.0</licence>. O*NET® è un marchio di USDOL/ETA. Abbiamo modificato alcune di queste informazioni. USDOL/ETA non ha approvato, sostenuto né verificato queste modifiche."
     }
   },

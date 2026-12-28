@@ -38,7 +38,7 @@ Columns: **Term** · **Definition** · **Code** (table, column or type) · **IT 
 |---|---|---|---|---|
 | Skill | One entry in our curated taxonomy, with EN/IT labels and one category. | `skill` | Competenza | tag, keyword, ability |
 | Skill category | The fixed coarse type of a skill (programming language, tool, soft skill, spoken language…). | `skill.category` | Categoria | |
-| Taxonomy | Our curated set of skills and roles, versioned, seeded from ESCO and O*NET. | `app_setting` (version) | | ontology |
+| Taxonomy | Our curated set of skills and roles, versioned, checked against O*NET. | `app_setting` (version) | | ontology |
 | Alias | Another name for a skill or role, in any language. | `skill_alias`, `role_alias` | | synonym (in code) |
 | Match key | The normalized form used to look up aliases (lowercase, no diacritics or punctuation). | `match_key` | | slug |
 | Ambiguous alias | A short alias (Go, R, C…) that the dictionary skips and only the LLM resolves. | `is_ambiguous` | | |

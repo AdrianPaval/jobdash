@@ -150,7 +150,6 @@
     },
     "taxonomy": {
       "title": "Skills and roles",
-      "esco": "This service uses the <esco>ESCO classification</esco> of the European Commission. We chose a part of it, changed it and added names of our own.",
       "onet": "This page includes information from the <onet>O*NET 31.1 Database</onet> by the U.S. Department of Labor, Employment and Training Administration (USDOL/ETA), used under the <licence>CC BY 4.0</licence> license. O*NET® is a trademark of USDOL/ETA. We have modified some of this information. USDOL/ETA has not approved, endorsed, or tested these modifications."
     }
   },
