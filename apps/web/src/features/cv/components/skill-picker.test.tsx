@@ -108,6 +108,19 @@ test("a skill that is on the CV says so, and isn't added again", async () => {
   await expect.element(page.getByText("8", { exact: true })).toBeInTheDocument();
 });
 
+test("on a phone held sideways the field moves to the top, so the list has room above the keyboard", async () => {
+  await page.viewport(863, 360);
+  await render(
+    <div style={{ paddingBlock: 800 }}>
+      <Form />
+    </div>,
+  );
+  await box().fill("a");
+  await expect.element(page.getByRole("option").first()).toBeVisible();
+  await expect.poll(() => box().element().getBoundingClientRect().top).toBeLessThan(24);
+  await page.viewport(1280, 800);
+});
+
 test("without a match it says why, and Escape or leaving closes the list", async () => {
   const screen = await render(<Form />);
   await box().fill("zzz");

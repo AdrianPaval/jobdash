@@ -1,7 +1,7 @@
 "use client";
 
 import type { SkillOption } from "@jobdash/core";
-import { Search } from "lucide-react";
+import { Check, Search } from "lucide-react";
 import { useTranslations } from "next-intl";
 import {
   useId,
@@ -94,7 +94,7 @@ export function SkillPicker({ options, language, onCv, onAdd, autoFocus }: Props
             setIsOpen(false);
           }}
           // At least 16px on a phone: iOS zooms the page into a smaller field.
-          className="min-w-0 flex-1 bg-transparent py-[9px] text-ellipsis outline-none placeholder:text-mute max-md:text-[16px]"
+          className="min-w-0 flex-1 bg-transparent py-[9px] text-ellipsis outline-none placeholder:text-mute phone:text-[16px]"
         />
       </label>
       <p role="status" className="sr-only">
@@ -126,12 +126,15 @@ export function SkillPicker({ options, language, onCv, onAdd, autoFocus }: Props
               onClick={() => {
                 add(option);
               }}
-              className="flex min-h-10 cursor-pointer flex-wrap items-center gap-x-2 border-b border-line-soft px-3 py-1.5 last:border-0 hover:bg-hover aria-disabled:cursor-default aria-selected:bg-selected"
+              className="flex min-h-10 cursor-pointer flex-wrap items-center gap-x-2 border-b border-line-soft px-3 py-1.5 last:border-0 hover:bg-hover aria-disabled:cursor-default aria-disabled:text-mute aria-selected:bg-selected"
             >
               <b>{option.label[language]}</b>{" "}
               {other !== option.label[language] && <span className="text-mute">{other}</span>}
               {onCv.has(option.id) && (
-                <span className="ml-auto text-meta text-mute">{t("onCv")}</span>
+                <span className="ml-auto flex items-center gap-1 text-meta">
+                  <Check aria-hidden size={14} />
+                  {t("onCv")}
+                </span>
               )}
             </li>
           );
@@ -147,9 +150,10 @@ export function SkillPicker({ options, language, onCv, onAdd, autoFocus }: Props
 }
 
 const LIST_HEIGHT = 320;
-/** Three options: fewer are no use, so a list with less room than this runs under the edge. */
-const MIN_HEIGHT = 122;
-const PHONE = "(width < 48rem)";
+/** Two options: fewer are no use, so a list with less room than this runs under the edge. */
+const MIN_HEIGHT = 82;
+/** The same as the "phone" variant in globals.css. */
+const PHONE = "(width < 48rem) or (height < 30rem)";
 
 /**
  * How high the list may be, so that it ends above a phone's keyboard. The keyboard covers the page

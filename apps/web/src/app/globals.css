@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* A phone, upright or sideways. Sideways it is as wide as a tablet, but never this low. */
+@custom-variant phone (@media (width < 48rem) or (height < 30rem));
+
 /*
  * DESIGN.md's tokens. `light-dark()` picks the value for the theme: the browser's preference, or the
  * choice in `data-theme`. Tailwind's own colours, sizes, corners and shadows are off, so a class that
@@ -89,8 +92,11 @@
 @layer base {
   :root {
     color-scheme: light dark;
+    scroll-padding-block: 0.5rem;
     /* Keeps what has the focus clear of the phone's two bars. */
-    scroll-padding-block: 5rem 6rem;
+    @media (width < 48rem) {
+      scroll-padding-block: 5rem 6rem;
+    }
   }
   :root[data-theme="light"] {
     color-scheme: light;
