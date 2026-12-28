@@ -142,6 +142,11 @@ test("jobs from companies' own boards and the Italian feed are found with Italy 
   await expect(
     page.getByRole("link", { name: /^Altopiano · via Workable/ }).first(),
   ).toHaveAttribute("href", /^https:\/\/apply\.workable\.example\/j\//);
+  await expectAccessible(page);
+  await expectNothingCutOff(page);
+
+  // By its title: the boards' jobs can fill the first page.
+  await page.goto("/jobs?q=lanterne&scope=italy");
   const italian = page.getByRole("row").filter({ hasText: "Sviluppatore Lanterne Harbour" });
   await expect(italian.getByRole("link", { name: /^iProgrammatori\.it/ })).toHaveAttribute(
     "href",
