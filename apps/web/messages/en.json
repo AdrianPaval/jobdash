@@ -32,7 +32,32 @@
     "qrCode": "QR code with the key",
     "keyTitle": "1. Add the account",
     "codesTitle": "2. Save the backup codes",
-    "codeTitle": "3. Enter the code"
+    "codeTitle": "3. Enter the code",
+    "gitHub": "Continue with GitHub",
+    "or": "or",
+    "inviteTitle": "Join with an invite",
+    "inviteIntro": "Enter the code you were given. If you have a link, just open it.",
+    "inviteCode": "Invite code",
+    "checking": "Checking your invite…",
+    "invalidInvite": "This invite isn’t valid. It may have expired or already been used. Ask for a new one.",
+    "alreadySignedIn": "You’re already signed in.",
+    "goToApp": "Go to the app",
+    "signUpTitle": "Create your account",
+    "signUpIntro": "Your invite is valid. Choose how you want to sign in from now on.",
+    "createAccount": "Create account",
+    "newPassword": "New password",
+    "passwordHelp": "At least 8 characters.",
+    "badPassword": "Choose a password of 8 to 128 characters.",
+    "emailTaken": "That email already has an account. Sign in instead, or use another one.",
+    "emailMismatch": "This invite is for another email address.",
+    "otherCode": "Enter another code",
+    "noAccount": "No account here uses that GitHub profile. To join, you need an invite.",
+    "gitHubFailed": "GitHub sign-in didn’t work. Try again, or use your password.",
+    "resetTitle": "Choose a new password",
+    "resetIntro": "You’ll be signed out everywhere, then you can sign in with the new password.",
+    "savePassword": "Save password",
+    "badLink": "This link isn’t valid. Each one works once, for an hour. Ask for a new one.",
+    "resetDone": "Your password is changed."
   },
   "shell": {
     "skipToContent": "Skip to content",
@@ -258,7 +283,22 @@
     }
   },
   "admin": {
-    "title": "Owner pages"
+    "title": "Owner pages",
+    "pages": "Owner pages",
+    "runs": "Runs",
+    "invites": "Invites",
+    "users": "Users",
+    "copy": "Copy",
+    "copied": "Copied",
+    "copyFailed": "Copying didn’t work. Select the text and copy it.",
+    "role": {
+      "user": "Guest",
+      "member": "Member"
+    },
+    "language": {
+      "en": "English",
+      "it": "Italian"
+    }
   },
   "notFound": {
     "title": "Page not found",
@@ -313,5 +353,59 @@
       "degraded": "Degraded",
       "failed": "Failed"
     }
+  },
+  "invites": {
+    "new": "New invite",
+    "about": "You get a link to pass on yourself. It lets someone create an account, never an owner.",
+    "role": "Role",
+    "language": "Language",
+    "days": "Valid for",
+    "dayCount": "{days, plural, one {# day} other {# days}}",
+    "maxUses": "How many people",
+    "email": "Only for this email (optional)",
+    "emailHelp": "With an email, the invite works for one person.",
+    "create": "Create invite",
+    "ready": "Your invite is ready",
+    "once": "Copy it now. It isn’t shown again.",
+    "link": "Invite link",
+    "code": "Or the code, to read out",
+    "list": "All invites",
+    "none": "No invites yet.",
+    "uses": "{uses, number} of {maxUses, number} used",
+    "created": "Created {date}",
+    "expires": "Expires {date}",
+    "expired": "Expired {date}",
+    "revoke": "Revoke",
+    "revokeWhich": "Revoke the invite created {date}",
+    "revoked": "Invite revoked.",
+    "status": {
+      "active": "Active",
+      "used_up": "Used up",
+      "expired": "Expired",
+      "revoked": "Revoked"
+    }
+  },
+  "users": {
+    "about": "Everyone who joined. You never see their CVs or applications.",
+    "none": "Nobody has joined yet.",
+    "joined": "Joined {date}",
+    "lastActive": "Last active {date}",
+    "neverActive": "Not active yet",
+    "invite": "Invite created {date}",
+    "banned": "Banned",
+    "makeMember": "Make member",
+    "makeGuest": "Make guest",
+    "roleChanged": "Role changed.",
+    "ban": "Ban",
+    "unban": "Unban",
+    "isBanned": "Banned and signed out everywhere.",
+    "isUnbanned": "The ban is lifted.",
+    "resetLink": "Reset link",
+    "resetReady": "Pass this link on yourself. It works once, for an hour, and isn’t shown again.",
+    "delete": "Delete",
+    "actionsFor": "Actions for {email}",
+    "deleteTitle": "Delete this account?",
+    "deleteText": "{email} and everything in this account will be gone for good.",
+    "cancel": "Cancel"
   }
 }

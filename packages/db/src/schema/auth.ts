@@ -29,6 +29,8 @@ export const user = sqliteTable(
     banReason: text("ban_reason"),
     banExpires: time("ban_expires"),
     twoFactorEnabled: integer("two_factor_enabled", { mode: "boolean" }).default(false),
+    /** Ours, not Better Auth's: the last signed-in request, written once a day at most (ADR 0023). */
+    lastActiveAt: time("last_active_at"),
   },
   (table) => [
     check("user_role_check", sql`${table.role} IN ('admin', 'member', 'user')`),
@@ -85,7 +87,7 @@ export const account = sqliteTable(
   ],
 );
 
-/** Has no user column, so deleting a user cleans it up by value (`create-auth.ts` in web). */
+/** Has no user column, so deleting a user cleans it up by value (`purgeUser` in core). */
 export const verification = sqliteTable(
   "verification",
   {

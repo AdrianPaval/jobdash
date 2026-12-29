@@ -1,3 +1,5 @@
+import type { NewInvite } from "@jobdash/core/schemas";
+import { makeOwner } from "@jobdash/core/testing";
 import { inspect } from "node:util";
 import { expect, onTestFinished, vi } from "vitest";
 import { network } from "../../../../../../testing/no-internet";
@@ -8,10 +10,32 @@ import type { Browser, TestAuth } from "./test-auth";
 export { addUser, PASSWORD, totp } from "./accounts";
 
 export const clearDatabase = ({ DB }: TestAuth) =>
-  DB.exec("DELETE FROM user; DELETE FROM verification; DELETE FROM rate_limit;");
+  DB.exec(
+    "DELETE FROM user; DELETE FROM verification; DELETE FROM rate_limit; DELETE FROM invite_check;",
+  );
 
 export const signIn = (visitor: Browser, email: string, password = PASSWORD) =>
   visitor.post("/sign-in/email", { email, password });
+
+/** The owner's side: their pages, and a new invite. */
+export async function ownerPages({ core, deps }: TestAuth) {
+  const { admin } = core.as(await makeOwner(deps));
+  const invite = async (values: Partial<NewInvite> = {}) => {
+    const made = await admin.invites.create({
+      ...{ role: "user", lang: "en", days: 7, maxUses: 1 },
+      ...values,
+    });
+    if (!made.ok) throw new Error("No invite");
+    return made.value;
+  };
+  return { ...admin, invite };
+}
+
+export const enterCode = (visitor: Browser, code: string) =>
+  visitor.post("/invite/check", { code });
+
+export const signUp = (visitor: Browser, email: string, more: object = {}) =>
+  visitor.post("/sign-up/email", { name: "", email, password: PASSWORD, ...more });
 
 /** Goes to GitHub and back, and returns where the browser lands. */
 export async function signInWithGitHub(visitor: Browser, email: string) {

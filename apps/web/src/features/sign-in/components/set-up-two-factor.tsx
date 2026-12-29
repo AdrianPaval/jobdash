@@ -3,17 +3,13 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Checkbox } from "@/ui/checkbox";
+import { focusOnArrival, SECTION_HEADING } from "@/ui/section-heading";
 import { authClient, errorReason } from "./auth-client";
 import { AuthForm, field } from "./auth-form";
 import { CodeField, PasswordField } from "./fields";
 import { QrCode } from "./qr-code";
 
 type Enrolment = { totpURI: string; backupCodes: string[] };
-
-const HEADING = "font-display text-[17px] leading-[1.2] font-bold outline-none";
-
-/** Outside the component, so that React calls it once and not after every render. */
-const focusOnArrival = (heading: HTMLElement | null) => heading?.focus();
 
 export function SetUpTwoFactor() {
   const t = useTranslations("signIn");
@@ -53,7 +49,7 @@ export function SetUpTwoFactor() {
       }}
     >
       <section>
-        <h2 ref={focusOnArrival} tabIndex={-1} className={`${HEADING} mb-1`}>
+        <h2 ref={focusOnArrival} tabIndex={-1} className={`${SECTION_HEADING} mb-1`}>
           {t("keyTitle")}
         </h2>
         <p className="mb-3 text-mute">{t("addKey")}</p>
@@ -72,7 +68,7 @@ export function SetUpTwoFactor() {
         </div>
       </section>
       <section>
-        <h2 className={`${HEADING} mb-1`}>{t("codesTitle")}</h2>
+        <h2 className={`${SECTION_HEADING} mb-1`}>{t("codesTitle")}</h2>
         <p className="mb-3 text-mute">{t("saveCodes")}</p>
         <ul className="mb-3 grid grid-cols-2 gap-x-4 gap-y-1 rounded-control border border-line bg-ground px-3 py-2">
           {enrolment.backupCodes.map((code) => (
@@ -84,7 +80,7 @@ export function SetUpTwoFactor() {
         <Checkbox label={t("codesSaved")} required />
       </section>
       <section>
-        <h2 className={`${HEADING} mb-3`}>{t("codeTitle")}</h2>
+        <h2 className={`${SECTION_HEADING} mb-3`}>{t("codeTitle")}</h2>
         <CodeField />
       </section>
     </AuthForm>

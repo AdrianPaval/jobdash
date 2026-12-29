@@ -25,9 +25,12 @@ export {
   type CloseReason,
   type NormalizedPosting,
 } from "./ingest/index";
+export type { InviteListItem, InviteStatus } from "./invites/index";
 export { KNOWN_ATS, type Attribution } from "./jobs/attribution";
 export type { JobDetail, JobList, JobRow, JobSearch, JobSkill, JobSort } from "./jobs/index";
 export type { Label } from "./labels";
 export { fail, ok, type Result } from "./result";
 export type { RoleOption, SkillOption } from "./skills/index";
 export type { RunList, SourceList, SourceRuns, SourceState } from "./sources/index";
+export type { UserListItem } from "./users/index";
+export type { Visitor } from "./visitor";

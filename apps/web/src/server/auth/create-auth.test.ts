@@ -6,6 +6,7 @@ import {
   captureConsole,
   clearDatabase,
   enrol,
+  ownerPages,
   PASSWORD,
   signIn,
   signInWithGitHub,
@@ -102,22 +103,31 @@ for (const path of [
 }
 
 test("deleting a user leaves no row behind", async () => {
-  await addUser(app, passwordHash, "leaving@example.com", "member");
+  const id = await addUser(app, passwordHash, "leaving@example.com", "member");
+  const { users } = await ownerPages(app);
   const member = browser(app);
   await enrol(member, "leaving@example.com");
   // A sign-in left waiting for its code, on another device.
   await signIn(browser(app), "leaving@example.com");
 
-  const tables = ["user", "session", "account", "two_factor", "verification"];
+  const tables = ["session", "account", "two_factor", "verification"];
   const countRows = (table: string) =>
     app.DB.prepare(`SELECT count(*) AS n FROM ${table}`).first<number>("n");
   for (const table of tables) expect(await countRows(table), `${table} before`).not.toBe(0);
 
-  await app.auth.api.deleteUser({ headers: member.headers(), body: { password: PASSWORD } });
+  await users.delete({ id });
   for (const table of tables) expect(await countRows(table), `${table} after`).toBe(0);
+  expect(await countUsers(), "the owner").toBe(1);
 });
 
-for (const path of ["/change-password", "/delete-user", "/delete-user/callback"]) {
+for (const path of [
+  "/change-password",
+  "/delete-user",
+  "/delete-user/callback",
+  "/link-social",
+  "/unlink-account",
+  "/request-password-reset",
+]) {
   test(`${path} stays closed until the account page exists`, async () => {
     expect((await browser(app).post(path)).status).toBe(404);
   });

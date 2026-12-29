@@ -13,7 +13,7 @@ const look = async (page: Page, path: string) => {
 };
 
 for (const role of ["user", "member", undefined] as const) {
-  test(`${role ?? "a signed-out visitor"} sees the same page at /admin as at an address that doesn't exist`, async ({
+  test(`${role ?? "a signed-out visitor"} sees the same page at the owner's addresses as at an address that doesn't exist`, async ({
     page,
     signInAs,
     messages,
@@ -24,9 +24,15 @@ for (const role of ["user", "member", undefined] as const) {
     expect(missing.text).toContain(messages.notFound.title);
     await expectAccessible(page);
     await expectNothingCutOff(page);
-    expect(await look(page, "/admin")).toEqual(missing);
-    // Nor does the page's own text travel along unseen.
-    expect(await page.content()).not.toContain(messages.ingest.about);
+    for (const [path, text] of [
+      ["/admin", messages.ingest.about],
+      ["/admin/invites", messages.invites.about],
+      ["/admin/users", messages.users.about],
+    ] as const) {
+      expect(await look(page, path)).toEqual(missing);
+      // Nor does the page's own text travel along unseen.
+      expect(await page.content()).not.toContain(text);
+    }
   });
 }
 

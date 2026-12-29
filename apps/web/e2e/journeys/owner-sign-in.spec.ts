@@ -38,7 +38,7 @@ test("the owner sets up two-factor authentication, then signs in with a code", a
   await expectAccessible(page);
   await expectNothingCutOff(page);
   await page.getByLabel(messages.signIn.password).fill(owner.password);
-  await page.getByRole("button", { name: messages.signIn.continue }).click();
+  await page.getByRole("button", { name: messages.signIn.continue, exact: true }).click();
   const key = await page.getByRole("link", { name: messages.signIn.openApp }).getAttribute("href");
   const qrCode = page.getByRole("img", { name: messages.signIn.qrCode });
   expect(readQrCode(await qrCode.evaluate(qrPixels)), "the QR code").toBe(key);
@@ -67,7 +67,7 @@ test("the owner sets up two-factor authentication, then signs in with a code", a
   await expect(secondTab, "the password alone opens nothing").toHaveURL("/sign-in");
   await secondTab.close();
   await page.getByLabel(messages.signIn.code).fill(totp(key ?? ""));
-  await page.getByRole("button", { name: messages.signIn.continue }).click();
+  await page.getByRole("button", { name: messages.signIn.continue, exact: true }).click();
   await expect(page).toHaveURL(/\/jobs\?scope=/);
 });
 

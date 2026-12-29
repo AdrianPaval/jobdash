@@ -1,8 +1,7 @@
 import { cookies } from "next/headers";
 import { displaySettingSchema } from "@/features/display/schemas";
 import { getVars } from "@/env";
-
-const ONE_YEAR = 365 * 24 * 60 * 60; // in seconds
+import { displayCookie } from "@/server/display-cookie";
 
 /**
  * Saves the language or the theme in a cookie. Not a Server Function, because the sign-in page needs
@@ -14,12 +13,6 @@ export async function POST(request: Request) {
   if (!body.success) return new Response(null, { status: 400 });
   const jar = await cookies();
   for (const [name, value] of Object.entries(body.data))
-    jar.set(name, value, {
-      httpOnly: true,
-      maxAge: ONE_YEAR,
-      path: "/",
-      sameSite: "lax",
-      secure: getVars().APP_ENV !== "local",
-    });
+    jar.set(name, value, displayCookie(getVars().APP_ENV !== "local"));
   return new Response(null, { status: 204 });
 }

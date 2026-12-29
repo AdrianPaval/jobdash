@@ -41,7 +41,11 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
     // eslint-disable-next-line no-empty-pattern -- Playwright reads the pattern
     async ({}, use) => {
       const vars = { APP_ENV: "local" };
-      const secrets = { BETTER_AUTH_SECRET: "a-secret-used-only-by-the-journeys-0123456789" };
+      const secrets = {
+        BETTER_AUTH_SECRET: "a-secret-used-only-by-the-journeys-0123456789",
+        GITHUB_CLIENT_ID: "journey-client",
+        GITHUB_CLIENT_SECRET: "journey-secret",
+      };
       const server = createTestHarness({
         workers: [
           { configPath: "apps/web/wrangler.jsonc", vars, secrets },

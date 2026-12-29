@@ -500,13 +500,15 @@ Chips are custom Badge variants (ok, gap, opt). A chip shows a skill's state by 
 ### Toggles and segmented controls
 - **Remote / Italy toggles:** shadcn Toggle with `aria-pressed`. Each is a sheet with a Ruling border, a 6px radius and 8px × 12px padding, holding a 16px box. When pressed, the border turns ink and the box fills ink with a white check. A plain-language scope summary follows the toggles ("Remote jobs open to Italy"), after the number of jobs found. While a search leaves jobs out, a "See all 655 open jobs" link sits beside it.
 - **Language (EN/IT):** a ToggleGroup. A rail-bordered segmented control, where the pressed segment is white with ink text.
-- **CV select:** the browser's own select (2026-12-28, was a shadcn Select): a phone shows its own list, and long names are cut off with an ellipsis. On the rail and in the phone's top bar it sits on Raised Ink with a Rail Rule border. In the page header it sits on a sheet. The selects of the CV form are the browser's own too.
+- **CV select:** the browser's own select (2026-12-28, was a shadcn Select): a phone shows its own list, and long names are cut off with an ellipsis. On the rail and in the phone's top bar it sits on Raised Ink with a Rail Rule border. In the page header it sits on a sheet.
 
 ### Inputs / Fields
 - **Search:** a sheet with a Ruling border, a 6px radius and a leading search icon in Franking Grey. Focus-within turns the border ink and adds a 1px ink outline. Pressing "/" focuses it from anywhere on the page, except behind an open sheet. It searches while you type, after a pause of 300ms.
 
 - **Text size on a phone:** 16px in every field, because iOS zooms the page into a smaller one.
 - **Form fields** (sign-in, dialogs): a weight-600 label over a sheet with a **Franking Grey** border, because Ruling has only 1.3:1 contrast and a field's edge needs 3:1. Same corners and focus as Search.
+- **Select:** the browser's own, with the look of a form field (2026-12-28).
+- **Help:** a Meta line in Franking Grey under the field.
 - **Checkbox:** an 18px box with a 3px radius and a Franking Grey border. Ticked, it takes the Ink button's fill and check colour.
 
 ### Navigation
@@ -537,6 +539,15 @@ The sites that host companies' own boards (Ashby, Greenhouse, Lever) come after 
 Under the button that starts a run, the last 14 runs of each source, to read only (2026-12-27). A table for each source on a white sheet: started (with "Daily · 95 sec" or "By hand · 95 sec" below it: what started it, and how long it took), result, and the counts right-aligned. A result that isn't OK is bold, with our code for the problem below it ("http_503"). On phone each run is a list entry, with its counts in one Meta line.
 
 Companies' boards stand under the name of their host, on one white sheet with a line for each: a chevron, the company at weight 600, and below it the last run ("27 Dec 2026, 04:17 · Failed · http_404") and its counts. The line is a native `<details>` that opens to the board's own table of runs. A company taken off the list keeps its line, marked "no longer on the company list".
+
+### Owner's invites and users
+`/admin/invites` and `/admin/users` (2026-12-28). A row of text links under a Ruling hairline joins the owner's pages. The current one is Letter Ink with a 2px ink underline.
+- **New invite:** a sheet at most 720px wide, two fields to a row (one on phone), with an Ink "Create invite". Once made, the link and the code appear below it, each in a boxed `code` with a small Copy button, under "Copy it now. It isn't shown again." The focus moves to that heading.
+- **All invites, and users:** one white sheet each, an entry per invite or person between Faint Ruling hairlines, the same at every width. State in words at weight 600, never by colour, with the role beside it. Dates and the like in one Meta line.
+- **A user's actions:** small secondary buttons under the entry. What happened is said below them. Only Delete asks first: a flat 460px alertdialog that names the email, with focus on Cancel and an Ink Delete.
+
+### Invite, sign-up and reset pages
+The same narrow sheet as sign-in (2026-12-28). "Continue with GitHub" is a secondary button under a hairline and the word "or". GitHub's logo isn't used. While an invite link is checked, the page says "Checking your invite…" above the field for typing a code.
 
 ### Match meter
 One segment per required skill (8×13px, 1.5px Match Green border, 2px radius, 2px gap), filled for each one you have. The meter is exactly as long as the job's required list. It is `aria-hidden`, and the cell carries the label instead ("88%, 3 of 3 required skills"). Waits for issue #13, which finds out what is required (2026-12-28).
