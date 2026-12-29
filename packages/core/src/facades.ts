@@ -1,7 +1,10 @@
 import type { Actor } from "./access/index";
 import { createAccount } from "./account/index";
 import type { Deps } from "./create-core";
+import { createCv } from "./cv/index";
+import { readActiveProfile, type CvProfile } from "./cv/profile";
 import { createJobs } from "./jobs/index";
+import { createSkills } from "./skills/index";
 import { createSources } from "./sources/index";
 
 /**
@@ -9,9 +12,14 @@ import { createSources } from "./sources/index";
  * and adds `actor.userId` to every query on user-owned data.
  */
 export function createFacades(deps: Deps, actor: Actor) {
+  let profile: Promise<CvProfile | null> | undefined;
+  /** Read only when something is matched, and once. */
+  const activeProfile = () => (profile ??= readActiveProfile(deps.db, actor.userId));
   return {
     account: createAccount(deps, actor),
-    jobs: createJobs(deps, actor),
+    cv: createCv(deps, actor),
+    jobs: createJobs(deps, actor, activeProfile),
+    skills: createSkills(deps, actor),
     sources: createSources(deps, actor),
   };
 }

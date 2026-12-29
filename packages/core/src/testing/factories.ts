@@ -1,7 +1,11 @@
 import { user, type Role } from "@jobdash/db/schema/auth";
+import { cvSkill } from "@jobdash/db/schema/cv";
+import { role, skill } from "@jobdash/db/schema/skills";
+import { eq, sql } from "drizzle-orm";
 import type { Actor } from "../access/index";
 import type { Deps } from "../create-core";
 import type { NormalizedPosting } from "../ingest/normalized-posting";
+import type { TestCore } from "./test-core";
 
 type World = Pick<Deps, "db" | "clock" | "ids">;
 
@@ -21,6 +25,14 @@ export async function makeUser({ db, clock, ids }: World, values: { role?: Role 
 export async function makeActor(world: World, role: Role = "user"): Promise<Actor> {
   const { id } = await makeUser(world, { role });
   return { userId: id, role, twoFactorPassed: true, signedInAt: new Date(world.clock.now()) };
+}
+
+/** The owner, signed in. A database has only one, so every test of a file shares it. */
+export async function makeOwner(world: World): Promise<Actor> {
+  const [owner] = await world.db.select().from(user).where(eq(user.role, "admin"));
+  if (!owner) return makeActor(world, "admin");
+  const signedInAt = new Date(world.clock.now());
+  return { userId: owner.id, role: "admin", twoFactorPassed: true, signedInAt };
 }
 
 let postings = 0;
@@ -51,4 +63,41 @@ export function makePosting(values: Partial<NormalizedPosting> = {}): Normalized
     expiresAt: null,
     ...values,
   };
+}
+
+type CvValues = {
+  name?: string;
+  language?: "en" | "it";
+  /** By their slugs in the curated list. More than a CV may hold is fine: this skips the limit. */
+  skills?: string[];
+};
+
+/** A CV of this user's, made as the form makes it. Their first one is active. */
+export async function makeCv(world: TestCore, actor: Actor, values: CvValues = {}) {
+  const { name = "Demo CV", language = "en", skills = [] } = values;
+  const made = await world.core.as(actor).cv.create({ name, language, targetRoleId: null });
+  if (!made.ok) throw new Error(made.error.code);
+  const { id } = made.value;
+  await world.db
+    .insert(cvSkill)
+    .select(
+      sql`select ${id}, ${skill.id}, null, null from ${skill} where ${skill.slug} in (select value from json_each(${JSON.stringify(skills)}))`,
+    );
+  return id;
+}
+
+/** The ids of curated skills, in the order of these slugs. */
+export async function skillIds({ db }: World, ...slugs: string[]) {
+  const rows = await db.select({ id: skill.id, slug: skill.slug }).from(skill);
+  return slugs.map((slug) => {
+    const found = rows.find((row) => row.slug === slug);
+    if (!found) throw new Error(`No skill "${slug}"`);
+    return found.id;
+  });
+}
+
+export async function roleId({ db }: World, slug: string) {
+  const [found] = await db.select({ id: role.id }).from(role).where(eq(role.slug, slug));
+  if (!found) throw new Error(`No role "${slug}"`);
+  return found.id;
 }

@@ -48,7 +48,7 @@ Decided in [Decide the testing strategy](../planning/issues/21-testing-strategy.
 - **The fixture catalog generator:** a seeded PRNG over curated role and skill slugs, a fixed list of **fictional** companies, all three scopes, EN and IT titles. It writes postings, jobs, `job_skill` rows and FTS entries directly, with no ingest pipeline and no AI. Every date is relative to `now`. It serves three uses:
   - **`pnpm db:seed`** (local and preview): migrations + taxonomy + `buildFixtureCatalog({ count: 300 })` + owner bootstrap (fixed fake credentials and a fixed TOTP secret) + fake guest and member, with `seedSandbox` run for the guest.
   - **Sandbox tests:** two named scenarios. **"rich"** has at least 6 qualifying jobs, so all saved jobs and the sent one come from the catalog ([0029](0029-application-tracker.md)). **"sparse"** has fewer than 5, so the remaining saved jobs are topped up with external applications.
-  - **`pnpm bench:match`:** `count: 20000`, for ADR 0020's latency check.
+  - **`pnpm bench:match`:** `count: 20000`, for ADR 0020's latency check. On a new local database, or with `--database-id` on an empty D1 made for it (2026-12-28).
 - A unit test checks every slug in the persona fixture and the generator against the curated seed lists.
 - Preview keeps its "Demo data: sample jobs, not real postings" label.
 
@@ -122,7 +122,7 @@ Decided in [Decide the testing strategy](../planning/issues/21-testing-strategy.
   - **Target size:** a 24px check on the job table and the toolbar.
 - **i18n:** `pnpm i18n:check` (key parity), plus the IT Playwright project. Any missing-message warning fails the test.
 - **Headers and CSP:** a journey asserts ADR 0015's headers on the built app. A shared Playwright fixture fails any test that logs a `securitypolicyviolation`.
-- **Job-match latency:** **not a CI gate**. `pnpm bench:match` on the 20k catalog, run on local and remote preview D1 in [#11](https://github.com/AdrianPaval/jobdash/issues/11), and again by hand whenever scoring SQL changes. The numbers are recorded in ADR 0020.
+- **Job-match latency:** **not a CI gate**. `pnpm bench:match` on the 20k catalog, run on local and remote D1 (a database made for it, not preview, 2026-12-28) in [#11](https://github.com/AdrianPaval/jobdash/issues/11), and again by hand whenever scoring SQL changes. The numbers are recorded in ADR 0020.
 - **Visual regression:** none for now.
 
 ### Preview mechanism (amends 0010 and 0011)

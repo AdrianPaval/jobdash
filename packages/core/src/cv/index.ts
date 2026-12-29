@@ -1,0 +1,192 @@
+import { cv, cvSkill } from "@jobdash/db/schema/cv";
+import { role, skill } from "@jobdash/db/schema/skills";
+import { and, asc, desc, eq, exists, ne, sql } from "drizzle-orm";
+import { can, type Actor } from "../access/index";
+import { activateCv, activateIfNone, activeCvIdOf, handOverActiveCv } from "../account/active-cv";
+import type { Deps } from "../create-core";
+import { insertCapped } from "../insert-capped";
+import { italianLabel, type Label } from "../labels";
+import { fail, ok, type Result } from "../result";
+import { CV_CONTENT_VERSION, emptyCvContent, type CvLanguage } from "./content";
+import { CV_CAPS } from "./limits";
+import { ownCv, roleLabel } from "./own-cv";
+import type { CvSkillInput, NewCv } from "./schemas";
+import { updateCv } from "./update";
+
+export type CvSummary = {
+  id: string;
+  name: string;
+  language: CvLanguage;
+  isActive: boolean;
+  role: Label | null;
+  skillCount: number;
+  updatedAt: Date;
+};
+export type CvSkill = CvSkillInput & {
+  label: Label;
+  isLanguage: boolean;
+  /** Out of the list since it was picked. It stays until the user removes it. */
+  isRetired: boolean;
+};
+export type Cv = Omit<CvSummary, "skillCount"> & {
+  targetRoleId: number | null;
+  skills: CvSkill[];
+};
+
+/** Drizzle can't tell that a CV without a role has no labels either. */
+const labelOrNone = (label: { en: string | null; it: string | null } | null) =>
+  label?.en ? (label as Label) : null;
+
+export const createCv = (deps: Deps, actor: Actor) => {
+  const { db, clock, ids } = deps;
+  const { userId } = actor;
+  const mayManage = can(actor.role, "cv:manage");
+  const isActive = sql<number>`${cv.id} is ${activeCvIdOf(userId)}`.mapWith(Boolean);
+
+  return {
+    /** The active one first, then the last edited. And how many this user may keep. */
+    list: async (): Promise<Result<{ cvs: CvSummary[]; cap: number }, "not_found">> => {
+      if (!mayManage) return fail("not_found");
+      const rows = await db
+        .select({
+          id: cv.id,
+          name: cv.name,
+          language: cv.language,
+          isActive,
+          role: { en: role.labelEn, it: italianLabel(role) },
+          skillCount: db.$count(cvSkill, eq(cvSkill.cvId, cv.id)),
+          updatedAt: cv.updatedAt,
+        })
+        .from(cv)
+        .leftJoin(role, eq(role.id, cv.targetRoleId))
+        .where(eq(cv.userId, userId))
+        .orderBy(desc(isActive), desc(cv.updatedAt), desc(cv.createdAt), asc(cv.id));
+      const cvs = rows.map((row) => ({ ...row, role: labelOrNone(row.role) }));
+      return ok({ cvs, cap: CV_CAPS[actor.role] });
+    },
+
+    get: async ({ id }: { id: string }): Promise<Result<Cv, "not_found">> => {
+      if (!mayManage) return fail("not_found");
+      const [[found], skills] = await db.batch([
+        db
+          .select({
+            id: cv.id,
+            name: cv.name,
+            language: cv.language,
+            isActive,
+            targetRoleId: cv.targetRoleId,
+            role: { en: role.labelEn, it: italianLabel(role) },
+            updatedAt: cv.updatedAt,
+          })
+          .from(cv)
+          .leftJoin(role, eq(role.id, cv.targetRoleId))
+          .where(ownCv(userId, id)),
+        db
+          .select({
+            skillId: skill.id,
+            label: { en: skill.labelEn, it: italianLabel(skill) },
+            isLanguage: sql<number>`${skill.category} = 'spoken_language'`.mapWith(Boolean),
+            isRetired: sql<number>`${skill.retiredAt} is not null`.mapWith(Boolean),
+            years: cvSkill.years,
+            level: cvSkill.level,
+          })
+          .from(cvSkill)
+          .innerJoin(cv, eq(cv.id, cvSkill.cvId))
+          .innerJoin(skill, eq(skill.id, cvSkill.skillId))
+          .where(ownCv(userId, id))
+          .orderBy(asc(skill.id)),
+      ]);
+      return found ? ok({ ...found, role: labelOrNone(found.role), skills }) : fail("not_found");
+    },
+
+    /** The user's first CV is active at once. */
+    create: async (
+      input: NewCv,
+    ): Promise<
+      Result<
+        { id: string; name: string; isActive: boolean },
+        "not_found" | "invalid_input" | "cap_reached"
+      >
+    > => {
+      if (!mayManage) return fail("not_found");
+      const { language, targetRoleId } = input;
+      const headline = await roleLabel(db, targetRoleId, language);
+      if (targetRoleId !== null && headline === null) return fail("invalid_input");
+      const id = ids.new();
+      const now = new Date(clock.now());
+      const name = input.name || `${headline ?? "CV"} · ${language.toUpperCase()}`;
+      const made = await insertCapped(db, {
+        table: cv,
+        row: {
+          id,
+          userId,
+          name,
+          language,
+          targetRoleId,
+          content: JSON.stringify(emptyCvContent(language, headline)),
+          contentSchemaVersion: CV_CONTENT_VERSION,
+          template: "letter",
+          templateOptions: JSON.stringify({ techLine: true, skillYears: false }),
+          clonedFromCvId: null,
+          createdAt: now,
+          updatedAt: now,
+        },
+        countWhere: eq(cv.userId, userId),
+        cap: CV_CAPS[actor.role],
+        also: (condition) => [activateIfNone(db, { userId, cvId: id, condition, now })],
+      });
+      if (!made.ok) return made;
+      const [active] = await db
+        .select({ id: cv.id })
+        .from(cv)
+        .where(eq(cv.id, activeCvIdOf(userId)));
+      return ok({ id, name, isActive: active?.id === id });
+    },
+
+    update: async (changes: Parameters<typeof updateCv>[2]) =>
+      mayManage ? updateCv(deps, userId, changes) : fail("not_found"),
+
+    /** Deleting the active CV hands over to another one, and says which (ADR 0026). */
+    delete: async ({
+      id,
+    }: {
+      id: string;
+    }): Promise<Result<{ newActive: string | null }, "not_found">> => {
+      if (!mayManage) return fail("not_found");
+      const isSameLanguage = sql`${cv.language} = (select gone.language from ${cv} as gone where gone.id = ${id})`;
+      const successor = db
+        .select({ id: cv.id })
+        .from(cv)
+        .where(and(eq(cv.userId, userId), ne(cv.id, id)))
+        .orderBy(desc(isSameLanguage), desc(cv.updatedAt), desc(cv.createdAt), asc(cv.id))
+        .limit(1);
+      const [handedOver, deleted, [active]] = await db.batch([
+        handOverActiveCv(db, {
+          userId,
+          cvId: id,
+          successor: sql`${successor}`,
+          now: new Date(clock.now()),
+        }),
+        db.delete(cv).where(ownCv(userId, id)),
+        db
+          .select({ name: cv.name })
+          .from(cv)
+          .where(eq(cv.id, activeCvIdOf(userId))),
+      ]);
+      if (deleted.meta.changes === 0) return fail("not_found");
+      return ok({ newActive: handedOver.meta.changes > 0 ? (active?.name ?? null) : null });
+    },
+
+    setActive: async ({ id }: { id: string }): Promise<Result<void, "not_found">> => {
+      if (!mayManage) return fail("not_found");
+      const condition = exists(db.select({ id: cv.id }).from(cv).where(ownCv(userId, id)));
+      const { meta } = await activateCv(db, {
+        userId,
+        cvId: id,
+        condition,
+        now: new Date(clock.now()),
+      });
+      return meta.changes === 1 ? ok(undefined) : fail("not_found");
+    },
+  };
+};

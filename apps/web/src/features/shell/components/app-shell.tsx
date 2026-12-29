@@ -1,40 +1,44 @@
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { APP_NAME, APP_NAME_SHORT } from "@/brand";
+import { ActiveCv } from "@/features/cv/components/active-cv";
 import { LanguageControl } from "@/features/display/components/language-control";
 import { ThemeControl } from "@/features/display/components/theme-control";
 import type { Theme } from "@/features/display/options";
 import { SignOutButton } from "@/features/sign-in/components/sign-out-button";
+import { ToastProvider } from "@/ui/toast";
 import { RailItems, TabItems } from "./nav-items";
 
 /** What every signed-in page sits in: the rail, or on a phone the top bar and the tab bar. */
 export function AppShell({ theme, children }: { theme: Theme; children: ReactNode }) {
   const t = useTranslations("shell");
   return (
-    <div className="min-h-dvh md:grid md:grid-cols-[calc(72px+env(safe-area-inset-left))_minmax(0,1fr)] xl:grid-cols-[calc(216px+env(safe-area-inset-left))_minmax(0,1fr)]">
-      <a
-        href="#content"
-        className="fixed top-2 left-2 z-30 rounded-control border border-line bg-sheet px-3.5 py-2 font-bold text-ink not-focus:sr-only focus-visible:-outline-offset-4"
-      >
-        {t("skipToContent")}
-      </a>
-      <Rail theme={theme} />
-      <TopBar />
-      {/* Before the content, as the rail is: by keyboard it would otherwise come after every job. */}
-      <nav
-        aria-label={t("mainNavigation")}
-        className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-sheet pb-[env(safe-area-inset-bottom)] md:hidden"
-      >
-        <TabItems />
-      </nav>
-      <main
-        id="content"
-        tabIndex={-1}
-        className="min-w-0 px-3.5 pt-4 pb-24 outline-none md:pt-[22px] md:pr-[calc(24px+env(safe-area-inset-right))] md:pb-20 md:pl-6"
-      >
-        {children}
-      </main>
-    </div>
+    <ToastProvider dismiss={t("dismiss")}>
+      <div className="min-h-dvh md:grid md:grid-cols-[calc(72px+env(safe-area-inset-left))_minmax(0,1fr)] xl:grid-cols-[calc(216px+env(safe-area-inset-left))_minmax(0,1fr)]">
+        <a
+          href="#content"
+          className="fixed top-2 left-2 z-30 rounded-control border border-line bg-sheet px-3.5 py-2 font-bold text-ink not-focus:sr-only focus-visible:-outline-offset-4"
+        >
+          {t("skipToContent")}
+        </a>
+        <Rail theme={theme} />
+        <TopBar />
+        {/* Before the content, as the rail is: by keyboard it would otherwise come after every job. */}
+        <nav
+          aria-label={t("mainNavigation")}
+          className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-sheet pb-[env(safe-area-inset-bottom)] md:hidden"
+        >
+          <TabItems />
+        </nav>
+        <main
+          id="content"
+          tabIndex={-1}
+          className="min-w-0 px-3.5 pt-4 pb-24 outline-none md:pt-[22px] md:pr-[calc(24px+env(safe-area-inset-right))] md:pb-20 md:pl-6"
+        >
+          {children}
+        </main>
+      </div>
+    </ToastProvider>
   );
 }
 
@@ -50,10 +54,12 @@ function Rail({ theme }: { theme: Theme }) {
         <RailItems />
       </nav>
       <div className="mt-auto flex flex-col gap-3.5 text-label max-xl:items-center xl:px-2.5">
-        <p className="font-semibold max-xl:hidden">
-          {t("activeCv")}
-          <span className="block text-row-title text-on-rail">{t("noCv")}</span>
-        </p>
+        <div className="max-xl:hidden">
+          <p aria-hidden className="font-semibold">
+            {t("activeCv")}
+          </p>
+          <ActiveCv place="rail" />
+        </div>
         <div>
           <p aria-hidden className="mb-1 font-semibold max-xl:hidden">
             {t("language")}
@@ -73,14 +79,12 @@ function Rail({ theme }: { theme: Theme }) {
 }
 
 function TopBar() {
-  const t = useTranslations("shell");
   return (
     <header className="on-ink sticky top-0 z-10 flex items-center gap-2.5 px-[max(16px,env(safe-area-inset-left),env(safe-area-inset-right))] py-2.5 md:hidden">
       <Wordmark />
-      <p className="ml-auto min-w-0 text-meta font-semibold text-on-rail">
-        <span className="sr-only">{t("activeCv")}: </span>
-        {t("noCv")}
-      </p>
+      <div className="ml-auto flex min-w-0 text-meta">
+        <ActiveCv place="bar" />
+      </div>
       <LanguageControl />
     </header>
   );

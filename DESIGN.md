@@ -494,17 +494,18 @@ Chips are custom Badge variants (ok, gap, opt). A chip shows a skill's state by 
 - **gap (missing, required):** Vermilion Wash fill with a 1.5px Vermilion border, an X icon and weight-600 text.
 - **opt (missing, preferred or unspecified):** a transparent fill with a dashed Ruling border and Franking Grey text. A non-required skill that is on your CV keeps the dashed border but takes the ok colours and check icon. In the detail panel, preferred skills carry a small "preferred" suffix.
 - **In a row:** the first 8, technical skills first, then "+4" for the rest. The detail panel has them all under "Skills" (2026-12-27).
-- **Until there are CVs and required skills** (issues #11 and #13), every chip is the dashed one of the no-CV state, without state text or a legend: there is only one state to explain (2026-12-27).
-- Every chip ends with screen-reader-only state text (", missing, required"). A legend above the table pairs each state with its meaning.
+- **Until we know which skills are required** (issue #13), there are two states: on your CV (ok colours and check, with the dashed border) and missing (the dashed grey one). No gap chips and no years hint. Without a CV every chip is the dashed one, without state text (2026-12-28).
+- Every chip ends with screen-reader-only state text (", missing, required"; until issue #13 only ", missing" or ", on your CV"). A legend above the table pairs each state with its meaning.
 
 ### Toggles and segmented controls
 - **Remote / Italy toggles:** shadcn Toggle with `aria-pressed`. Each is a sheet with a Ruling border, a 6px radius and 8px × 12px padding, holding a 16px box. When pressed, the border turns ink and the box fills ink with a white check. A plain-language scope summary follows the toggles ("Remote jobs open to Italy"), after the number of jobs found. While a search leaves jobs out, a "See all 655 open jobs" link sits beside it.
 - **Language (EN/IT):** a ToggleGroup. A rail-bordered segmented control, where the pressed segment is white with ink text.
-- **CV select:** a shadcn Select. On the rail it sits on Raised Ink with a Rail Rule border. In the page header it sits on a sheet.
+- **CV select:** the browser's own select (2026-12-28, was a shadcn Select): a phone shows its own list, and long names are cut off with an ellipsis. On the rail and in the phone's top bar it sits on Raised Ink with a Rail Rule border. In the page header it sits on a sheet. The selects of the CV form are the browser's own too.
 
 ### Inputs / Fields
 - **Search:** a sheet with a Ruling border, a 6px radius and a leading search icon in Franking Grey. Focus-within turns the border ink and adds a 1px ink outline. Pressing "/" focuses it from anywhere on the page, except behind an open sheet. It searches while you type, after a pause of 300ms.
 
+- **Text size on a phone:** 16px in every field, because iOS zooms the page into a smaller one.
 - **Form fields** (sign-in, dialogs): a weight-600 label over a sheet with a **Franking Grey** border, because Ruling has only 1.3:1 contrast and a field's edge needs 3:1. Same corners and focus as Search.
 - **Checkbox:** an 18px box with a 3px radius and a Franking Grey border. Ticked, it takes the Ink button's fill and check colour.
 
@@ -516,7 +517,8 @@ Chips are custom Badge variants (ok, gap, opt). A chip shows a skill's state by 
 A plain semantic `<table>`: the database sorts and pages, so there is no table library (2026-12-27, was TanStack Table). It sits on a white sheet with an 8px radius and a Ruling border.
 - **Headers:** 12.5px, weight 600, Franking Grey. Each is a link to the sorted list, in a header cell with `aria-sort`. Title, company and posted sort; where is free text, so it doesn't. Below 1600px, where the company stands under the title, its sort link stands beside the title's in the same header cell. Pressing the sorted column turns the order round. The sorted column turns Letter Ink and shows a chevron, and unsorted chevrons appear only on hover.
 - **Rows:** hover takes Hover Wash, selection takes Selected Blue, and focus draws an inset 2px ring. The focus itself is on the title, which is a link to the job, and the row draws its ring. The list is one tab stop (roving tabindex): ↑ ↓ Home End move between rows, Enter or Space opens the detail, and Tab goes on to that row's source and Apply. A click anywhere on a row opens it too.
-- **Match cell:** a fixed grid with the meter right-aligned in 64px and the % in 3.2em, weight 700.
+- **Match cell:** a fixed grid with the meter right-aligned in 64px and the % in 3.2em, weight 700. Until issue #13 there is no meter, only the %. With too few known skills it is "—" in Franking Grey, with the reason as its tooltip. On phone it stands above Apply.
+- **Order:** the best match first for whoever has an active CV with skills, or else the newest. The address names an order only once one was chosen (2026-12-28).
 - **Source:** a line of its own under the title (and under the meta sub-line where that shows): "Source:" in Franking Grey, then the source's name as an underlined Letter Ink link, weight 600. Every row has it at every width, because the sources require the credit. When other sources list the job too, the line goes on: "· also on Remote OK, We Work Remotely", each name a link of the same kind and a stop of its own for Tab. A job from a company's own board reads "Fiordo · via Ashby", as one link. The detail panel has the same line.
 - **Apply:** a small secondary button with an external-link icon at the end of the row, never yellow: that is for Next. It opens in a new tab.
 - **Place unknown:** the Where column says "Not stated"; in the meta sub-line the place is left out.
@@ -537,10 +539,12 @@ Under the button that starts a run, the last 14 runs of each source, to read onl
 Companies' boards stand under the name of their host, on one white sheet with a line for each: a chevron, the company at weight 600, and below it the last run ("27 Dec 2026, 04:17 · Failed · http_404") and its counts. The line is a native `<details>` that opens to the board's own table of runs. A company taken off the list keeps its line, marked "no longer on the company list".
 
 ### Match meter
-One segment per required skill (8×13px, 1.5px Match Green border, 2px radius, 2px gap), filled for each one you have. The meter is exactly as long as the job's required list. It is `aria-hidden`, and the cell carries the label instead ("88%, 3 of 3 required skills").
+One segment per required skill (8×13px, 1.5px Match Green border, 2px radius, 2px gap), filled for each one you have. The meter is exactly as long as the job's required list. It is `aria-hidden`, and the cell carries the label instead ("88%, 3 of 3 required skills"). Waits for issue #13, which finds out what is required (2026-12-28).
 
 ### Detail panel
 A static aside at ≥1024px (360px wide, 400px from 1280px), which says "Pick a job to read it here." while no job is open, or a shadcn Sheet (Radix Dialog) below that, with a scrim, Escape and a Back button. Opening a job moves the focus into the panel, so the arrows scroll it. Closing returns focus to the row. In order, the panel shows the title, two meta lines, the Display match figure with "match with <CV>" and the meter, the postmark if the job is saved, or the tracking strip if it was sent, the Save and Apply buttons (Apply as in the table: secondary, with the external-link icon) ("View application" replaces Save on a sent job, and a job not yet sent also gets "Mark as sent"), "Tailor a CV for this job" as a plain secondary button (not on phone), the required skills ("Required skills · 3/3") then the preferred and other skills, and last the description, sanitised, under its own section label. A job that has closed says "No longer listed".
+
+**How the match is explained** (2026-12-28): under the figure, "Matches 3 of 6 skills" (from issue #13 on "4 of 5 required · 2 of 6 preferred"), then "How is this calculated?", which folds out in place with the weights. A native `<details>`, not a popover: it works by keyboard and in the phone's sheet with nothing on top of it.
 
 ### Apply next list
 Saved jobs as an ordered list of 8px-radius sheets on a 44px | fluid | match | postmark | arrows grid. The position number is set in Titillium 26px, Franking Grey except at the head, which is Letter Ink and carries the yellow "next" tag. On phone, the postmark and match columns hide and the arrows sit side by side at 40×40px.
@@ -670,9 +674,10 @@ After rank 30, a full-width Hover Wash row reads "Market fit counts the skills a
 
 ### No-CV states
 When a user has no CV, or none is active, every surface still works. Match vocabulary steps back, because nothing can be "missing" against no CV (ADR 0026). Drawn in the CV builder prototype (round 4) and confirmed as written.
-- **Rail CV select:** "No CV yet" (IT "Nessun CV") with one item, "Create a CV", which opens the New CV dialog. With CVs but none active, it reads "Choose a CV".
+- **Rail CV select:** "No CV yet" (IT "Nessun CV"), a link that opens the New CV dialog (2026-12-28, was a select with one item). With CVs but none active, it reads "Choose a CV".
 - **CVs but none active:** every page that scores against the CV shows one flat line under its title: "You have CVs, but none is active. Pick one to score jobs against." with a link to CVs. The detail panel's link reads "Choose a CV" instead of "Add a CV…".
-- **Search:** the Match column stays in place and shows "—" in Franking Grey, with the tooltip "Add a CV to see your match". The default sort becomes newest, and the "best match" header is disabled with that reason. Chips **drop the ✓/✗ states** and show importance only: required skills get a solid 1px Ink outline, the others the usual dashed Ruling border. No vermilion appears anywhere. The legend reads "Required · Preferred or unspecified · Without a CV, skills show what each job asks for, not what you have."
+- **Search:** the Match column stays in place and shows "—" in Franking Grey, with the tooltip "Add a CV to see your match". The default sort becomes newest, and the "best match" header is disabled with that reason. Chips **drop the ✓/✗ states** and show importance only: required skills get a solid 1px Ink outline, the others the usual dashed Ruling border. No vermilion appears anywhere. The legend reads "Required · Preferred or unspecified · Without a CV, skills show what each job asks for, not what you have." Until issue #13 it is one line that links to the way out: "Add a CV to see your match. Until then, skills show what each job asks for, not what you have." It also gives a phone, which has no tooltips, the reason (2026-12-28).
+- **An active CV without skills** counts as no CV on Search, with "Add skills to see your match" and a link to that CV (2026-12-28).
 - **Detail panel:** no match figure and no meter. In their place, one line: "Add a CV to see how you match", linking to CVs.
 - **Apply next:** manual ordering works. "Re-sort by match" is disabled and gives the reason. The per-row match reason line is hidden.
 - **Market insights:** the role defaults to role 0. No ✓/✗ column and no market-fit card. One Meta line under the headline: "Add a CV with a target role to see your coverage".
@@ -693,7 +698,7 @@ Non-printing controls under the selected entry, on the airmail ground with a Rul
 - **Entry controls:** reorder arrows are 32×28px; Alt+↑/↓ also moves the focused entry. After a move, focus stays on the arrow and a live region says "Moved to position 2 of 3." After Remove, a toast offers Undo, and focus goes to the next entry, or to the Add row if none is left.
 
 ### Save status and field status line
-- **Autosave:** no Save button. Edits save after 700ms of quiet; accepting an AI suggestion saves at once. The status reads "✓ Saved 18:40", "Saving…", or, on failure, "Not saved, retrying…" in Letter Ink at weight 600 until a retry succeeds. Leaving the page is guarded while a save is pending or failed.
+- **Autosave:** no Save button. Edits save after 700ms of quiet; accepting an AI suggestion saves at once. The status reads "Changes save by themselves." until the first edit, then "Saving…" and "Saved 18:40", or, on failure, "Not saved, retrying…" in Letter Ink at weight 600 until a retry succeeds. What the server refuses says why ("Not saved. …") and goes again with the next edit (2026-12-28). Leaving the form saves at once. Leaving the page is guarded while a save is pending or failed: a link in the app first waits for the save, so the next page never shows matches of an older CV (2026-12-28). Only a problem is read out by a screen reader, because a message after every change would be noise.
 - **Field status line:** in the bar, for the focused field: its label, then the counter from 80% of its Zod limit ("1,140 of 1,200"; weight 700 at the limit), then its warning.
 - **Things to check:** "N things to check" is a ghost button that moves focus to the next warning field, selecting its entry if needed. Warnings never block saving or export.
 
@@ -702,7 +707,7 @@ A combobox (`aria-activedescendant`) over EN and IT labels and aliases, so "acce
 - **Input:** the search-style field with a leading search icon: "Type a skill, e.g. React or accessibilità".
 - **Options:** a flat bordered listbox. Each row shows the label in the CV's language (weight 700), the other language's label in Franking Grey, and at the right either the demand in the target role's market or "on this CV". Arrow keys move, Enter adds and keeps focus in the input, Escape closes.
 - **Demand** shows from P2, when the data exists. In P1 the right side is empty unless the skill is "on this CV".
-- **Phone:** options and the input are at least 40px high, and the listbox stays above the on-screen keyboard.
+- **Phone:** options and the input are at least 40px high, and the listbox stays above the on-screen keyboard. For that the field moves to the top of the screen, and the page ends in 60% of a screen of empty space. Held sideways, a phone is as wide as a tablet, so what is made for a phone also applies below 480px of height (the `phone` variant, 2026-12-28).
 - **No match:** one line, "No skill called '…'. Skills come from a fixed list so they can be matched to jobs."
 
 ### Skill rows (plane)

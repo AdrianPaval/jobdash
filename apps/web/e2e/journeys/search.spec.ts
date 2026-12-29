@@ -73,7 +73,9 @@ test("a reader finds a job by typing, narrows the list and reads the job, by key
   await press("Space");
   await expect(page).toHaveURL("/jobs?scope=global");
   await expect(openers).toHaveCount(25);
-  await expect(page.getByRole("status")).toContainText(messages.jobs.scopes.global);
+  await expect(page.getByRole("main").getByRole("status")).toContainText(
+    messages.jobs.scopes.global,
+  );
 
   // One Tab stop per list: the first row. The arrows go on from there.
   for (let tabs = 0; tabs < 9; tabs++) {

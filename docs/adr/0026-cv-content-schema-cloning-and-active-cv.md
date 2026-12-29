@@ -24,7 +24,7 @@ Decided in [Decide the CV content schema, cloning and the active CV](../planning
 - **Skills and spoken languages are not in `content`.** Both live only in `cv_skill`. Spoken languages are skills of category `spoken_language`, so a CV listing "Italian" matches postings that require Italian. Templates print them as a separate "Languages" block.
 - **Plain text only.** Strings may contain line breaks, and nothing else is interpreted: no Markdown, no HTML. Bullets are their own field, `highlights: string[]`. Links appear only in URL fields (`https://`/`http://`; `mailto:` only for email). Nothing needs sanitising, the PDF templates map fields straight to nodes, and the AI output stays a simple JSON shape.
 - **Dates** are strings in the form `YYYY-MM` or `YYYY`. `start` is required on experience, education and project entries. `end: null` means "present" ("in corso"). A certification has an optional `issued` date.
-  - Zod checks that `end` is not before `start` (compared at the precision both share), and that `start` is not in the future (education may carry an expected future end).
+  - Zod checks that `end` is not before `start` (compared at the precision both share), and that `start` is not in the future (education may carry an expected future end). The second check belongs to the editor that writes dates (P3), not to `CvContent`: it depends on today, and the P1 form writes no dates (2026-12-28).
   - Dates are formatted with `Intl.DateTimeFormat` in the **CV's** language.
 - **Order** is the user's. The editor offers a one-click "Sort by date", newest first, and never re-sorts on its own.
 - **Every list entry has a stable `id`** (a short random string, generated client-side). It keeps reordering stable and lets later AI suggestions point at an entry.
@@ -270,6 +270,7 @@ Owner-editable defaults in `app_setting`:
 
 - **The CV cap is enforced inside the insert:** `INSERT INTO cv … SELECT … WHERE (SELECT COUNT(*) FROM cv WHERE user_id = ?) < ?`. Zero rows means the cap was reached, so parallel clicks can't overshoot (the same pattern as 0021's invite claim). The import cap works the same way on `cv_import`, before the R2 upload.
 - At the cap, a calm EN/IT message: "You can keep up to 5 CVs in the demo. Delete one to add another."
+- **Until the owner has a page to change them** ([#13](https://github.com/AdrianPaval/jobdash/issues/13)), the CV caps are constants in `core/cv`, not rows of `app_setting` (2026-12-28).
 
 ### Module seams ([0022](0022-module-boundaries-and-folder-layout.md))
 - **Table ownership:** `core/cv` owns `cv`, `cv_skill`, `cv_snapshot` and `cv_import`; `core/account` owns `user_pref`. No other module touches them.
@@ -378,3 +379,9 @@ Decided in [Decide how a CV gets into P1](../planning/issues/34-p1-cv.md) on 202
 - **It is one helper,** `insertCapped` in `packages/core`, with a kept test on two test-only tables shaped like `cv` and `cv_skill`. [#11](https://github.com/AdrianPaval/jobdash/issues/11) uses it for the real ones.
 - **A refused insert doesn't stop the batch.** Zero rows isn't an error, so every child insert carries its own `WHERE EXISTS` on the parent.
 - **Drizzle can't put `db.run(sql)` in a D1 `batch()`;** `db.insert(table).select(sql)` works.
+
+## Verified (2026-12-28)
+
+- **The skill picker on a real Android phone (Chrome): yes, upright.** The list shows in full above the keyboard, and adding a skill keeps the keyboard open and the focus in the field.
+- **Held sideways it is tight.** The keyboard leaves about 100px, so the field moves to the very top and the list shrinks to one option at a time, which scrolls. The full-screen sheet wouldn't have more room, so the fallback isn't used.
+- **Not checked yet: a real iPhone (Safari).** An emulated phone can't show it, because it has no on-screen keyboard.

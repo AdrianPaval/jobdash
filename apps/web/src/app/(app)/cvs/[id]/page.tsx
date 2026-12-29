@@ -1,0 +1,70 @@
+import { CV_LIMITS } from "@jobdash/core";
+import { ArrowLeft } from "lucide-react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { NextIntlClientProvider } from "next-intl";
+import { getMessages, getTranslations } from "next-intl/server";
+import { cache } from "react";
+import { saveCv } from "@/features/cv/actions";
+import { CvForm } from "@/features/cv/components/cv-form";
+import { CvTags } from "@/features/cv/components/cv-tags";
+import { MakeActive } from "@/features/cv/components/make-active";
+import { PageHeader } from "@/features/shell/components/page-header";
+import { requireSignedIn } from "@/server/auth/get-auth";
+import { getActor } from "@/server/get-actor";
+import { getCore } from "@/server/get-core";
+
+/** For the page and its title. */
+const getCv = cache(async (id: string) => {
+  const actor = await getActor();
+  const found = actor && (await getCore().as(actor).cv.get({ id }));
+  return found?.ok ? found.value : null;
+});
+
+export async function generateMetadata({ params }: PageProps<"/cvs/[id]">): Promise<Metadata> {
+  const cv = await getCv((await params).id);
+  return { title: cv?.name ?? (await getTranslations("shell"))("cvs") };
+}
+
+export default async function CvPage({ params, searchParams }: PageProps<"/cvs/[id]">) {
+  await requireSignedIn();
+  const actor = await getActor();
+  if (!actor) notFound();
+  const [cv, options, t, { cvs: texts, errors }, { start }] = await Promise.all([
+    getCv((await params).id),
+    getCore().as(actor).skills.options(),
+    getTranslations("cvs"),
+    getMessages(),
+    searchParams,
+  ]);
+  if (!cv || !options.ok) notFound();
+  const { id, name, language, isActive } = cv;
+  return (
+    <NextIntlClientProvider messages={{ cvs: texts, errors }}>
+      <Link
+        href="/cvs"
+        className="mb-1 inline-flex min-h-8 items-center gap-1.5 font-semibold hover:underline phone:min-h-10"
+      >
+        <ArrowLeft aria-hidden size={16} />
+        {t("all")}
+      </Link>
+      <PageHeader title={name} />
+      <div className="max-w-[720px]">
+        <div className="mb-2 flex min-h-8 flex-wrap items-center gap-2">
+          <CvTags language={language} isActive={isActive} />
+          {!isActive && <MakeActive id={id} name={name} done={t("nowActive", { name })} />}
+        </div>
+        <CvForm
+          key={id}
+          cv={cv}
+          skills={options.value.skills}
+          roles={options.value.roles}
+          limits={CV_LIMITS}
+          save={saveCv}
+          startWithSkills={start === "skills"}
+        />
+      </div>
+    </NextIntlClientProvider>
+  );
+}

@@ -21,7 +21,7 @@ import { repairIndex } from "../jobs/search-index";
 import { fail, ok, type Result } from "../result";
 import { isBoard, isBoardSql } from "./board-key";
 import { closePostings, LIFECYCLE } from "./close-postings";
-import { inList } from "./in-list";
+import { inList } from "../in-list";
 import { STALE_AFTER_MS } from "./lifecycle";
 
 /** Longer than any run takes, waits included. One that is still going by then has died. */

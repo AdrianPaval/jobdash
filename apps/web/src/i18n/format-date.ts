@@ -16,3 +16,11 @@ export const formatDate = (date: Date, language: string) =>
     year: "numeric",
     timeZone: "Europe/Rome",
   }).format(date);
+
+/** A time such as "18:40". In Rome's time too. */
+export const formatClock = (date: Date, language: string) =>
+  new Intl.DateTimeFormat(LOCALES[language], {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Europe/Rome",
+  }).format(date);
