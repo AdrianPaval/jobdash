@@ -44,6 +44,8 @@ export default defineConfig({
           name: "workerd",
           include: ["{packages/*,apps/ingest}/src/**/*.test.ts"],
           setupFiles: ["testing/apply-migrations.ts"],
+          // Whole ingest runs and hundreds of jobs in one test, while the other files run beside it.
+          testTimeout: 30_000,
           // CommonJS, which the pool can't load by itself (ADR 0024).
           deps: { optimizer: { ssr: { enabled: true, include: ["sanitize-html"] } } },
         },

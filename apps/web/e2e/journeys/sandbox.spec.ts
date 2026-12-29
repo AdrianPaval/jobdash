@@ -107,19 +107,23 @@ test("a guest changes the demo CV, sees the match change, and resets the sandbox
   await expect(missing).toBeHidden();
   await expect(waiting).toBeVisible();
   const [before = 0] = await percentsOf(page);
+  // The best job, and a skill of the persona's that it asks for.
+  const best = page.locator("[data-row]").filter({ visible: true }).first();
+  const job = partsOf(page, t).row((await best.getAttribute("data-row")) ?? "");
+  const held = job.getByRole("listitem").filter({ hasText: `, ${t.jobs.held}` });
+  const skill = ((await held.first().textContent()) ?? "").replace(`, ${t.jobs.held}`, "").trim();
+  const chip = job.getByRole("listitem").filter({ hasText: `${skill}, ` });
 
   await page.goto("/cvs");
   await page.getByRole("link", { name: CV_NAME }).click();
   const saved = page.getByText(new RegExp(`^${fill(t.cvs.saved, { time: "\\d\\d:\\d\\d" })}$`));
-  const remove = (skill: string) =>
-    page.getByRole("button", { name: fill(t.cvs.remove, { skill }), exact: true });
-  for (const skill of ["TypeScript", "React", "Node.js"]) {
-    await remove(skill).click();
-    await expect(remove(skill)).toBeHidden();
-  }
+  const remove = page.getByRole("button", { name: fill(t.cvs.remove, { skill }), exact: true });
+  await remove.click();
+  await expect(remove).toBeHidden();
   await expect(saved).toBeVisible();
   await page.goto("/jobs");
-  await expect.poll(async () => (await percentsOf(page))[0]).toBeLessThan(before);
+  await expect(chip).toHaveText(`${skill}, ${t.jobs.missing}`);
+  expect(Number(/(\d+)\s?%/.exec(await job.innerText())?.[1])).toBeLessThan(before);
 
   await page.getByRole("link", { name: t.shell.account }).filter({ visible: true }).first().click();
   await expect(page).toHaveURL("/account");
@@ -133,10 +137,11 @@ test("a guest changes the demo CV, sees the match change, and resets the sandbox
   await dialog.getByRole("button", { name: t.sandbox.resetConfirm }).click();
   await expect(page.getByRole("status").getByText(t.sandbox.loaded)).toBeVisible();
   await page.goto("/jobs");
+  await expect(chip).toHaveText(`${skill}, ${t.jobs.held}`);
   expect((await percentsOf(page))[0]).toBe(before);
   await page.goto("/cvs");
   await page.getByRole("link", { name: CV_NAME }).click();
-  await expect(remove("TypeScript")).toBeVisible();
+  await expect(remove).toBeVisible();
 });
 
 test("the Account page is for guests only, and on a phone it is under More", async ({
