@@ -4,19 +4,23 @@ import { DemoLabel } from "@/features/shell/components/demo-label";
 import { EmptyState } from "@/features/shell/components/empty-state";
 import { ButtonLink } from "@/ui/button";
 import { changed, scopeName, type SearchAddress } from "../address";
+import type { NoCv } from "../no-cv";
 import { JobList } from "./job-list";
+import { MatchLegend } from "./match";
 import { Pages } from "./pages";
 import { SearchLink } from "./search-navigation";
 
 type Props = {
   search: SearchAddress;
   list: Found;
+  /** Why nothing is matched, if nothing is. */
+  noCv: NoCv | null;
   /** Whether to say that nothing here is real. */
   isDemo: boolean;
 };
 
 /** What a search found: how many jobs, whether they may be stale, and the list or why there is none. */
-export function Results({ search, list, isDemo }: Props) {
+export function Results({ search, list, noCv, isDemo }: Props) {
   const t = useTranslations("jobs");
   const format = useFormatter();
   const { jobs, total, pages, from, to, openJobs, staleSources } = list;
@@ -45,7 +49,8 @@ export function Results({ search, list, isDemo }: Props) {
       )}
       {jobs.length > 0 ? (
         <>
-          <JobList jobs={jobs} search={search} />
+          <MatchLegend noCv={noCv} />
+          <JobList list={list} search={search} noCv={noCv} />
           <Pages search={search} pages={pages} />
         </>
       ) : openJobs === 0 ? (

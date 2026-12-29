@@ -112,7 +112,36 @@
     "description": "Description",
     "noDescription": "There is no description for this job. Its source may have one.",
     "goneTitle": "No longer listed",
-    "gone": "This job has closed, or it never existed."
+    "gone": "This job has closed, or it never existed.",
+    "match": "Match",
+    "percent": "{percent, number}%",
+    "unknownMatch": "Too little is known about this job’s skills to work out a match",
+    "noCv": {
+      "none": "Add a CV to see your match",
+      "inactive": "Choose a CV to see your match",
+      "empty": "Add skills to see your match"
+    },
+    "noCvDetail": {
+      "none": "Add a CV to see how you match",
+      "inactive": "Choose a CV to see how you match",
+      "empty": "Add skills to see how you match"
+    },
+    "noCvLegend": "Until then, skills show what each job asks for, not what you have.",
+    "inactive": "You have CVs, but none is active. Pick one to score jobs against.",
+    "onCv": "On your CV",
+    "notOnCv": "Not on your CV",
+    "held": "on your CV",
+    "missing": "missing",
+    "matchWith": "match with {cv}",
+    "have": "Matches {have, number} of {of, plural, one {# skill} other {# skills}}",
+    "how": {
+      "title": "How is this calculated?",
+      "share": "Each skill the job names has a weight. The match is the share of that weight that is on your CV.",
+      "full": "Programming languages, frameworks, cloud platforms, databases, tools and practices: 1",
+      "half": "Fields of knowledge and spoken languages: 0.5",
+      "quarter": "Soft skills: 0.25",
+      "rest": "Only the exact skill counts, not a similar one. Years of use, level, role and place don’t change it. A job with fewer than 3 known skills has no match."
+    }
   },
   "applyNext": {
     "emptyTitle": "Nothing saved yet",

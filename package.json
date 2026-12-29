@@ -29,6 +29,7 @@
     "fixtures:record": "node scripts/record-fixtures.ts",
     "taxonomy:migrate": "node scripts/write-taxonomy-migration.ts",
     "skills:eval": "node scripts/skills-eval.ts",
+    "bench:match": "node scripts/bench-match.ts",
     "db:seed": "node scripts/seed.ts",
     "sources:validate-board": "node scripts/validate-board.ts",
     "ingest:run": "node scripts/run-ingest.ts",

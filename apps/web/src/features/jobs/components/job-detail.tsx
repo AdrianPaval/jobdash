@@ -1,13 +1,17 @@
-import type { JobDetail as Detail } from "@jobdash/core";
+import type { JobDetail as Detail, JobList } from "@jobdash/core";
 import { ExternalLink } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { ButtonLink } from "@/ui/button";
+import type { NoCv } from "../no-cv";
 import { NewTag, PostedOn, usePlace } from "./job-facts";
+import { MatchDetail } from "./match";
 import { SkillChips } from "./skill-chips";
 import { SOURCE_LINK, SourceLinks } from "./source-links";
 
+type Props = { job: Detail; cv: JobList["cv"]; noCv: NoCv | null };
+
 /** What the detail panel says about a job, below its title. */
-export function JobDetail({ job }: { job: Detail }) {
+export function JobDetail({ job, cv, noCv }: Props) {
   const t = useTranslations("jobs");
   return (
     <>
@@ -26,6 +30,7 @@ export function JobDetail({ job }: { job: Detail }) {
           )}
         />
       </p>
+      <MatchDetail match={job.match} cvName={cv?.name} noCv={noCv} />
       <ButtonLink href={job.applyUrl} rel={job.attribution.rel} target="_blank" className="mt-3.5">
         {t("apply")}
         <span className="sr-only"> ({t("newTab")})</span>
@@ -34,7 +39,7 @@ export function JobDetail({ job }: { job: Detail }) {
       {job.skills.length > 0 && (
         <>
           <h3 className="mt-[22px] mb-1.5 text-label font-bold">{t("skills")}</h3>
-          <SkillChips skills={job.skills} />
+          <SkillChips skills={job.skills} isMatched={job.match !== null} />
         </>
       )}
       <h3 className="mt-[22px] mb-1.5 text-label font-bold">{t("description")}</h3>

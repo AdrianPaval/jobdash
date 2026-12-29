@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { NextIntlClientProvider } from "next-intl";
 import { getMessages, getTranslations } from "next-intl/server";
@@ -9,11 +10,13 @@ import { JobDetail } from "@/features/jobs/components/job-detail";
 import { Results } from "@/features/jobs/components/results";
 import { SearchNavigation } from "@/features/jobs/components/search-navigation";
 import { SearchToolbar } from "@/features/jobs/components/search-toolbar";
+import { whyNoMatch } from "@/features/jobs/no-cv";
 import { readAddress } from "@/features/jobs/schemas";
 import { PageHeader } from "@/features/shell/components/page-header";
 import { requireSignedIn } from "@/server/auth/get-auth";
 import { getActor } from "@/server/get-actor";
 import { getCore } from "@/server/get-core";
+import { getMyCvs } from "@/server/get-my-cvs";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations("shell"))("search") };
@@ -32,14 +35,16 @@ export default async function JobsPage({ searchParams }: PageProps<"/jobs">) {
     redirect(addressOf({ ...rest, ...saved.value }));
   }
   const search = { ...rest, ...scope };
-  const [list, detail] = await Promise.all([
+  const [list, detail, mine] = await Promise.all([
     core.jobs.search(search),
     search.job === null ? null : core.jobs.detail({ id: search.job }),
+    getMyCvs(),
   ]);
   if (!list.ok) notFound();
-  const { pages } = list.value;
+  const { pages, cv } = list.value;
   if (search.page > pages) redirect(addressOf({ ...search, page: pages })); // jobs close: an old link can be past the end
 
+  const noCv = whyNoMatch(cv, mine?.cvs.length ?? 0);
   const t = await getTranslations();
   return (
     <NextIntlClientProvider messages={{ jobs: (await getMessages()).jobs }}>
@@ -47,12 +52,28 @@ export default async function JobsPage({ searchParams }: PageProps<"/jobs">) {
         <div className="lg:-mr-[calc(24px+env(safe-area-inset-right))] lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">
           <div className="min-w-0">
             <PageHeader title={t("shell.search")} />
+            {noCv?.why === "inactive" && (
+              <p className="mb-3">
+                {t("jobs.inactive")}{" "}
+                <Link
+                  href="/cvs"
+                  className="inline-block py-1 font-semibold underline underline-offset-2"
+                >
+                  {t("shell.chooseCv")}
+                </Link>
+              </p>
+            )}
             <SearchToolbar />
-            <Results search={search} list={list.value} isDemo={getEnv().APP_ENV !== "production"} />
+            <Results
+              search={search}
+              list={list.value}
+              noCv={noCv}
+              isDemo={getEnv().APP_ENV !== "production"}
+            />
           </div>
           <DetailPanel title={detail?.ok ? detail.value.title : t("jobs.goneTitle")}>
             {detail?.ok ? (
-              <JobDetail job={detail.value} />
+              <JobDetail job={detail.value} cv={cv} noCv={noCv} />
             ) : (
               <p className="mt-1.5 text-mute">{t("jobs.gone")}</p>
             )}
