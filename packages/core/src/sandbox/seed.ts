@@ -1,7 +1,7 @@
 import { and, not, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { startPreferences } from "../account/active-cv";
-import { deleteApplicationsOf, hasApplications, insertStarters } from "../applications/starters";
+import { deleteApplicationsOf, hasApplications, insertSavedJobs } from "../applications/saved-jobs";
 import type { Deps } from "../create-core";
 import { emptyCvContent } from "../cv/content";
 import { cvExists, deleteCvsOf, hasCvs, insertWholeCv, newCvRow } from "../cv/whole-cv";
@@ -35,9 +35,12 @@ export async function seedSandbox(
     skills: PERSONA.skills.map(({ slug }) => slug),
     role: PERSONA.roleSlug,
   });
-  const missing = PERSONA.skills.filter(({ slug }) => !found.skillIds.has(slug));
-  if (missing.length > 0 || !found.role)
-    console.error("The demo persona names a skill or a role that this database doesn't have");
+  const missing = PERSONA.skills
+    .map(({ slug }) => slug)
+    .filter((slug) => !found.skillIds.has(slug));
+  if (!found.role) missing.push(PERSONA.roleSlug);
+  if (missing.length > 0)
+    console.error(`The demo persona goes without what this database lacks: ${missing.join(", ")}`);
   const skills = PERSONA.skills.flatMap(({ slug, years, level = null }) => {
     const skillId = found.skillIds.get(slug);
     return skillId === undefined ? [] : [{ skillId, years, level }];
@@ -57,7 +60,7 @@ export async function seedSandbox(
     content,
     now,
   });
-  const starters = [
+  const savedJobs = [
     ...jobIds.map((jobId) => ({ id: ids.new(), jobId })),
     ...PERSONA.externalJobs.map((external) => ({ id: ids.new(), external })),
   ].slice(0, SAVED_JOBS);
@@ -74,7 +77,7 @@ export async function seedSandbox(
   const rest: BatchItem<"sqlite">[] = [
     insertSkills,
     startPreferences(db, { userId, cvId, condition, now }),
-    ...insertStarters(db, { userId, jobs: starters, condition, now }),
+    ...insertSavedJobs(db, { userId, jobs: savedJobs, condition, now }),
     markSeeded(db, userId, SEED_VERSION, condition),
   ];
   if (!replace) return (await db.batch([insertCv, ...rest]))[0].meta.changes === 1;

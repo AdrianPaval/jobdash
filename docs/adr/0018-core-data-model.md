@@ -153,7 +153,7 @@ The taxonomy version (with its source versions) lives in `app_setting`, under `t
 **`invite_check`**
 `address`, `period_ms`, `started_at`, `count`. PK `(address, period_ms, started_at)`. Wrong invite codes per network address, deleted after a day (2026-12-28).
 
-Default expiry and roles are settled in [0021](0021-roles-capabilities-and-invites.md): `expires_at` is NOT NULL (default 7 days), `role` is `CHECK (role IN ('user','member'))`, and `user.role` may also be `member`. Sandbox seeding and guest lifetime are settled in [0023](0023-recruiter-sandbox-and-guest-lifetime.md), which adds `user.last_active_at`, `sandbox_seed_version` and `welcome_dismissed_at`.
+Default expiry and roles are settled in [0021](0021-roles-capabilities-and-invites.md): `expires_at` is NOT NULL (default 7 days), `role` is `CHECK (role IN ('user','member'))`, and `user.role` may also be `member`. Sandbox seeding and guest lifetime are settled in [0023](0023-recruiter-sandbox-and-guest-lifetime.md), which adds `user.last_active_at`, `sandbox_seed_version`, `welcome_dismissed_at`, `sandbox_resets_on` and `sandbox_resets`.
 
 **GDPR export** is generated on demand as JSON from every user-owned table (`cv`, `cv_skill`, `cv_snapshot`, `cv_import` metadata, `application`, `invite_redemption`, the user's `ai_usage`), plus their R2 originals. Its shape (a domain-shaped ZIP with slugs, ISO times and a generated `CvContent` JSON Schema, each module writing its own section) is fixed in [0026](0026-cv-content-schema-cloning-and-active-cv.md).
 

@@ -26,6 +26,21 @@ const quote = (value: unknown) =>
       ? String(value)
       : `'${String(value).replaceAll("'", "''")}'`;
 
+/** So that a table which `seedSandbox` starts to write can't be forgotten in `TABLES`. */
+async function refuseUnknownRows(db: D1Database) {
+  const { results } = await db
+    .prepare(
+      `SELECT m.name FROM sqlite_master m JOIN pragma_table_info(m.name) c ON c.name = 'user_id'
+       WHERE m.type = 'table'`,
+    )
+    .all<{ name: string }>();
+  for (const { name } of results) {
+    if (TABLES.includes(name)) continue;
+    if (await db.prepare(`SELECT 1 FROM "${name}" LIMIT 1`).first())
+      throw new Error(`The seed also writes ${name}: add it to TABLES`);
+  }
+}
+
 /**
  * SQL that puts both accounts in, in place of older copies. The real `seedSandbox` makes the guest's
  * data on a throwaway database that has the same jobs, because the target may only take SQL.
@@ -58,6 +73,7 @@ export async function peopleSql(jobsSql: string, now: Date): Promise<string> {
     }
     await DB.prepare("UPDATE user SET last_active_at = ?").bind(now.getTime()).run();
 
+    await refuseUnknownRows(DB);
     const lines = PEOPLE.map(({ email }) => `DELETE FROM user WHERE email = ${quote(email)};`);
     for (const table of TABLES) {
       const { results } = await DB.prepare(`SELECT * FROM "${table}"`).all();

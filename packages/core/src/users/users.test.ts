@@ -138,6 +138,32 @@ test("a reset link lasts an hour, and a new one replaces it", async () => {
   });
 });
 
+test("a sandbox reset changes the guest's CVs, saved jobs and settings, and no other table", async () => {
+  const world = await start();
+  const { userId } = await world.join();
+  await world.signIn(userId);
+  await runSource(world, newSource(), [makePosting()]);
+  const actor = { userId, role: "user", twoFactorPassed: true } as const;
+  const signedInAt = new Date(world.clock.now());
+  const cvId = await useEverything(world, { ...actor, signedInAt });
+  const read = async () => {
+    const [found] = await world.db.select().from(user).where(eq(user.id, userId));
+    return { ...(await rowsOf(world, userId, cvId)), user: [found] };
+  };
+  const before = await read();
+  expect(await world.core.as({ ...actor, signedInAt }).sandbox.reset()).toEqual(DONE);
+  const after: Record<string, unknown> = await read();
+  const replaced = ["application", "cv", "cv_skill", "user_pref"];
+  const counted = { sandboxResetsOn: expect.any(String) as unknown, sandboxResets: 1 };
+  // So `ai_usage` is covered from the day it exists: `useEverything` has to fill it (issue #13).
+  for (const [table, rows] of Object.entries(before)) {
+    expect(rows, `an empty ${table} would prove nothing`).not.toEqual([]);
+    if (table === "user") expect(after[table]).toEqual([{ ...before.user[0], ...counted }]);
+    else if (replaced.includes(table)) expect(after[table], table).not.toEqual(rows);
+    else expect(after[table], table).toEqual(rows);
+  }
+});
+
 test("deleting a user leaves no trace of them, and their invite stays used up", async () => {
   const world = await start();
   const email = `${world.ids.new()}@example.com`;

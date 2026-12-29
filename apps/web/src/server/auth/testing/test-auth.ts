@@ -27,9 +27,10 @@ export async function startAuth(folder?: string) {
   const db = createDb(DB);
   const deps = { db, files: FILES, clock: systemClock, ids: randomIds };
   const core = createCore(deps);
+  const visitor = core.visitor();
   const auth = createAuth({
     db,
-    visitor: core.visitor(),
+    visitor,
     baseURL: ORIGIN,
     secret: SECRET,
     github: { clientId: "test-client", clientSecret: "test-secret" },
@@ -38,6 +39,8 @@ export async function startAuth(folder?: string) {
     auth,
     DB,
     core,
+    /** The one that `auth` uses, so that a test can break it. */
+    visitor,
     deps,
     /** The bindings and variables of a local Worker, for code that reads them itself. */
     env: { DB, FILES, APP_ENV: "local", BETTER_AUTH_SECRET: SECRET },

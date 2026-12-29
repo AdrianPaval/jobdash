@@ -4,10 +4,13 @@ import { formatDate } from "@/i18n/format-date";
 import { SECTION_HEADING } from "@/ui/section-heading";
 import { LoadDemoData, ResetSandbox } from "./sandbox-button";
 
-type Props = { persona: string; sandbox: Pick<SandboxStatus, "deletesOn" | "isEmpty"> };
+type Props = {
+  persona: string;
+  sandbox: Pick<SandboxStatus, "deletesOn" | "isEmpty" | "isSeeded">;
+};
 
 /** The Account page's part for guests: until when their data stays, and how to start again. */
-export function SandboxSection({ persona, sandbox: { deletesOn, isEmpty } }: Props) {
+export function SandboxSection({ persona, sandbox: { deletesOn, isEmpty, isSeeded } }: Props) {
   const t = useTranslations("sandbox");
   const date = formatDate(deletesOn, useLocale());
   return (
@@ -19,7 +22,7 @@ export function SandboxSection({ persona, sandbox: { deletesOn, isEmpty } }: Pro
         {t("title")}
       </h2>
       <div className="mb-3.5 flex max-w-[65ch] flex-col gap-1 text-pretty">
-        <p>{isEmpty ? t("missing") : t("about", { persona })}</p>
+        <p>{isEmpty ? t("missing") : isSeeded ? t("about", { persona }) : t("aboutOwn")}</p>
         <p>{t("deletesOn", { date })}</p>
       </div>
       {isEmpty ? <LoadDemoData /> : <ResetSandbox />}

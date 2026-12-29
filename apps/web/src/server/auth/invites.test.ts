@@ -1,5 +1,5 @@
 import { hashPassword } from "better-auth/crypto";
-import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { getSignInState } from "./sign-in-state";
 import { browser, startAuth, type Browser, type TestAuth } from "./testing/test-auth";
 import {
@@ -175,6 +175,20 @@ for (const way of ["password", "GitHub"] as const) {
     await app.DB.exec("DROP TRIGGER broken");
     expect(await app.core.as(state.actor).sandbox.load()).toMatchObject({ ok: true });
     expect([await rowsIn("cv"), await rowsIn("application")]).toEqual([1, 5]);
+  });
+
+  test(`demo data that never arrives doesn't hold up a sign-up by ${way}`, async () => {
+    const { visitor } = await invited();
+    const lines = captureConsole();
+    const seed = vi.spyOn(app.visitor, "seedSandbox").mockReturnValue(new Promise(() => undefined));
+    try {
+      await joinBy(visitor);
+      expect(seed).toHaveBeenCalledOnce();
+    } finally {
+      seed.mockRestore();
+    }
+    expect(await stateOf(visitor)).toMatchObject({ status: "signed-in", user: { role: "user" } });
+    expect(lines.join("\n")).toContain("took too long");
   });
 }
 

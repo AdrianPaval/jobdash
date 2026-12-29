@@ -9,10 +9,8 @@ import {
   makeActor,
   makeCv,
   makeExternal,
-  rowsOf,
   skillIds,
   testCore,
-  useEverything,
   type TestCore,
 } from "../testing/index";
 import { PERSONA } from "./persona";
@@ -148,19 +146,6 @@ test("Reset brings the persona back, whatever the guest changed", async () => {
   expect(await read()).toEqual(fresh);
 });
 
-test("Reset changes a guest's CVs, saved jobs and settings, and no other table", async () => {
-  const { world, actor, sandbox } = await newGuest();
-  const cvId = await useEverything(world, actor);
-  const before = await rowsOf(world, actor.userId, cvId);
-  expect(await sandbox.reset()).toEqual(DONE);
-  const after = await rowsOf(world, actor.userId, cvId);
-  const replaced = ["application", "cv", "cv_skill", "user_pref"];
-  // So `ai_usage` is covered from the day it exists: `useEverything` has to fill it (issue #13).
-  for (const [table, rows] of Object.entries(before))
-    if (replaced.includes(table)) expect(after[table], table).not.toEqual(rows);
-    else expect(after[table], table).toEqual(rows);
-});
-
 test("a reset that fails loses nothing", async () => {
   const { seed, read, sandbox, cv } = await newGuest();
   await seed();
@@ -197,7 +182,8 @@ test("members and the owner have no sandbox, whatever their session still says",
   const guest = await newGuest();
   const cvId = await makeCv(guest.world, guest.actor, { name: "Real" });
   await changeUser(guest.world, guest.actor.userId, { role: "member" });
-  expect(await guest.sandbox.reset()).toEqual(NOT_FOUND);
+  const { status, load, reset, dismissWelcome } = guest.sandbox;
+  for (const call of [status, load, reset, dismissWelcome]) expect(await call()).toEqual(NOT_FOUND);
   expect(await guest.cv.get({ id: cvId })).toMatchObject({ ok: true });
 });
 

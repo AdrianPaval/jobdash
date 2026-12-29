@@ -34,7 +34,7 @@ const ACCOUNT: Item = { name: "account", icon: CircleUser, href: "/account" };
 const MORE: Item = { name: "more", icon: Ellipsis, href: "/more" };
 
 /** Only guests have something on the Account page until issue 1.12. */
-const account = (hasAccount: boolean) => (hasAccount ? [ACCOUNT] : []);
+const account = (showsAccount: boolean) => (showsAccount ? [ACCOUNT] : []);
 
 function useIsCurrent() {
   const path = usePathname();
@@ -65,13 +65,13 @@ const RAIL_ITEM =
   "flex w-full items-center gap-[11px] rounded-control px-2.5 py-[9px] text-left leading-tight font-semibold max-xl:justify-center max-xl:p-[11px]";
 
 /** The rail's pages. Between 768 and 1279px only the icons show, with the names in tooltips. */
-export function RailItems({ waiting, hasAccount }: { waiting: number; hasAccount: boolean }) {
+export function RailItems({ waiting, showsAccount }: { waiting: number; showsAccount: boolean }) {
   const t = useTranslations("shell");
   const nameOf = useNameOf(waiting);
   const isCurrent = useIsCurrent();
   return (
     <ul className="flex flex-col gap-0.5">
-      {[SEARCH, APPLY_NEXT, APPLICATIONS, INSIGHTS, CVS, SOURCES, ...account(hasAccount)].map(
+      {[SEARCH, APPLY_NEXT, APPLICATIONS, INSIGHTS, CVS, SOURCES, ...account(showsAccount)].map(
         ({ name, icon: Icon, href }) => (
           <li key={name}>
             {href ? (
@@ -127,11 +127,11 @@ function LaterItem({ name, later, icon: Icon, onRail, ...fromTooltip }: LaterIte
 }
 
 /** What the phone's tab bar has no room for. */
-export function MoreItems({ hasAccount }: { hasAccount: boolean }) {
+export function MoreItems({ showsAccount }: { showsAccount: boolean }) {
   const t = useTranslations("shell");
   return (
     <ul className="divide-y divide-line-soft rounded-sheet border border-line bg-sheet">
-      {[...account(hasAccount), SOURCES, APPLICATIONS, INSIGHTS].map(
+      {[...account(showsAccount), SOURCES, APPLICATIONS, INSIGHTS].map(
         ({ name, icon: Icon, href }) => (
           <li key={name}>
             {href ? (

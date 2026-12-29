@@ -3,7 +3,8 @@ import { application } from "@jobdash/db/schema/application";
 import { and, eq, exists, type SQL } from "drizzle-orm";
 import { insertIf } from "../insert-capped";
 
-type Starter = { id: string } & (
+/** A job to save: one from the catalog, or an external one. */
+type NewSavedJob = { id: string } & (
   { jobId: number } | { external: { title: string; company: string } }
 );
 
@@ -11,9 +12,14 @@ export const hasApplications = (db: Db, userId: string) =>
   exists(db.select({ id: application.id }).from(application).where(eq(application.userId, userId)));
 
 /** For `core/sandbox`'s batch: the first jobs of a list that is empty, in this order. */
-export const insertStarters = (
+export const insertSavedJobs = (
   db: Db,
-  { userId, jobs, condition, now }: { userId: string; jobs: Starter[]; condition: SQL; now: Date },
+  {
+    userId,
+    jobs,
+    condition,
+    now,
+  }: { userId: string; jobs: NewSavedJob[]; condition: SQL; now: Date },
 ) =>
   jobs.map((one, index) =>
     insertIf(

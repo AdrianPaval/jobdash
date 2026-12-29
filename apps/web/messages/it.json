@@ -411,7 +411,7 @@
     "deleteTitle": "Eliminare questo account?",
     "deleteText": "{email} e tutto ciò che contiene l’account spariranno per sempre.",
     "cancel": "Annulla",
-    "deletesOn": "Eliminazione il {date}"
+    "deletesOn": "Eliminazione: {date}"
   },
   "sandbox": {
     "title": "Sandbox",
@@ -420,13 +420,14 @@
     "welcomeJobs": "Gli annunci sono reali: arrivano da fonti ufficiali e si aggiornano ogni giorno.",
     "welcomeSamples": "In questa anteprima gli annunci sono di esempio, non reali.",
     "welcomePersona": "Il CV e gli annunci salvati sono di {persona}, una persona inventata. Modifica quello che vuoi: con “Reimposta sandbox” torna tutto com’era.",
-    "deletesOn": "Questa sandbox verrà eliminata il {date} se non torni prima di allora.",
+    "deletesOn": "Eliminazione di questa sandbox, se non torni prima: {date}.",
     "dismiss": "Chiudi",
     "missingTitle": "Mancano i dati dimostrativi",
     "missing": "Qui non ci sono né CV né annunci salvati. Carica i dati dimostrativi per vedere quanto ogni annuncio corrisponde a un CV.",
     "load": "Carica i dati dimostrativi",
     "loaded": "I dati dimostrativi sono pronti.",
-    "about": "All’inizio il CV e gli annunci salvati erano quelli di {persona}, una persona inventata. Reimpostando la sandbox tornano com’erano.",
+    "about": "All’inizio il CV e gli annunci salvati erano quelli di {persona}, una persona inventata. Reimpostando la sandbox si riparte dal CV dimostrativo e dalle sue migliori corrispondenze di oggi.",
+    "aboutOwn": "Reimpostando la sandbox, tutti i tuoi CV e gli annunci salvati vengono sostituiti da un CV dimostrativo e dalle sue migliori corrispondenze di oggi.",
     "reset": "Reimposta sandbox",
     "resetTitle": "Reimpostare la sandbox?",
     "resetText": "Tutti i tuoi CV e gli annunci salvati saranno sostituiti dal CV dimostrativo e dalle sue migliori corrispondenze di oggi. L’operazione non si può annullare.",

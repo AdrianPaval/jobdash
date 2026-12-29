@@ -71,7 +71,10 @@ test("dismissing the note keeps the focus on the page", async () => {
 
 test("Reset asks first, and does nothing on Cancel", async () => {
   await show(
-    <SandboxSection persona={PERSONA} sandbox={{ deletesOn: DELETES_ON, isEmpty: false }} />,
+    <SandboxSection
+      persona={PERSONA}
+      sandbox={{ deletesOn: DELETES_ON, isEmpty: false, isSeeded: true }}
+    />,
   );
   await button("Reset sandbox").click();
   await expect.element(button("Cancel")).toHaveFocus();
@@ -86,7 +89,10 @@ test("Reset asks first, and does nothing on Cancel", async () => {
 test("the sixth reset of a day says when to try again", async () => {
   server.resetSandbox.mockResolvedValue({ ok: false, message: "errors.reset_limit" });
   await show(
-    <SandboxSection persona={PERSONA} sandbox={{ deletesOn: DELETES_ON, isEmpty: false }} />,
+    <SandboxSection
+      persona={PERSONA}
+      sandbox={{ deletesOn: DELETES_ON, isEmpty: false, isSeeded: true }}
+    />,
   );
   await button("Reset sandbox").click();
   await button("Reset").click();
@@ -98,7 +104,10 @@ test("an empty sandbox offers the demo data, on Account and on Search", async ()
   const { container } = await show(
     <>
       <MissingDemoData />
-      <SandboxSection persona={PERSONA} sandbox={{ deletesOn: DELETES_ON, isEmpty: true }} />
+      <SandboxSection
+        persona={PERSONA}
+        sandbox={{ deletesOn: DELETES_ON, isEmpty: true, isSeeded: false }}
+      />
     </>,
   );
   expect((await axe.run(container)).violations).toEqual([]);

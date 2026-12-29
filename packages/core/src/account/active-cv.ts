@@ -18,17 +18,22 @@ type Activation = {
   now: Date;
 };
 
-const activation = (db: Db, { userId, cvId, condition, now }: Activation, setWhere?: SQL) => {
-  const row = {
-    userId,
-    scopeRemote: DEFAULT_SCOPE.remote,
-    scopeItaly: DEFAULT_SCOPE.italy,
-    activeCvId: cvId,
-    updatedAt: now,
-  };
-  return insertIf(db, userPref, row, condition).onConflictDoUpdate({
+const START_SCOPE = { scopeRemote: DEFAULT_SCOPE.remote, scopeItaly: DEFAULT_SCOPE.italy };
+
+const activation = (
+  db: Db,
+  { userId, cvId, condition, now }: Activation,
+  { alsoSet, setWhere }: { alsoSet?: typeof START_SCOPE; setWhere?: SQL } = {},
+) => {
+  const active = { activeCvId: cvId, updatedAt: now };
+  return insertIf(
+    db,
+    userPref,
+    { userId, ...START_SCOPE, ...active },
+    condition,
+  ).onConflictDoUpdate({
     target: userPref.userId,
-    set: { activeCvId: cvId, updatedAt: now },
+    set: { ...alsoSet, ...active },
     ...(setWhere && { setWhere }),
   });
 };
@@ -37,21 +42,11 @@ export const activateCv = (db: Db, values: Activation) => activation(db, values)
 
 /** For a new CV: only the first one becomes active by itself (ADR 0026). */
 export const activateIfNone = (db: Db, values: Activation) =>
-  activation(db, values, isNull(userPref.activeCvId));
+  activation(db, values, { setWhere: isNull(userPref.activeCvId) });
 
 /** For a guest's demo data: that CV, and the settings everyone starts with. */
-export const startPreferences = (db: Db, { userId, cvId, condition, now }: Activation) => {
-  const values = {
-    scopeRemote: DEFAULT_SCOPE.remote,
-    scopeItaly: DEFAULT_SCOPE.italy,
-    activeCvId: cvId,
-    updatedAt: now,
-  };
-  return insertIf(db, userPref, { userId, ...values }, condition).onConflictDoUpdate({
-    target: userPref.userId,
-    set: values,
-  });
-};
+export const startPreferences = (db: Db, values: Activation) =>
+  activation(db, values, { alsoSet: START_SCOPE });
 
 /** Before a CV is deleted. The successor is a subquery, null when none is left. */
 export const handOverActiveCv = (

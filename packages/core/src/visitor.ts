@@ -3,7 +3,7 @@ import { checkCode, claimUse } from "./invites/redeem";
 import { seedSandbox } from "./sandbox/seed";
 import { removeHalfMadeUsers, settleSignUp } from "./users/purge";
 
-/** All that someone without an account can do: join with an invite (ADR 0021). */
+/** Joining with an invite, before there is a session (ADR 0021), and what a new guest starts with (ADR 0023). */
 export const createVisitor = (deps: Deps) => ({
   checkCode: async (input: Parameters<typeof checkCode>[1]) => {
     // Someone whose sign-up crashed comes back here, to an invite and an email that look taken.
