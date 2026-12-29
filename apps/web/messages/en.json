@@ -295,7 +295,8 @@
     "active": "{count, plural, =0 {No invite is open right now.} one {# invite is open right now.} other {# invites are open right now.}}",
     "once": "An invite’s link is shown only when you create it. A lost one can’t be read again: revoke that invite and create a new one.",
     "open": "Create or view invites",
-    "users": "See who joined"
+    "users": "See who joined",
+    "display": "Language and theme"
   },
   "admin": {
     "title": "Owner pages",

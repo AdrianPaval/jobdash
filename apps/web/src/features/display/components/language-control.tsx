@@ -7,17 +7,16 @@ import { useDisplaySetting } from "./use-display-setting";
 
 const NAMES = { en: "English", it: "Italiano" };
 
-/** EN or IT, on an ink surface. */
-export function LanguageControl({ className }: { className?: string }) {
+/** EN or IT: on a page, or on the ink bar that a visitor sees. */
+export function LanguageControl({ place }: { place: "bar" | "page" }) {
   const t = useTranslations("shell");
   const [locale, choose] = useDisplaySetting("locale", useLocale());
   return (
     <ToggleGroup
       label={t("language")}
-      tone="rail"
+      tone={place === "bar" ? "rail" : "sheet"}
       value={locale}
       onValueChange={choose}
-      {...(className && { className })}
     >
       {LOCALES.map((option) => (
         <ToggleGroupItem key={option} value={option}>

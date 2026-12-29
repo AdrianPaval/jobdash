@@ -47,8 +47,7 @@ test("the owner reaches the invites from Account", async ({ page, messages: t, s
   await page.goto("/admin/invites");
   await page.getByRole("button", { name: t.invites.create }).click();
   await expect(page.getByRole("heading", { name: t.invites.ready })).toBeVisible();
-  const nav = page.getByRole("navigation", { name: t.shell.mainNavigation });
-  await nav.getByRole("link", { name: t.shell.account, exact: true }).click();
+  await page.getByRole("link", { name: t.shell.account, exact: true }).click();
   const invites = page.getByRole("region", { name: t.account.invites });
   await expect(invites.getByText(/^1 /)).toBeVisible();
   await invites.getByRole("link", { name: t.account.open }).click();

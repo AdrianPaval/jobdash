@@ -51,8 +51,9 @@ test("the language choice survives a reload, and the page says which language it
   await expect(html, "the browser's language").toHaveAttribute("lang", isItalian ? "it" : "en");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(first.shell.search);
 
+  await page.goto("/account");
   await page.getByRole("radio", { name: isItalian ? "EN" : "IT" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(second.shell.search);
+  await expect(page.getByRole("heading", { name: second.account.display })).toBeVisible();
   for (const path of ["/jobs", "/cvs"]) {
     await page.goto(path);
     await expect(html, `${path} after a new load`).toHaveAttribute("lang", isItalian ? "en" : "it");
@@ -85,12 +86,13 @@ test("the theme follows the browser until one is chosen, and the choice survives
   await page.emulateMedia({ colorScheme: "dark" });
   expect(await pageColor(page)).toBe(GROUND.dark);
 
+  await page.goto("/account");
   await page.getByRole("radio", { name: messages.shell.light }).click();
   await expect.poll(() => pageColor(page)).toBe(GROUND.light);
   await expect(
     page.getByRole("radio", { name: messages.shell.light }),
-    "the choice stands out on the rail",
-  ).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    "the choice stands out",
+  ).toHaveCSS("background-color", "rgb(230, 237, 250)");
   await page.reload();
   expect(await pageColor(page), "after a reload").toBe(GROUND.light);
 

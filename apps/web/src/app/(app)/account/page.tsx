@@ -2,10 +2,15 @@ import { DEMO_PERSONA } from "@jobdash/core";
 import type { Metadata } from "next";
 import { NextIntlClientProvider } from "next-intl";
 import { getMessages, getTranslations } from "next-intl/server";
-import { OwnerInvites, SignedInAs } from "@/features/account/components/account-sections";
+import {
+  DisplaySection,
+  OwnerInvites,
+  SignedInAs,
+} from "@/features/account/components/account-sections";
 import { SandboxSection } from "@/features/sandbox/components/sandbox-section";
 import { PageHeader } from "@/features/shell/components/page-header";
 import { requireSignedIn } from "@/server/auth/get-auth";
+import { getTheme } from "@/server/display-settings";
 import { getActor } from "@/server/get-actor";
 import { getCore } from "@/server/get-core";
 import { getSandbox } from "@/server/get-sandbox";
@@ -22,12 +27,13 @@ async function countOpenInvites() {
   return invites.ok ? invites.value.filter(({ status }) => status === "active").length : null;
 }
 
-/** Who is signed in, the owner's invites and a guest's sandbox. Issue 1.12 adds the settings. */
+/** Who is signed in, the owner's invites or a guest's sandbox, and the display. Issue 1.12 adds the settings. */
 export default async function AccountPage() {
   const { email, role } = await requireSignedIn(); // the page and its layout are built side by side
-  const [mine, openInvites, t, { sandbox, errors }] = await Promise.all([
+  const [mine, openInvites, theme, t, { sandbox, errors }] = await Promise.all([
     getSandbox(),
     countOpenInvites(),
+    getTheme(),
     getTranslations("shell"),
     getMessages(),
   ]);
@@ -43,6 +49,7 @@ export default async function AccountPage() {
             <SandboxSection persona={DEMO_PERSONA} sandbox={mine} />
           </NextIntlClientProvider>
         )}
+        <DisplaySection theme={theme} />
       </div>
     </>
   );

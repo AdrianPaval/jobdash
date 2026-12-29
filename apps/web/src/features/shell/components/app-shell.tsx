@@ -4,14 +4,11 @@ import type { ReactNode } from "react";
 import { APP_NAME, APP_NAME_SHORT } from "@/brand";
 import { ActiveCv } from "@/features/cv/components/active-cv";
 import { LanguageControl } from "@/features/display/components/language-control";
-import { ThemeControl } from "@/features/display/components/theme-control";
-import type { Theme } from "@/features/display/options";
 import { SignOutButton } from "@/features/sign-in/components/sign-out-button";
 import { ToastProvider } from "@/ui/toast";
-import { RailItems, TabItems } from "./nav-items";
+import { RailAccount, RailItems, TabItems } from "./nav-items";
 
 type Props = {
-  theme: Theme;
   /** How many saved jobs wait in Apply next. */
   waiting: number;
   /** Who is signed in. Every page says so. */
@@ -20,7 +17,7 @@ type Props = {
 };
 
 /** What every signed-in page sits in: the rail, or on a phone the top bar and the tab bar. */
-export function AppShell({ theme, waiting, user, children }: Props) {
+export function AppShell({ waiting, user, children }: Props) {
   const t = useTranslations("shell");
   return (
     <ToastProvider dismiss={t("dismiss")}>
@@ -31,7 +28,7 @@ export function AppShell({ theme, waiting, user, children }: Props) {
         >
           {t("skipToContent")}
         </a>
-        <Rail theme={theme} waiting={waiting} user={user} />
+        <Rail waiting={waiting} user={user} />
         <TopBar user={user} />
         {/* Before the content, as the rail is: by keyboard it would otherwise come after every job. */}
         <nav
@@ -52,7 +49,7 @@ export function AppShell({ theme, waiting, user, children }: Props) {
   );
 }
 
-function Rail({ theme, waiting, user }: Omit<Props, "children">) {
+function Rail({ waiting, user }: Omit<Props, "children">) {
   const t = useTranslations("shell");
   return (
     <div className="on-ink sticky top-0 hidden h-dvh flex-col gap-6 overflow-y-auto py-5 pr-3 pl-[calc(12px+env(safe-area-inset-left))] md:flex max-xl:items-center">
@@ -74,19 +71,12 @@ function Rail({ theme, waiting, user }: Omit<Props, "children">) {
           </p>
           <ActiveCv place="rail" />
         </div>
-        <div>
-          <p aria-hidden className="mb-1 font-semibold max-xl:hidden">
-            {t("language")}
-          </p>
-          <LanguageControl className="max-xl:flex-col" />
+        <div className="flex flex-col gap-0.5">
+          <div className="text-row-title xl:-mx-2.5">
+            <RailAccount />
+          </div>
+          <SignOutButton place="rail" />
         </div>
-        <div>
-          <p aria-hidden className="mb-1 font-semibold max-xl:hidden">
-            {t("theme")}
-          </p>
-          <ThemeControl theme={theme} place="rail" className="max-xl:flex-col" />
-        </div>
-        <SignOutButton place="rail" />
       </div>
     </div>
   );
@@ -115,7 +105,6 @@ function TopBar({ user }: Pick<Props, "user">) {
       <div className="ml-auto flex min-w-0 text-meta">
         <ActiveCv place="bar" />
       </div>
-      <LanguageControl />
     </header>
   );
 }
@@ -134,7 +123,7 @@ export function PublicShell({ children }: { children: ReactNode }) {
     <>
       <header className="on-ink flex items-center justify-between gap-2.5 px-[max(16px,env(safe-area-inset-left),env(safe-area-inset-right))] py-2.5">
         <Wordmark />
-        <LanguageControl />
+        <LanguageControl place="bar" />
       </header>
       <main className="mx-auto max-w-[508px] px-3.5 py-6 md:px-6 md:py-12">
         <div className="rounded-sheet border border-line bg-sheet p-4 md:p-6">{children}</div>

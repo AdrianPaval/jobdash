@@ -1,6 +1,9 @@
 import type { Role } from "@jobdash/core";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { LanguageControl } from "@/features/display/components/language-control";
+import { ThemeControl } from "@/features/display/components/theme-control";
+import type { Theme } from "@/features/display/options";
 import { SignOutButton } from "@/features/sign-in/components/sign-out-button";
 import { buttonClass } from "@/ui/button";
 import { SECTION_HEADING } from "@/ui/section-heading";
@@ -49,6 +52,33 @@ export function OwnerInvites({ open }: { open: number }) {
         >
           {t("users")}
         </Link>
+      </div>
+    </section>
+  );
+}
+
+/** How the app looks in this browser: the choices are kept in cookies, not in the account. */
+export function DisplaySection({ theme }: { theme: Theme }) {
+  const t = useTranslations();
+  const label = "mb-1 text-label font-semibold text-mute";
+  return (
+    <section aria-labelledby="display" className={SHEET}>
+      <h2 id="display" className={`${SECTION_HEADING} mb-2`}>
+        {t("account.display")}
+      </h2>
+      <div className="flex flex-wrap gap-x-8 gap-y-3.5">
+        <div>
+          <p aria-hidden className={label}>
+            {t("shell.language")}
+          </p>
+          <LanguageControl place="page" />
+        </div>
+        <div>
+          <p aria-hidden className={label}>
+            {t("shell.theme")}
+          </p>
+          <ThemeControl theme={theme} />
+        </div>
       </div>
     </section>
   );
