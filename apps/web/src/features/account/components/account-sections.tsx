@@ -30,8 +30,8 @@ export function SignedInAs({ email, role }: { email: string; role: Role }) {
   );
 }
 
-/** The owner's way to the invites: how many are open, and where to make one. */
-export function OwnerInvites({ open }: { open: number }) {
+/** The owner's way to the invites: how many are active, and where to make one. */
+export function OwnerInvites({ active }: { active: number }) {
   const t = useTranslations("account");
   return (
     <section aria-labelledby="invites" className={SHEET}>
@@ -39,7 +39,7 @@ export function OwnerInvites({ open }: { open: number }) {
         {t("invites")}
       </h2>
       <div className="mb-3.5 flex max-w-[65ch] flex-col gap-1 text-pretty">
-        <p>{t("active", { count: open })}</p>
+        <p>{t("active", { count: active })}</p>
         <p className="text-mute">{t("once")}</p>
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">

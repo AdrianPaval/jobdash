@@ -292,7 +292,7 @@
     "aboutMember": "You have a full account, with your own CVs and saved jobs.",
     "aboutUser": "You have a demo account, with a sandbox to try the app in.",
     "invites": "Invites",
-    "active": "{count, plural, =0 {No invite is open right now.} one {# invite is open right now.} other {# invites are open right now.}}",
+    "active": "{count, plural, =0 {No invite is active right now.} one {# invite is active right now.} other {# invites are active right now.}}",
     "once": "An invite’s link is shown only when you create it. A lost one can’t be read again: revoke that invite and create a new one.",
     "open": "Create or view invites",
     "users": "See who joined",

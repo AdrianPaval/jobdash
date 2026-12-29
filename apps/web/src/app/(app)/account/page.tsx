@@ -20,7 +20,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /** How many invites can still be used. Null for everyone but the owner. */
-async function countOpenInvites() {
+async function countActiveInvites() {
   const actor = await getActor();
   if (actor?.role !== "admin") return null;
   const invites = await getCore().as(actor).admin.invites.list();
@@ -30,9 +30,9 @@ async function countOpenInvites() {
 /** Who is signed in, the owner's invites or a guest's sandbox, and the display. Issue 1.12 adds the settings. */
 export default async function AccountPage() {
   const { email, role } = await requireSignedIn(); // the page and its layout are built side by side
-  const [mine, openInvites, theme, t, { sandbox, errors }] = await Promise.all([
+  const [mine, activeInvites, theme, t, { sandbox, errors }] = await Promise.all([
     getSandbox(),
-    countOpenInvites(),
+    countActiveInvites(),
     getTheme(),
     getTranslations("shell"),
     getMessages(),
@@ -42,7 +42,7 @@ export default async function AccountPage() {
       <PageHeader title={t("account")} />
       <div className="flex flex-col gap-4">
         <SignedInAs email={email} role={role} />
-        {openInvites !== null && <OwnerInvites open={openInvites} />}
+        {activeInvites !== null && <OwnerInvites active={activeInvites} />}
         {mine && (
           // Only around this: a provider's texts replace those that the sign-out button needs.
           <NextIntlClientProvider messages={{ sandbox, errors }}>
