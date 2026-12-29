@@ -2,7 +2,7 @@ import type { Db } from "@jobdash/db/client";
 import { posting } from "@jobdash/db/schema/jobs";
 import { inArray, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
-import { inList } from "./in-list";
+import { inList } from "../in-list";
 import { nextState, type CloseReason, type RunRules } from "./lifecycle";
 import { refreshJobs } from "./refresh-jobs";
 

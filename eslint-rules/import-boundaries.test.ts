@@ -41,7 +41,7 @@ const REFUSED: [string, string, string][] = [
   ["the search index in another module", CV, "@jobdash/db/schema/job-fts"],
   ["the search index in ingest", INGEST, "@jobdash/db/schema/job-fts"],
   ["another module's preferences", JOBS, "@jobdash/db/schema/account"],
-  ["the skills in a module that has none", CV, "@jobdash/db/schema/skills"],
+  ["the skills in a module that has none", CORE, "@jobdash/db/schema/skills"],
   ["the seed lists in an app", ROUTE, "@jobdash/db/seed"],
   ["the seed lists in an app", WORKFLOW, "@jobdash/db/seed"],
   ["tables nobody owns yet", JOBS, "@jobdash/db/schema/brand-new"],
@@ -67,6 +67,7 @@ for (const [what, file, specifier] of REFUSED) {
 const ALLOWED: [string, string, string][] = [
   ["the shared jobs in their module", JOBS, "@jobdash/db/schema/jobs"],
   ["the shared jobs in ingest", INGEST, "@jobdash/db/schema/jobs"],
+  ["the skills in the cv module", CV, "@jobdash/db/schema/skills"],
   ["the skills in ingest", INGEST, "@jobdash/db/schema/skills"],
   ["the skills in the jobs module", JOBS, "@jobdash/db/schema/skills"],
   ["the search index in the jobs module", JOBS, "@jobdash/db/schema/job-fts"],

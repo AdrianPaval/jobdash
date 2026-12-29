@@ -91,7 +91,7 @@ Columns: **Term** · **Definition** · **Code** (table, column or type) · **IT 
 | Template options | Per-CV print switches shared by every template: the "Tech:" line under entries and years next to skills. Copied on clone, frozen in snapshots. | `cv.template_options` | Opzioni di stampa | settings (for this) |
 | Proof sheet | The slide-over that shows the exact PDF before download, with the file name and the once-per-CV completeness check. The editor page is only a close approximation of it. | | Esporta il PDF | preview (for this) |
 | Needs repair | The read-only state of a CV whose saved content fails validation even after upgrading; its data is shown, never dropped. | `parseCvContent` issue | Da riparare | broken, corrupt |
-| CV cap | The most CVs (and stored imports) a role may keep: guest 5/3, member 20/20, owner 50/50. Enforced inside the insert. | `app_setting` | | quota |
+| CV cap | The most CVs (and stored imports) a role may keep: guest 5/3, member 20/20, owner 50/50. Enforced inside the insert. Constants in code until the owner can change them (#13). | `CV_CAPS`, later `app_setting` | | quota |
 | Application | A user's tracked interest in a job, from saved to final outcome. | `application` | Candidatura | submission, apply |
 | Application status | One of six: saved, applied, interviewing, offer, rejected, withdrawn. ADR 0029. | `application.status` | Salvata · Inviata · Colloqui · Offerta ricevuta · Rifiutata · Ritirata | stage, pipeline step |
 | Saved job | An application in status `saved`. | `status = 'saved'` | Salvata | bookmark, favourite |

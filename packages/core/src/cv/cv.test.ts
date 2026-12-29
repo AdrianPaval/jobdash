@@ -1,0 +1,293 @@
+import { env } from "cloudflare:workers";
+import { cv } from "@jobdash/db/schema/cv";
+import { eq } from "drizzle-orm";
+import { expect, test } from "vitest";
+import type { Role } from "../access/index";
+import {
+  makeActor,
+  makeCv,
+  makeOwner,
+  roleId,
+  skillIds,
+  testCore,
+  type TestCore,
+} from "../testing/index";
+import { cvCompleteness, parseCvContent } from "./content";
+
+const NOT_FOUND = { ok: false, error: { code: "not_found" } };
+const INVALID = { ok: false, error: { code: "invalid_input" } };
+const MINUTE = 60_000;
+
+async function signedIn(role: Role = "member") {
+  const world = testCore(env);
+  const actor = await actorOf(world, role);
+  const { cv: cvs } = world.core.as(actor);
+  const list = async () => {
+    const answer = await cvs.list();
+    if (!answer.ok) throw new Error(answer.error.code);
+    return answer.value.cvs;
+  };
+  const get = async (id: string) => {
+    const answer = await cvs.get({ id });
+    if (!answer.ok) throw new Error(answer.error.code);
+    return answer.value;
+  };
+  return { world, actor, cvs, list, get };
+}
+
+const actorOf = (world: TestCore, role: Role) =>
+  role === "admin" ? makeOwner(world) : makeActor(world, role);
+
+/** The printed document, which nothing in P1 shows. */
+async function contentOf({ db }: TestCore, id: string) {
+  const [row] = await db.select().from(cv).where(eq(cv.id, id));
+  if (!row) throw new Error("No such CV");
+  const parsed = parseCvContent(row.content, row.contentSchemaVersion);
+  if (!parsed.ok) throw new Error(parsed.issue.message);
+  return parsed.content;
+}
+const headlineOf = async (world: TestCore, id: string) =>
+  (await contentOf(world, id)).basics.headline;
+
+test("the first CV becomes active, and the next ones don't", async () => {
+  const { cvs, list } = await signedIn();
+  const first = await cvs.create({ name: "First", language: "en", targetRoleId: null });
+  expect(first).toMatchObject({ ok: true, value: { isActive: true } });
+  const second = await cvs.create({ name: "Second", language: "en", targetRoleId: null });
+  expect(second).toMatchObject({ ok: true, value: { isActive: false } });
+  expect((await list()).map(({ name, isActive }) => [name, isActive])).toEqual([
+    ["First", true],
+    ["Second", false],
+  ]);
+});
+
+test("a CV keeps the scope toggles its user chose before it", async () => {
+  const { world, actor } = await signedIn();
+  const { account } = world.core.as(actor);
+  await account.saveScope({ remote: false, italy: true });
+  await makeCv(world, actor);
+  expect(await account.scope()).toEqual({ ok: true, value: { remote: false, italy: true } });
+});
+
+test("a CV made by the form is a whole document that only lacks a name and a contact", async () => {
+  const { world, cvs } = await signedIn();
+  const made = await cvs.create({
+    name: "",
+    language: "it",
+    targetRoleId: await roleId(world, "front-end-developer"),
+  });
+  if (!made.ok) throw new Error(made.error.code);
+  const content = await contentOf(world, made.value.id);
+  expect(cvCompleteness(content)).toEqual(["basics.fullName", "basics.contact"]);
+  expect(content.privacyConsent).toBe(true);
+  expect(await cvs.get({ id: made.value.id })).toMatchObject({
+    value: { name: "Sviluppatore front-end · IT" },
+  });
+});
+
+test("a CV without a name or a role is called after its language", async () => {
+  const { cvs, list } = await signedIn();
+  await cvs.create({ name: "", language: "en", targetRoleId: null });
+  expect(await list()).toMatchObject([{ name: "CV · EN", role: null, skillCount: 0 }]);
+});
+
+test("the headline follows the role and the language until it is edited", async () => {
+  const { world, actor, cvs } = await signedIn();
+  const id = await makeCv(world, actor);
+  const [frontEnd, dataEngineer] = [
+    await roleId(world, "front-end-developer"),
+    await roleId(world, "data-analyst"),
+  ];
+  expect(await headlineOf(world, id)).toBeNull();
+  await cvs.update({ id, targetRoleId: frontEnd });
+  expect(await headlineOf(world, id)).toBe("Front-end Developer");
+  await cvs.update({ id, language: "it" });
+  expect(await headlineOf(world, id)).toBe("Sviluppatore front-end");
+  await cvs.update({ id, targetRoleId: null });
+  expect(await headlineOf(world, id)).toBeNull();
+
+  await cvs.update({ id, targetRoleId: frontEnd });
+  const content = await contentOf(world, id);
+  content.basics.headline = "Costruisco interfacce";
+  await world.db
+    .update(cv)
+    .set({ content: JSON.stringify(content) })
+    .where(eq(cv.id, id));
+  await cvs.update({ id, targetRoleId: dataEngineer, language: "en" });
+  expect(await headlineOf(world, id)).toBe("Costruisco interfacce");
+});
+
+test("a role and a language changed at the same moment both count", async () => {
+  const { world, actor, cvs } = await signedIn();
+  const id = await makeCv(world, actor);
+  const targetRoleId = await roleId(world, "front-end-developer");
+  await Promise.all([cvs.update({ id, targetRoleId }), cvs.update({ id, language: "it" })]);
+  expect(await headlineOf(world, id)).toBe("Sviluppatore front-end");
+});
+
+test("a CV whose content doesn't fit can still change its skills and settings, and loses nothing", async () => {
+  const { world, actor, cvs, get } = await signedIn();
+  const id = await makeCv(world, actor);
+  await world.db.update(cv).set({ content: "{oops" }).where(eq(cv.id, id));
+  const [react = 0] = await skillIds(world, "react");
+  const answer = await cvs.update({
+    id,
+    language: "it",
+    setSkills: [{ skillId: react, years: 2, level: null }],
+  });
+  expect(answer.ok).toBe(true);
+  expect(await get(id)).toMatchObject({ language: "it", skills: [{ skillId: react }] });
+  const [row] = await world.db.select().from(cv).where(eq(cv.id, id));
+  expect(row?.content).toBe("{oops");
+});
+
+test("skills are added, changed and removed, and saving the same again changes nothing", async () => {
+  const { world, actor, cvs, get } = await signedIn();
+  const id = await makeCv(world, actor);
+  const [react = 0, english = 0] = await skillIds(world, "react", "english");
+  const save = {
+    id,
+    setSkills: [
+      { skillId: react, years: 0, level: null },
+      { skillId: english, years: null, level: "C1" as const },
+    ],
+  };
+  await cvs.update(save);
+  await cvs.update(save);
+  const { skills } = await get(id);
+  expect(skills).toHaveLength(2);
+  expect(skills).toContainEqual({
+    skillId: react,
+    label: { en: "React", it: "React" },
+    isLanguage: false,
+    isRetired: false,
+    years: 0,
+    level: null,
+  });
+  await cvs.update({
+    id,
+    setSkills: [{ skillId: react, years: 4, level: null }],
+    removeSkills: [english],
+  });
+  expect((await get(id)).skills).toMatchObject([{ skillId: react, years: 4 }]);
+});
+
+test("a level is only for a spoken language, and a skill or role has to exist", async () => {
+  const { world, actor, cvs, get } = await signedIn();
+  const id = await makeCv(world, actor);
+  const [react = 0] = await skillIds(world, "react");
+  for (const setSkills of [
+    [{ skillId: react, years: null, level: "B2" as const }],
+    [{ skillId: 99_999_999, years: null, level: null }],
+  ])
+    expect(await cvs.update({ id, setSkills })).toEqual(INVALID);
+  expect(await cvs.update({ id, targetRoleId: 99_999_999 })).toEqual(INVALID);
+  expect(await cvs.create({ name: "", language: "en", targetRoleId: 99_999_999 })).toEqual(INVALID);
+  expect((await get(id)).skills).toEqual([]);
+});
+
+test("a CV holds 80 skills: one more is refused, and those it has can still change", async () => {
+  const { world, actor, cvs, get } = await signedIn();
+  const id = await makeCv(world, actor);
+  const options = await world.core.as(actor).skills.options();
+  if (!options.ok) throw new Error(options.error.code);
+  const all = options.value.skills.map((option) => option.id);
+  const skill = (skillId: number, years: number | null = null) => ({ skillId, years, level: null });
+  const ids = all.slice(0, 81);
+  expect((await cvs.update({ id, setSkills: ids.slice(0, 79).map((one) => skill(one)) })).ok).toBe(
+    true,
+  );
+  const last = await Promise.all(
+    ids.slice(79).map((one) => cvs.update({ id, setSkills: [skill(one)] })),
+  );
+  expect(last.filter(({ ok }) => ok)).toHaveLength(1);
+  expect(last).toContainEqual({ ok: false, error: { code: "skill_cap_reached" } });
+  expect((await get(id)).skills).toHaveLength(80);
+  expect((await cvs.update({ id, setSkills: [skill(ids[0] ?? 0, 3)] })).ok).toBe(true);
+});
+
+// ADR 0026, "Limits per role".
+test.each([
+  ["user", 5],
+  ["member", 20],
+  ["admin", 50],
+] as const)("a %s keeps up to %d CVs, also when two are made at once", async (role, cap) => {
+  const { cvs, list } = await signedIn(role);
+  const add = () => cvs.create({ name: "One more", language: "en", targetRoleId: null });
+  for (let made = 1; made < cap; made++) await add();
+  const results = await Promise.all([add(), add()]);
+  expect(results.filter(({ ok }) => ok)).toHaveLength(1);
+  expect(results).toContainEqual({ ok: false, error: { code: "cap_reached" } });
+  expect(await list()).toHaveLength(cap);
+  expect(await cvs.list()).toMatchObject({ value: { cap } });
+});
+
+test("deleting the active CV hands over to the last edited one in its language", async () => {
+  const { world, actor, cvs, list } = await signedIn();
+  const add = async (name: string, language: "en" | "it") => {
+    world.clock.advance(MINUTE);
+    return makeCv(world, actor, { name, language });
+  };
+  const active = await add("Active", "en");
+  const edited = await add("English, edited last", "en");
+  await add("English", "en");
+  const italian = await add("Italian", "it");
+  world.clock.advance(MINUTE);
+  await cvs.update({ id: edited, name: "English, edited last" });
+  world.clock.advance(MINUTE);
+  await cvs.update({ id: italian, name: "Italian, edited after that" });
+
+  expect(await cvs.delete({ id: active })).toEqual({
+    ok: true,
+    value: { newActive: "English, edited last" },
+  });
+  expect(await cvs.delete({ id: edited })).toMatchObject({ value: { newActive: "English" } });
+  const [now] = await list();
+  expect(now).toMatchObject({ name: "English", isActive: true });
+  // No English one is left after this, so any language will do.
+  expect(await cvs.delete({ id: now?.id ?? "" })).toMatchObject({
+    value: { newActive: "Italian, edited after that" },
+  });
+  expect(await cvs.delete({ id: italian })).toMatchObject({ value: { newActive: null } });
+  expect(await list()).toEqual([]);
+});
+
+test("deleting another CV leaves the active one alone", async () => {
+  const { world, actor, cvs, list } = await signedIn();
+  await makeCv(world, actor, { name: "Active" });
+  const other = await makeCv(world, actor, { name: "Other", skills: ["react"] });
+  expect(await cvs.delete({ id: other })).toEqual({ ok: true, value: { newActive: null } });
+  expect(await list()).toMatchObject([{ name: "Active", isActive: true }]);
+});
+
+test("another CV can be made active, and the active one comes first", async () => {
+  const { world, actor, cvs, list } = await signedIn();
+  await makeCv(world, actor, { name: "First" });
+  const second = await makeCv(world, actor, { name: "Second" });
+  expect((await cvs.setActive({ id: second })).ok).toBe(true);
+  expect((await list()).map(({ name, isActive }) => [name, isActive])).toEqual([
+    ["Second", true],
+    ["First", false],
+  ]);
+});
+
+test("another user's CV isn't there, whatever is asked of it", async () => {
+  const { world, actor, get } = await signedIn();
+  const id = await makeCv(world, actor, { name: "Mine", skills: ["react"] });
+  for (const role of ["user", "member", "admin"] as const) {
+    const { cv: theirs } = world.core.as(await actorOf(world, role));
+    expect(await theirs.get({ id })).toEqual(NOT_FOUND);
+    expect(await theirs.update({ id, name: "Taken", removeSkills: [1, 2, 3] })).toEqual(NOT_FOUND);
+    expect(await theirs.setActive({ id })).toEqual(NOT_FOUND);
+    expect(await theirs.delete({ id })).toEqual(NOT_FOUND);
+    expect(JSON.stringify(await theirs.list())).not.toContain(id);
+  }
+  expect(await get(id)).toMatchObject({ name: "Mine", isActive: true, skills: [{}] });
+});
+
+test("a user's CVs go with the user", async () => {
+  const { world, actor } = await signedIn();
+  await makeCv(world, actor, { skills: ["react", "english"] });
+  await env.DB.prepare("DELETE FROM user WHERE id = ?").bind(actor.userId).run();
+  expect(await world.db.select().from(cv).where(eq(cv.userId, actor.userId))).toEqual([]);
+});

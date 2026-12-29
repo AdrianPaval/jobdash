@@ -7,7 +7,7 @@ import type { Deps } from "../create-core";
 import { insertIf } from "../insert-capped";
 import { hashOf, plainText, sanitizeDescription } from "./description";
 import { fingerprintOf } from "./fingerprint";
-import { inList } from "./in-list";
+import { inList } from "../in-list";
 import { companyKey, requisitionKeyOf } from "./matchable";
 import { eligibleCountriesSchema, type NormalizedPosting } from "./normalized-posting";
 import { refreshJobs } from "./refresh-jobs";

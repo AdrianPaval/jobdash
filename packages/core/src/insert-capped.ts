@@ -1,5 +1,6 @@
 import type { Db } from "@jobdash/db/client";
 import { getTableColumns, is, SQL, sql, type InferSelectModel } from "drizzle-orm";
+import type { BatchItem } from "drizzle-orm/batch";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import { fail, ok, type Result } from "./result";
 
@@ -36,9 +37,11 @@ export async function insertCapped<T extends TableWithId>(
     countWhere: SQL;
     cap: number;
     children?: Children[];
+    /** More statements for the batch. They get the condition that the row went in, and must use it. */
+    also?: (exists: SQL) => BatchItem<"sqlite">[];
   },
 ): Promise<Result<void, "cap_reached">> {
-  const { table, row, countWhere, cap, children = [] } = insert;
+  const { table, row, countWhere, cap, children = [], also } = insert;
   const exists = sql`exists (select 1 from ${table} where ${table.id} = ${row.id})`;
   // A taken ID goes on to break the primary key, which undoes the whole batch.
   const mayGoIn = sql`((select count(*) from ${table} where ${countWhere}) < ${cap} or ${exists})`;
@@ -47,6 +50,7 @@ export async function insertCapped<T extends TableWithId>(
     ...children.flatMap((child) =>
       child.rows.map((childRow) => insertIf(db, child.table, childRow, exists)),
     ),
+    ...(also?.(exists) ?? []),
   ]);
   return parent.meta.changes === 1 ? ok(undefined) : fail("cap_reached");
 }

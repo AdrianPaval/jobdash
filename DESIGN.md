@@ -500,11 +500,12 @@ Chips are custom Badge variants (ok, gap, opt). A chip shows a skill's state by 
 ### Toggles and segmented controls
 - **Remote / Italy toggles:** shadcn Toggle with `aria-pressed`. Each is a sheet with a Ruling border, a 6px radius and 8px × 12px padding, holding a 16px box. When pressed, the border turns ink and the box fills ink with a white check. A plain-language scope summary follows the toggles ("Remote jobs open to Italy"), after the number of jobs found. While a search leaves jobs out, a "See all 655 open jobs" link sits beside it.
 - **Language (EN/IT):** a ToggleGroup. A rail-bordered segmented control, where the pressed segment is white with ink text.
-- **CV select:** a shadcn Select. On the rail it sits on Raised Ink with a Rail Rule border. In the page header it sits on a sheet.
+- **CV select:** the browser's own select (2026-12-28, was a shadcn Select): a phone shows its own list, and long names are cut off with an ellipsis. On the rail and in the phone's top bar it sits on Raised Ink with a Rail Rule border. In the page header it sits on a sheet. The selects of the CV form are the browser's own too.
 
 ### Inputs / Fields
 - **Search:** a sheet with a Ruling border, a 6px radius and a leading search icon in Franking Grey. Focus-within turns the border ink and adds a 1px ink outline. Pressing "/" focuses it from anywhere on the page, except behind an open sheet. It searches while you type, after a pause of 300ms.
 
+- **Text size on a phone:** 16px in every field, because iOS zooms the page into a smaller one.
 - **Form fields** (sign-in, dialogs): a weight-600 label over a sheet with a **Franking Grey** border, because Ruling has only 1.3:1 contrast and a field's edge needs 3:1. Same corners and focus as Search.
 - **Checkbox:** an 18px box with a 3px radius and a Franking Grey border. Ticked, it takes the Ink button's fill and check colour.
 
@@ -670,7 +671,7 @@ After rank 30, a full-width Hover Wash row reads "Market fit counts the skills a
 
 ### No-CV states
 When a user has no CV, or none is active, every surface still works. Match vocabulary steps back, because nothing can be "missing" against no CV (ADR 0026). Drawn in the CV builder prototype (round 4) and confirmed as written.
-- **Rail CV select:** "No CV yet" (IT "Nessun CV") with one item, "Create a CV", which opens the New CV dialog. With CVs but none active, it reads "Choose a CV".
+- **Rail CV select:** "No CV yet" (IT "Nessun CV"), a link that opens the New CV dialog (2026-12-28, was a select with one item). With CVs but none active, it reads "Choose a CV".
 - **CVs but none active:** every page that scores against the CV shows one flat line under its title: "You have CVs, but none is active. Pick one to score jobs against." with a link to CVs. The detail panel's link reads "Choose a CV" instead of "Add a CV…".
 - **Search:** the Match column stays in place and shows "—" in Franking Grey, with the tooltip "Add a CV to see your match". The default sort becomes newest, and the "best match" header is disabled with that reason. Chips **drop the ✓/✗ states** and show importance only: required skills get a solid 1px Ink outline, the others the usual dashed Ruling border. No vermilion appears anywhere. The legend reads "Required · Preferred or unspecified · Without a CV, skills show what each job asks for, not what you have."
 - **Detail panel:** no match figure and no meter. In their place, one line: "Add a CV to see how you match", linking to CVs.
@@ -693,7 +694,7 @@ Non-printing controls under the selected entry, on the airmail ground with a Rul
 - **Entry controls:** reorder arrows are 32×28px; Alt+↑/↓ also moves the focused entry. After a move, focus stays on the arrow and a live region says "Moved to position 2 of 3." After Remove, a toast offers Undo, and focus goes to the next entry, or to the Add row if none is left.
 
 ### Save status and field status line
-- **Autosave:** no Save button. Edits save after 700ms of quiet; accepting an AI suggestion saves at once. The status reads "✓ Saved 18:40", "Saving…", or, on failure, "Not saved, retrying…" in Letter Ink at weight 600 until a retry succeeds. Leaving the page is guarded while a save is pending or failed.
+- **Autosave:** no Save button. Edits save after 700ms of quiet; accepting an AI suggestion saves at once. The status reads "Changes save by themselves." until the first edit, then "Saving…" and "Saved 18:40", or, on failure, "Not saved, retrying…" in Letter Ink at weight 600 until a retry succeeds. What the server refuses says why ("Not saved. …") and goes again with the next edit (2026-12-28). Leaving the form saves at once. Leaving the page is guarded while a save is pending or failed: a link in the app first waits for the save, so the next page never shows matches of an older CV (2026-12-28). Only a problem is read out by a screen reader, because a message after every change would be noise.
 - **Field status line:** in the bar, for the focused field: its label, then the counter from 80% of its Zod limit ("1,140 of 1,200"; weight 700 at the limit), then its warning.
 - **Things to check:** "N things to check" is a ghost button that moves focus to the next warning field, selecting its entry if needed. Warnings never block saving or export.
 
@@ -702,7 +703,7 @@ A combobox (`aria-activedescendant`) over EN and IT labels and aliases, so "acce
 - **Input:** the search-style field with a leading search icon: "Type a skill, e.g. React or accessibilità".
 - **Options:** a flat bordered listbox. Each row shows the label in the CV's language (weight 700), the other language's label in Franking Grey, and at the right either the demand in the target role's market or "on this CV". Arrow keys move, Enter adds and keeps focus in the input, Escape closes.
 - **Demand** shows from P2, when the data exists. In P1 the right side is empty unless the skill is "on this CV".
-- **Phone:** options and the input are at least 40px high, and the listbox stays above the on-screen keyboard.
+- **Phone:** options and the input are at least 40px high, and the listbox stays above the on-screen keyboard. For that the field moves to the top of the screen, and the page ends in 60% of a screen of empty space. Held sideways, a phone is as wide as a tablet, so what is made for a phone also applies below 480px of height (the `phone` variant, 2026-12-28).
 - **No match:** one line, "No skill called '…'. Skills come from a fixed list so they can be matched to jobs."
 
 ### Skill rows (plane)

@@ -1,0 +1,199 @@
+import type { Page } from "@playwright/test";
+import { expectAccessible, expectBigTargets, expectNothingCutOff } from "../checks";
+import { expect, test } from "../fixtures";
+import type { Messages } from "../messages";
+
+const fill = (text: string, values: Record<string, string>) =>
+  text.replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? "");
+
+/** The page's parts, by what they say. */
+const partsOf = (page: Page, { cvs, shell }: Messages) => ({
+  newCv: page.getByRole("button", { name: cvs.new }),
+  dialog: page.getByRole("dialog", { name: cvs.new }),
+  picker: page.getByRole("combobox", { name: cvs.picker.label }),
+  years: (skill: string) => page.getByRole("textbox", { name: fill(cvs.years, { skill }) }),
+  remove: (skill: string) => page.getByRole("button", { name: fill(cvs.remove, { skill }) }),
+  saved: page.getByText(new RegExp(`^${fill(cvs.saved, { time: "\\d\\d:\\d\\d" })}$`)),
+  /** The rail, the page's header and the phone's bar have one each. Only one shows. */
+  active: page.getByRole("combobox", { name: shell.activeCv }).filter({ visible: true }),
+  toast: (text: string) => page.getByRole("status").getByText(text, { exact: true }),
+});
+
+/** Makes a CV the short way. */
+async function makeCv(page: Page, messages: Messages, name: string) {
+  const { newCv, dialog, picker } = partsOf(page, messages);
+  await page.goto("/cvs");
+  await newCv.click();
+  await dialog.getByRole("textbox", { name: messages.cvs.name }).fill(name);
+  await dialog.getByRole("button", { name: messages.cvs.create }).click();
+  await expect(picker).toBeFocused();
+}
+
+test.beforeEach(async ({ app, signInAs }) => {
+  await app.DB.exec("DELETE FROM cv");
+  await signInAs("member");
+});
+
+test("a member writes down their skills, by keyboard only", async ({ page, messages, locale }) => {
+  const { cvs, shell } = messages;
+  const { dialog, picker, years, remove, saved, active, toast } = partsOf(page, messages);
+  const press = (key: string) => page.keyboard.press(key);
+  const isItalian = locale?.startsWith("it");
+  const english = isItalian ? "Inglese" : "English";
+  const role = isItalian ? "Sviluppatore front-end" : "Front-end Developer";
+
+  await page.goto("/cvs");
+  await expect(page.getByRole("heading", { name: cvs.emptyTitle })).toBeVisible();
+  await expectAccessible(page);
+  await expectNothingCutOff(page);
+
+  await page.getByRole("link", { name: shell.noCv }).filter({ visible: true }).press("Enter");
+  await expect(dialog.getByRole("textbox", { name: cvs.name })).toBeFocused();
+  await expectAccessible(page);
+  await press("Tab");
+  await expect(dialog.getByRole("radio", { checked: true })).toBeFocused();
+  await press("Tab");
+  await page.keyboard.type(role); // the browser's own select finds it
+  await press("Tab");
+  await press("Tab");
+  await press("Enter");
+
+  const name = `${role} · ${isItalian ? "IT" : "EN"}`;
+  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+  await expect(toast(fill(cvs.nowActive, { name }))).toBeVisible();
+  await expect(active.locator("option:checked")).toHaveText(name);
+  await expect(picker).toBeFocused();
+  for (const [typed, found] of [
+    ["react", "React"],
+    ["k8s", "Kubernetes"],
+  ] as const) {
+    await page.keyboard.type(typed);
+    await press("Enter");
+    await expect(years(found)).toBeVisible();
+    await expect(picker).toBeFocused();
+  }
+  await page.keyboard.type("inglese");
+  await press("Enter");
+  const level = page.getByRole("combobox", { name: fill(cvs.level, { skill: english }) });
+  await level.selectOption({ label: cvs.native });
+  await years("React").fill("4");
+  await expect(saved).toBeVisible();
+  await remove("Kubernetes").press("Enter");
+  await expect(remove("React")).toBeFocused();
+  await expect(years("Kubernetes")).toBeHidden();
+  await expect(saved).toBeVisible();
+  await expectAccessible(page);
+  await expectNothingCutOff(page);
+  await expectBigTargets(page.locator("main"));
+
+  await page.setViewportSize({ width: 1024, height: 800 });
+  const { fits, inside } = await level.evaluate((select) => ({
+    fits: select.scrollWidth <= select.clientWidth + 1,
+    inside:
+      select.getBoundingClientRect().right <=
+      (select.closest("section")?.getBoundingClientRect().right ?? 0),
+  }));
+  expect({ fits, inside }, "the level at 1024px").toEqual({ fits: true, inside: true });
+
+  // Nothing waits for a pause when the page is left, and nothing is lost.
+  await years("React").fill("12");
+  await page.getByRole("link", { name: cvs.all }).press("Enter");
+  await expect(page).toHaveURL("/cvs");
+  await page.getByRole("link", { name }).press("Enter");
+  await expect(years("React")).toHaveValue("12");
+  await expect(level).toHaveValue("native");
+});
+
+test("on a phone a member adds skills, and changes the active CV", async ({ page, messages }) => {
+  const { cvs } = messages;
+  const { picker, years, saved, active, toast } = partsOf(page, messages);
+  await page.setViewportSize({ width: 390, height: 800 });
+  await makeCv(page, messages, "One");
+  await picker.fill("react");
+  await page.getByRole("listbox").getByRole("option").first().click();
+  await expect(picker).toBeFocused();
+  await expect(years("React")).toBeVisible();
+  await expect(saved).toBeVisible();
+  const fields = page.locator("main").locator("input, select").filter({ visible: true });
+  for (const field of await fields.all()) {
+    const { height, fontSize } = await field.evaluate((element) => ({
+      height: (element.closest("label:has(svg)") ?? element).getBoundingClientRect().height,
+      fontSize: getComputedStyle(element).fontSize,
+    }));
+    expect(height).toBeGreaterThanOrEqual(40);
+    expect(fontSize, "iOS zooms into smaller ones").toBe("16px");
+  }
+
+  await makeCv(page, messages, "Two");
+  await expect(active.locator("option:checked"), "the first CV stays active").toHaveText("One");
+  await active.selectOption({ label: "Two" });
+  await expect(toast(fill(cvs.nowActive, { name: "Two" }))).toBeVisible();
+  await expect(page.locator("main").getByText(cvs.active, { exact: true })).toBeVisible();
+  await page.goto("/cvs");
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText([/^Two/, /^One/]);
+  await expectAccessible(page);
+  await expectNothingCutOff(page);
+});
+
+test("deleting the active CV hands over to another one", async ({ page, messages }) => {
+  const { cvs, shell } = messages;
+  const { active, toast } = partsOf(page, messages);
+  await makeCv(page, messages, "One");
+  await makeCv(page, messages, "Two");
+  await page.goto("/cvs");
+  await page.getByRole("button", { name: fill(cvs.delete, { name: "One" }) }).press("Enter");
+  const alert = page.getByRole("alertdialog", { name: cvs.deleteTitle });
+  await expect(alert.getByRole("button", { name: cvs.cancel })).toBeFocused();
+  await expectAccessible(page);
+  await alert.getByRole("button", { name: cvs.deleteConfirm }).press("Enter");
+  await expect(toast(fill(cvs.deletedNewActive, { name: "One", active: "Two" }))).toBeVisible();
+  await expect(active.locator("option:checked")).toHaveText("Two");
+  await expect(page.locator("#content")).toBeFocused();
+  await page.getByRole("button", { name: fill(cvs.delete, { name: "Two" }) }).click();
+  await alert.getByRole("button", { name: cvs.deleteConfirm }).click();
+  await expect(page.getByRole("heading", { name: cvs.emptyTitle })).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: shell.noCv }).filter({ visible: true }),
+  ).toBeVisible();
+});
+
+test("a CV that can't be saved says so, and is saved once the server answers again", async ({
+  page,
+  messages,
+}) => {
+  const { cvs } = messages;
+  const { picker, years, saved } = partsOf(page, messages);
+  await makeCv(page, messages, "One");
+  await page.route("**/cvs/**", (route) =>
+    route.request().method() === "POST" ? route.abort() : route.continue(),
+  );
+  await picker.fill("react");
+  await picker.press("Enter");
+  await expect(page.getByRole("status").getByText(cvs.retrying)).toBeVisible();
+  await expectAccessible(page);
+  await page.unroute("**/cvs/**");
+  await expect(saved).toBeVisible();
+  await page.reload();
+  await expect(years("React")).toBeVisible();
+});
+
+test("nobody opens another user's CV, and a full list says how many fit", async ({
+  page,
+  messages,
+  signInAs,
+}) => {
+  const { cvs, notFound } = messages;
+  const { newCv, dialog } = partsOf(page, messages);
+  await makeCv(page, messages, "One");
+  const address = page.url();
+  await signInAs("user");
+  await page.goto(address);
+  await expect(page.getByRole("heading", { name: notFound.title })).toBeVisible();
+
+  for (const name of ["A", "B", "C", "D", "E"]) await makeCv(page, messages, name);
+  await page.goto("/cvs");
+  await newCv.click();
+  const cap = cvs.capDemo.replace("{cap, number}", "5");
+  await expect(page.getByRole("status").getByText(cap)).toBeVisible();
+  await expect(dialog).toBeHidden();
+});

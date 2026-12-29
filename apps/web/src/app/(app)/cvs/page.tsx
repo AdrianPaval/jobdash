@@ -1,18 +1,71 @@
+import { CV_LIMITS } from "@jobdash/core";
 import type { Metadata } from "next";
-import { getTranslations } from "next-intl/server";
+import { notFound } from "next/navigation";
+import { NextIntlClientProvider } from "next-intl";
+import { getMessages, getTranslations } from "next-intl/server";
+import { getEnv } from "@/env";
+import { CvList } from "@/features/cv/components/cv-list";
+import { NewCv } from "@/features/cv/components/new-cv";
+import { DemoLabel } from "@/features/shell/components/demo-label";
 import { EmptyState } from "@/features/shell/components/empty-state";
 import { PageHeader } from "@/features/shell/components/page-header";
+import { requireSignedIn } from "@/server/auth/get-auth";
+import { getActor } from "@/server/get-actor";
+import { getCore } from "@/server/get-core";
+import { getMyCvs } from "@/server/get-my-cvs";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations("shell"))("cvs") };
 }
 
-export default async function CvsPage() {
-  const t = await getTranslations();
+export default async function CvsPage({ searchParams }: PageProps<"/cvs">) {
+  await requireSignedIn();
+  const actor = await getActor();
+  if (!actor) notFound();
+  const [mine, options, t, { cvs: texts, errors }, params] = await Promise.all([
+    getMyCvs(),
+    getCore().as(actor).skills.options(),
+    getTranslations(),
+    getMessages(),
+    searchParams,
+  ]);
+  if (!mine || !options.ok) notFound();
+  const { cvs, cap } = mine;
+  const capText = t(actor.role === "user" ? "cvs.capDemo" : "cvs.cap", { cap });
+  const newCv = (
+    <NewCv
+      roles={options.value.roles}
+      maxName={CV_LIMITS.name}
+      capText={cvs.length >= cap ? capText : undefined}
+      startOpen={params.new !== undefined}
+    />
+  );
   return (
-    <>
+    <NextIntlClientProvider messages={{ cvs: texts, errors }}>
       <PageHeader title={t("shell.cvs")} />
-      <EmptyState title={t("cvs.emptyTitle")} text={t("cvs.empty")} />
-    </>
+      {cvs.length === 0 ? (
+        <EmptyState title={t("cvs.emptyTitle")} text={t("cvs.empty")}>
+          <div className="w-full">
+            <p className="font-semibold">{t("cvs.turnsOn")}</p>
+            <ul className="mb-2 list-disc pl-5">
+              <li>{t("cvs.turnsOnMatch")}</li>
+              <li>{t("cvs.turnsOnSort")}</li>
+            </ul>
+          </div>
+          {newCv}
+        </EmptyState>
+      ) : (
+        <>
+          <p className="mb-3 text-mute">
+            {t("cvs.about")} {getEnv().APP_ENV !== "production" && <DemoLabel />}
+          </p>
+          <div className="mb-3.5 flex flex-wrap items-center gap-x-3.5 gap-y-2.5">
+            <p className="text-meta text-mute">{t("cvs.count", { count: cvs.length, cap })}</p>
+            {newCv}
+          </div>
+          <CvList cvs={cvs} />
+        </>
+      )}
+    </NextIntlClientProvider>
   );
 }
