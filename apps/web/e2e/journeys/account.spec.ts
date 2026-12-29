@@ -59,7 +59,7 @@ test("the owner reaches the invites from the rail, from More and from Account", 
   await expect(page.getByRole("heading", { name: t.invites.ready })).toBeVisible();
   await page.goto("/account");
   const invites = page.getByRole("region", { name: t.account.invites });
-  await expect(invites).toContainText(/\b1\b/);
+  await expect(invites.getByText(/^1 /)).toBeVisible();
   await invites.getByRole("link", { name: t.account.open }).click();
   await expect(title).toBeVisible();
 

@@ -58,7 +58,8 @@ function Rail({ theme, waiting, user }: Omit<Props, "children">) {
   const invites = user.role === "admin" ? admin("invites") : undefined;
   return (
     <div className="on-ink sticky top-0 hidden h-dvh flex-col gap-6 overflow-y-auto py-5 pr-3 pl-[calc(12px+env(safe-area-inset-left))] md:flex max-xl:items-center">
-      <div className="px-2.5 max-xl:px-0 max-xl:text-center">
+      {/* On the icon rail it reaches into the padding: "Proprietario" is wider than an icon. */}
+      <div className="px-2.5 max-xl:-mx-2.5 max-xl:px-0 max-xl:text-center">
         <p className="font-display text-[21px] leading-tight font-bold tracking-[-0.01em] text-on-rail">
           <span className="max-xl:hidden">{APP_NAME}</span>
           <span className="xl:hidden">{APP_NAME_SHORT}</span>
