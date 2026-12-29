@@ -500,7 +500,7 @@ Chips are custom Badge variants (ok, gap, opt). A chip shows a skill's state by 
 ### Toggles and segmented controls
 - **Remote / Italy toggles:** shadcn Toggle with `aria-pressed`. Each is a sheet with a Ruling border, a 6px radius and 8px × 12px padding, holding a 16px box. When pressed, the border turns ink and the box fills ink with a white check. A plain-language scope summary follows the toggles ("Remote jobs open to Italy"), after the number of jobs found. While a search leaves jobs out, a "See all 655 open jobs" link sits beside it.
 - **Language (EN/IT):** a ToggleGroup. A rail-bordered segmented control, where the pressed segment is white with ink text.
-- **CV select:** the browser's own select (2026-12-28, was a shadcn Select): a phone shows its own list, and long names are cut off with an ellipsis. On the rail and in the phone's top bar it sits on Raised Ink with a Rail Rule border. In the page header it sits on a sheet. The selects of the CV form are the browser's own too.
+- **CV select:** the browser's own select (2026-12-28, was a shadcn Select): a phone shows its own list, and long names are cut off with an ellipsis. On the rail and in the phone's top bar it sits on Raised Ink with a Rail Rule border. In the page header it sits on a sheet.
 
 ### Inputs / Fields
 - **Search:** a sheet with a Ruling border, a 6px radius and a leading search icon in Franking Grey. Focus-within turns the border ink and adds a 1px ink outline. Pressing "/" focuses it from anywhere on the page, except behind an open sheet. It searches while you type, after a pause of 300ms.

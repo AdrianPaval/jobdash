@@ -1,8 +1,22 @@
 import { env } from "cloudflare:workers";
-import { session, user, verification } from "@jobdash/db/schema/auth";
+import { session, twoFactor, user, verification } from "@jobdash/db/schema/auth";
 import { eq } from "drizzle-orm";
 import { expect, test } from "vitest";
-import { addAccount, makeOwner, makeUser, testCore } from "../testing/index";
+import type { Actor } from "../access/index";
+import {
+  addAccount,
+  listAllJobs,
+  makeActor,
+  makeCv,
+  makeExternal,
+  makeOwner,
+  makePosting,
+  makeUser,
+  newSource,
+  runSource,
+  testCore,
+  type TestCore,
+} from "../testing/index";
 
 const HOUR = 60 * 60_000;
 const DAY = 24 * HOUR;
@@ -126,11 +140,50 @@ test("a reset link lasts an hour, and a new one replaces it", async () => {
   });
 });
 
+/** Everything someone can make, two-factor sign-in included. Returns the ID of their CV. */
+async function useEverything(world: TestCore, actor: Actor) {
+  const { account, applications } = world.core.as(actor);
+  const cvId = await makeCv(world, actor, { skills: ["docker"] });
+  await account.saveScope({ remote: true, italy: false });
+  const [job] = await listAllJobs(world);
+  expect(await applications.save({ jobId: job?.id ?? 0 })).toMatchObject({ ok: true });
+  await makeExternal(world, actor);
+  const id = world.ids.new();
+  await world.db
+    .insert(twoFactor)
+    .values({ id, userId: actor.userId, secret: "secret", backupCodes: "codes" });
+  return cvId;
+}
+
+/** What each table with a `user_id` holds of one user, and the skills of their CV. */
+async function rowsOf(userId: string, cvId: string) {
+  const { results: tables } = await env.DB.prepare(
+    "SELECT m.name FROM sqlite_master m JOIN pragma_table_info(m.name) c WHERE m.type = 'table' AND c.name = 'user_id'",
+  ).all<{ name: string }>();
+  const read = async (table: string, column: string, value: string) => {
+    const found = env.DB.prepare(`SELECT * FROM "${table}" WHERE "${column}" = ?`).bind(value);
+    return [table, (await found.all()).results] as const;
+  };
+  const rows = tables.map(({ name }) => read(name, "user_id", userId));
+  return Object.fromEntries(await Promise.all([...rows, read("cv_skill", "cv_id", cvId)]));
+}
+
 test("deleting a user leaves no trace of them, and their invite stays used up", async () => {
   const world = await start();
   const email = `${world.ids.new()}@example.com`;
   const { userId, inviteId, checkAgain } = await world.join(email);
   await world.signIn(userId);
+  await runSource(world, newSource(), [makePosting()]);
+  const cvId = await useEverything(world, {
+    ...{ userId, role: "user", twoFactorPassed: true },
+    signedInAt: new Date(world.clock.now()),
+  });
+  // A table that is empty here would prove nothing below: a new one needs a row in `useEverything`.
+  for (const [table, rows] of Object.entries(await rowsOf(userId, cvId)))
+    expect(rows, table).not.toEqual([]);
+  const other = await makeActor(world);
+  const otherCvId = await useEverything(world, other);
+  const kept = await rowsOf(other.userId, otherCvId);
   await world.users.createResetLink({ id: userId });
   const pending = { value: userId, expiresAt: new Date(world.clock.now() + HOUR) };
   const times = { createdAt: new Date(world.clock.now()), updatedAt: new Date(world.clock.now()) };
@@ -154,7 +207,9 @@ test("deleting a user leaves no trace of them, and their invite stays used up", 
     const rows = JSON.stringify((await env.DB.prepare(`SELECT * FROM "${name}"`).all()).results);
     expect(rows, name).not.toContain(userId);
     expect(rows, name).not.toContain(email);
+    expect(rows, name).not.toContain(cvId);
   }
+  expect(await rowsOf(other.userId, otherCvId), "someone else's data").toEqual(kept);
   world.clock.advance(DAY);
   expect(await checkAgain()).toMatchObject({ ok: false });
   const list = await world.invites.list();

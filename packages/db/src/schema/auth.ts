@@ -87,7 +87,7 @@ export const account = sqliteTable(
   ],
 );
 
-/** Has no user column, so deleting a user cleans it up by value (`create-auth.ts` in web). */
+/** Has no user column, so deleting a user cleans it up by value (`purgeUser` in core). */
 export const verification = sqliteTable(
   "verification",
   {
