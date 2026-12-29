@@ -5,6 +5,7 @@ import { createFacades } from "./facades";
 import { checkHealth } from "./health/index";
 import type { Ids } from "./ids";
 import { createIngest } from "./ingest/index";
+import { expireGuests } from "./users/guest-expiry";
 import { createVisitor } from "./visitor";
 
 export type Deps = { db: Db; files: R2Bucket; clock: Clock; ids: Ids };
@@ -20,6 +21,7 @@ export function createCore(deps: Deps) {
     system: () => ({
       health: () => checkHealth(deps),
       ingest: createIngest(deps),
+      users: { expireGuests: () => expireGuests(deps) },
     }),
   };
 }

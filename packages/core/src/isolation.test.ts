@@ -34,6 +34,9 @@ const twoOwnersOfCvs = async (world: TestCore) => {
   return [await withCv(), await withCv()] as const;
 };
 
+const twoGuests = async (world: TestCore) =>
+  [world.core.as(await makeActor(world)), world.core.as(await makeActor(world))] as const;
+
 const idOf = ({ value }: { value: { id: string } }) => value.id;
 /** Two users who saved the same two jobs, in the same order. */
 const twoLists = async (world: TestCore) => {
@@ -211,6 +214,33 @@ const CASES: IsolationMap<UserFacades> = {
       expect(forGuest).toMatchObject({ ok: true });
       expect(forGuest).toEqual(forMember);
       expect(JSON.stringify(forGuest)).not.toContain(member.userId);
+    },
+  },
+  sandbox: {
+    status: async (world) => {
+      const [mine, theirs] = await twoGuests(world);
+      expect(await theirs.sandbox.load()).toMatchObject({ ok: true });
+      expect(await mine.sandbox.status()).toMatchObject({
+        value: { isSeeded: false, isEmpty: true },
+      });
+    },
+    load: async (world) => {
+      const [mine, theirs] = await twoGuests(world);
+      await mine.sandbox.load();
+      expect(await theirs.cv.list()).toMatchObject({ value: { cvs: [] } });
+    },
+    reset: async (world) => {
+      const [mine, theirs] = await twoGuests(world);
+      await theirs.sandbox.load();
+      const before = [await theirs.cv.list(), await theirs.applications.applyNext()];
+      expect(await mine.sandbox.reset()).toMatchObject({ ok: true });
+      expect([await theirs.cv.list(), await theirs.applications.applyNext()]).toEqual(before);
+    },
+    dismissWelcome: async (world) => {
+      const [mine, theirs] = await twoGuests(world);
+      await theirs.sandbox.load();
+      await mine.sandbox.dismissWelcome();
+      expect(await theirs.sandbox.status()).toMatchObject({ value: { isWelcomeOpen: true } });
     },
   },
   skills: {

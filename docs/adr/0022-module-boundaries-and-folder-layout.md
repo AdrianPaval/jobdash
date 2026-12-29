@@ -33,7 +33,8 @@ apps/ingest┘
   |---|---|
   | `access` | the capability map (`createAccessControl` from `better-auth/plugins/access`), `can(role, capability)`, the fresh-session rule |
   | `invites` | code normalization and SHA-256 hashing, the conditional claim, its release, the limit on wrong codes, derived invite status |
-  | `users` (2026-12-28) | the owner's user list, ban, role change and reset link, and `purgeUser`, the one deletion path |
+  | `users` (2026-12-28) | the owner's user list, ban, role change and reset link, `purgeUser`, the one deletion path, and guest expiry |
+  | `sandbox` (2026-12-29) | the demo persona, `seedSandbox`, its reset and the welcome note's state |
   | `jobs` | search (FTS + Remote/Italy flags + pagination), job detail, attribution, closed-job visibility for the user's own applications |
   | `skills` | match keys, alias lookup, autocomplete over EN/IT labels, the review queue, `localized(row, locale)` |
   | `scoring` | the versioned scoring config, the job-match aggregate, market-fit from `market_stat` |
@@ -49,8 +50,8 @@ apps/ingest┘
 
 - `createCore(deps)` builds the core once per request (web) or per Workflow step (ingest). It has exactly three ways in (two until 2026-12-28):
   - **`core.as(actor)`** returns the user-facing facades (`.jobs`, `.cv`, `.applications`, `.insights`, `.scoring`, `.account`, `.ai`, and `.admin.*` for owner surfaces). Every facade method checks `can(actor.role, …)` and adds the actor's `user_id` to every user-owned query.
-  - **`core.system()`** returns system-only operations (`.ingest.*`, extraction, aggregation). Only the ingest Worker and the scripts use it, plus web's `/api/health`, which has no user (2026-12-25).
-  - **`core.visitor()`** is for someone without a session: check an invite code, claim a use, settle it. Only Better Auth's set-up in `server/auth` uses it (2026-12-28).
+  - **`core.system()`** returns system-only operations (`.ingest.*`, extraction, aggregation, `.users.expireGuests`). Only the ingest Worker and the scripts use it, plus web's `/api/health`, which has no user (2026-12-25).
+  - **`core.visitor()`** is for someone without a session: check an invite code, claim a use, settle it (2026-12-28), and give a new guest the demo data (2026-12-29). Only Better Auth's set-up in `server/auth` and `db:seed` use it.
 - An **actor** is a verified session: user ID, role, whether 2FA passed, and sign-in time (for the 15-minute fresh-session rule). `web/src/server/get-actor.ts` builds it from Better Auth's session.
 - Without an actor there is no facade, so a page or Server Function that skips authorization **fails to type-check**. It can't quietly read unscoped data. This is ADR 0021's authoritative data-level check, built into the interface.
 

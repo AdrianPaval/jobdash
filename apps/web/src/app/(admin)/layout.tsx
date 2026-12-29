@@ -9,7 +9,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   await requireOwner();
   const [theme, saved] = await Promise.all([getTheme(), getSavedJobs()]);
   return (
-    <AppShell theme={theme} waiting={saved?.count ?? 0}>
+    <AppShell theme={theme} waiting={saved?.count ?? 0} showsAccount={false}>
       <OwnerNav />
       {children}
     </AppShell>

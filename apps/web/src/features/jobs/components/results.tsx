@@ -1,7 +1,7 @@
 import type { JobList as Found } from "@jobdash/core";
 import { useFormatter, useTranslations } from "next-intl";
 import type { SavedJob } from "@/features/applications/components/save-job";
-import { DemoLabel } from "@/features/shell/components/demo-label";
+import { DemoLabel, type DemoKind } from "@/features/shell/components/demo-label";
 import { EmptyState } from "@/features/shell/components/empty-state";
 import { ButtonLink } from "@/ui/button";
 import { changed, scopeName, type SearchAddress } from "../address";
@@ -17,12 +17,12 @@ type Props = {
   /** Why nothing is matched, if nothing is. */
   noCv: NoCv | null;
   saved: Map<number, SavedJob>;
-  /** Whether to say that nothing here is real. */
-  isDemo: boolean;
+  /** What to say about the data, if it isn't all real. */
+  demo: DemoKind | null;
 };
 
 /** What a search found: how many jobs, whether they may be stale, and the list or why there is none. */
-export function Results({ search, list, noCv, saved, isDemo }: Props) {
+export function Results({ search, list, noCv, saved, demo }: Props) {
   const t = useTranslations("jobs");
   const format = useFormatter();
   const { jobs, total, pages, from, to, openJobs, staleSources } = list;
@@ -42,7 +42,7 @@ export function Results({ search, list, noCv, saved, isDemo }: Props) {
             {t("seeAll", { total: openJobs })}
           </SearchLink>
         )}
-        {isDemo && <DemoLabel />}
+        <DemoLabel kind={demo} />
       </div>
       {staleSources.length > 0 && (
         <p className="mb-3 rounded-sheet border border-line bg-sheet px-3 py-2 text-meta">

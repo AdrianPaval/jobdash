@@ -6,7 +6,9 @@
     "unexpected": "Something went wrong. Try again.",
     "cap_reached": "You already have as many as you can keep. Delete one to add another.",
     "skill_cap_reached": "A CV can hold up to 80 skills. Remove one to add another.",
-    "no_match": "Choose a CV with skills on it first."
+    "no_match": "Choose a CV with skills on it first.",
+    "not_empty": "There is a CV or a saved job here already, so nothing was loaded.",
+    "reset_limit": "You can reset the sandbox five times a day. Try again tomorrow."
   },
   "signIn": {
     "signIn": "Sign in",
@@ -83,7 +85,9 @@
     "demoData": "Demo data: sample jobs, not real postings",
     "chooseCv": "Choose a CV",
     "cvNotChanged": "The active CV didn’t change. Try again.",
-    "dismiss": "Dismiss"
+    "dismiss": "Dismiss",
+    "account": "Account",
+    "sandboxData": "Sandbox · demo CV, real jobs"
   },
   "jobs": {
     "emptyTitle": "No jobs yet",
@@ -406,6 +410,28 @@
     "actionsFor": "Actions for {email}",
     "deleteTitle": "Delete this account?",
     "deleteText": "{email} and everything in this account will be gone for good.",
+    "cancel": "Cancel",
+    "deletesOn": "Deletes on {date}"
+  },
+  "sandbox": {
+    "title": "Sandbox",
+    "welcomeTitle": "Welcome to your sandbox",
+    "welcomeApp": "{app} collects tech jobs, remote and in Italy, and shows how well each one matches a CV.",
+    "welcomeJobs": "The jobs are real. They come from official sources and are refreshed every day.",
+    "welcomeSamples": "On this preview the jobs are samples, not real postings.",
+    "welcomePersona": "The CV and the saved jobs belong to {persona}, a made-up candidate. Change anything you like: “Reset sandbox” brings it all back.",
+    "deletesOn": "This sandbox is deleted on {date} if you don’t come back before then.",
+    "dismiss": "Dismiss",
+    "missingTitle": "The demo data is missing",
+    "missing": "There is no CV and no saved job here. Load the demo data to see how each job matches a CV.",
+    "load": "Load demo data",
+    "loaded": "The demo data is ready.",
+    "about": "The CV and the saved jobs started out as those of {persona}, a made-up candidate. A reset starts over with the demo CV and its best matches of today.",
+    "aboutOwn": "A reset replaces all your CVs and saved jobs with a demo CV and its best matches of today.",
+    "reset": "Reset sandbox",
+    "resetTitle": "Reset the sandbox?",
+    "resetText": "All your CVs and saved jobs are replaced with the demo CV and its best matches of today. This can’t be undone.",
+    "resetConfirm": "Reset",
     "cancel": "Cancel"
   }
 }

@@ -25,6 +25,15 @@ export async function makeUser(
   return row;
 }
 
+/** Changes a user from outside, as Better Auth or the owner would. */
+export async function changeUser(
+  { db }: Pick<Deps, "db">,
+  id: string,
+  change: Partial<Pick<typeof user.$inferInsert, "role" | "lastActiveAt">>,
+) {
+  await db.update(user).set(change).where(eq(user.id, id));
+}
+
 /** A way for them to sign in. */
 export async function addAccount({ db, clock, ids }: World, userId: string) {
   const now = new Date(clock.now());

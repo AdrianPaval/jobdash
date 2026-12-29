@@ -2,6 +2,7 @@
 export { buildFixtureCatalog, catalogSql, catalogStatements, type FixtureCatalog } from "./catalog";
 export {
   addAccount,
+  changeUser,
   makeActor,
   makeCv,
   makeExternal,
@@ -11,6 +12,7 @@ export {
   roleId,
   skillIds,
 } from "./factories";
+export { rowsOf, useEverything } from "./everything";
 export { sequentialIds, steppingClock } from "./fakes";
 export type { IsolationCase, IsolationMap } from "./isolation";
 export { EVERY_JOB, listAllJobs } from "./list-all-jobs";

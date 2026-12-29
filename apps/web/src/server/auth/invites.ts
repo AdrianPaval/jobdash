@@ -8,6 +8,8 @@ import { displayCookie } from "../display-cookie";
 import { describeError, logSafely } from "./safe-log";
 
 const TICKET_LASTS_S = 30 * 60;
+/** How long a new guest waits for the demo data at most. It takes well under a second. */
+const SEED_WAIT_MS = 5000;
 
 /** Every reason for a refusal. The sign-up page has a text for each. */
 const REFUSALS = {
@@ -21,6 +23,26 @@ const REFUSALS = {
 function refuse(reason: keyof typeof REFUSALS): never {
   const [status, message] = REFUSALS[reason];
   throw new APIError(status, { code: reason.toUpperCase(), message });
+}
+
+/**
+ * Gives a new guest the demo data. It never throws and never takes long: the user exists by now, so
+ * anything else would spoil a sign-up that worked (ADR 0023). Without the data they get "Load demo data".
+ */
+async function seedInTime(visitor: Visitor, userId: string) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const tooLate = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error("The demo data took too long"));
+    }, SEED_WAIT_MS);
+  });
+  try {
+    await Promise.race([visitor.seedSandbox(userId), tooLate]);
+  } catch (error) {
+    logSafely("error", describeError(error));
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** The invite ticket (ADR 0021): proof that this browser entered a code that works. */
@@ -133,6 +155,9 @@ export function invites(visitor: Visitor) {
                     lastActiveAt: new Date(),
                   },
                 };
+              },
+              async after(user) {
+                if (user.role === "user") await seedInTime(visitor, user.id);
               },
             },
           },

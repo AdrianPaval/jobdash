@@ -2,7 +2,7 @@
 
 The Worker that syncs job postings, every day at 03:17 UTC in production. It has no public address: `web` starts its Workflow through a cross-script binding. `pnpm ingest:run --env <local|preview|prod>` starts a run by hand.
 
-- `src/run-ingest.ts`: a run's steps. The sources run side by side, and one that fails doesn't stop the others.
+- `src/run-ingest.ts`: a run's steps. The sources run side by side, and one that fails doesn't stop the others. The last step deletes guests who were away too long (ADR 0023). It runs after the run is saved, so it can't affect the jobs, and reports two counts: `deleted` and `failed`.
 - `src/http.ts`: every request to a source, with the User-Agent, `Retry-After`, the daily budget and a raw copy in R2.
 - `src/adapters/<key>/`: one folder per source, or per system that hosts companies' own boards (Ashby, Greenhouse, Lever).
 - `config/companies.ts`: the companies whose boards we read, in production only. A new line needs `pnpm sources:validate-board <ats>:<slug>` first.

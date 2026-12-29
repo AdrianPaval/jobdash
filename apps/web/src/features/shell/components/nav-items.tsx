@@ -2,6 +2,7 @@
 
 import {
   ChartLine,
+  CircleUser,
   Database,
   Ellipsis,
   FileText,
@@ -16,7 +17,8 @@ import { useTranslations } from "next-intl";
 import { Tooltip } from "@/ui/tooltip";
 
 type Item = {
-  name: "search" | "applyNext" | "applications" | "insights" | "cvs" | "sources" | "more";
+  name:
+    "search" | "applyNext" | "applications" | "insights" | "cvs" | "sources" | "account" | "more";
   icon: LucideIcon;
   /** Missing while the page isn't built yet. */
   href?: string;
@@ -28,7 +30,11 @@ const APPLICATIONS: Item = { name: "applications", icon: Mail };
 const INSIGHTS: Item = { name: "insights", icon: ChartLine };
 const CVS: Item = { name: "cvs", icon: FileText, href: "/cvs" };
 const SOURCES: Item = { name: "sources", icon: Database, href: "/sources" };
+const ACCOUNT: Item = { name: "account", icon: CircleUser, href: "/account" };
 const MORE: Item = { name: "more", icon: Ellipsis, href: "/more" };
+
+/** Only guests have something on the Account page until issue 1.12. */
+const account = (showsAccount: boolean) => (showsAccount ? [ACCOUNT] : []);
 
 function useIsCurrent() {
   const path = usePathname();
@@ -59,13 +65,13 @@ const RAIL_ITEM =
   "flex w-full items-center gap-[11px] rounded-control px-2.5 py-[9px] text-left leading-tight font-semibold max-xl:justify-center max-xl:p-[11px]";
 
 /** The rail's pages. Between 768 and 1279px only the icons show, with the names in tooltips. */
-export function RailItems({ waiting }: { waiting: number }) {
+export function RailItems({ waiting, showsAccount }: { waiting: number; showsAccount: boolean }) {
   const t = useTranslations("shell");
   const nameOf = useNameOf(waiting);
   const isCurrent = useIsCurrent();
   return (
     <ul className="flex flex-col gap-0.5">
-      {[SEARCH, APPLY_NEXT, APPLICATIONS, INSIGHTS, CVS, SOURCES].map(
+      {[SEARCH, APPLY_NEXT, APPLICATIONS, INSIGHTS, CVS, SOURCES, ...account(showsAccount)].map(
         ({ name, icon: Icon, href }) => (
           <li key={name}>
             {href ? (
@@ -121,25 +127,27 @@ function LaterItem({ name, later, icon: Icon, onRail, ...fromTooltip }: LaterIte
 }
 
 /** What the phone's tab bar has no room for. */
-export function MoreItems() {
+export function MoreItems({ showsAccount }: { showsAccount: boolean }) {
   const t = useTranslations("shell");
   return (
     <ul className="divide-y divide-line-soft rounded-sheet border border-line bg-sheet">
-      {[SOURCES, APPLICATIONS, INSIGHTS].map(({ name, icon: Icon, href }) => (
-        <li key={name}>
-          {href ? (
-            <Link
-              href={href}
-              className="flex items-center gap-[11px] px-4 py-3 font-semibold hover:bg-hover focus-visible:-outline-offset-2"
-            >
-              <Icon aria-hidden size={18} className="flex-none" />
-              {t(name)}
-            </Link>
-          ) : (
-            <LaterItem name={t(name)} later={t("later")} icon={Icon} />
-          )}
-        </li>
-      ))}
+      {[...account(showsAccount), SOURCES, APPLICATIONS, INSIGHTS].map(
+        ({ name, icon: Icon, href }) => (
+          <li key={name}>
+            {href ? (
+              <Link
+                href={href}
+                className="flex items-center gap-[11px] px-4 py-3 font-semibold hover:bg-hover focus-visible:-outline-offset-2"
+              >
+                <Icon aria-hidden size={18} className="flex-none" />
+                {t(name)}
+              </Link>
+            ) : (
+              <LaterItem name={t(name)} later={t("later")} icon={Icon} />
+            )}
+          </li>
+        ),
+      )}
     </ul>
   );
 }

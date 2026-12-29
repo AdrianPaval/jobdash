@@ -131,11 +131,11 @@ Columns: **Term** · **Definition** · **Code** (table, column or type) · **IT 
 | Demo persona | The fictional candidate whose CVs (EN plus an IT clone), saved jobs and applications are seeded into every new guest's sandbox. Never the owner's real CV. ADR 0023. | seed fixture | | demo user, sample profile |
 | Seed | The versioned fixture plus the `seedSandbox` function that writes the demo persona into an account. Also used by the preview seed script and tests. Jobs are picked when it runs, never fixed IDs. | `seedSandbox` | | template data, mock data (for this) |
 | Seed version | The version of the seed an account received; bumped when the fixture changes. Null = never seeded. | `user.sandbox_seed_version` | | |
-| Reset sandbox | A guest's action that deletes their own CVs, imports and applications and reseeds with the latest seed. Keeps auth rows and the AI ledger. | `core/sandbox`, capability `sandbox:reset` | Reimposta sandbox | restore, wipe |
+| Reset sandbox | A guest's action that deletes their own CVs, imports and applications and reseeds with the latest seed. Keeps auth rows and the AI ledger. Five a day at most. Not the same as **Load demo data**, which fills an empty sandbox and never deletes. | `core/sandbox`, capability `sandbox:reset` | Reimposta sandbox | restore, wipe |
 | Last active | When a user last made a signed-in request, recorded at most once a day; drives guest expiry and the user list. | `user.last_active_at` | Ultima attività | last login, last seen |
-| Guest expiry | Hard deletion of a guest account 30 days after its last activity. Members and the owner are exempt; banned guests are not. | housekeeping step | | cleanup, retention job |
+| Guest expiry | Hard deletion of a guest account 30 days after its last activity, plus a day because that is recorded once a day. Members and the owner are exempt; banned guests are not. | `expireGuests`, in the housekeeping step | | cleanup, retention job |
 | Housekeeping step | The isolated step at the end of the daily ingest run that deletes expired guests. | ingest Workflow | | cron job, janitor |
-| Purge user | The one deletion path for an account: R2 objects, rows without a foreign key, then the user row with cascade. Used by self-delete, owner delete and guest expiry. Different from purging a source. | `purgeUser` | | wipe, erase |
+| Purge user | The one deletion path for an account: the user row with cascade, rows without a foreign key, then R2 objects (from issue 4.4). Used by self-delete, owner delete and guest expiry. Different from purging a source. | `purgeUser` | | wipe, erase |
 | Welcome note | The dismissible first-visit sheet on Search for guests. No tour. | `user.welcome_dismissed_at` | Benvenuto | tour, onboarding wizard |
 | Invite | Permission to create an account, redeemed with a code. Open by default, single use, expires in 7 days by default; never grants owner. ADR 0021. | `invite` | Invito | referral, token |
 | Invite code | The secret shown once to the invitee: 20 Crockford base32 characters (100 bits). Only its SHA-256 hash is stored. | `code_hash` | Codice invito | password, token |
@@ -236,7 +236,7 @@ Decided in [ADR 0022](docs/adr/0022-module-boundaries-and-folder-layout.md). Int
 | Actor | The verified session a request acts as: user ID, role, 2FA passed, sign-in time. | `Actor`, `getActor()` | | principal, current user (in code), ctx.user |
 | Facade | The actor-scoped object `core.as(actor)` returns; every method checks a capability and scopes queries to the actor's user ID. | `core.as(actor)` | | DAL object, client |
 | System context | The ingest-only entry to `core`, for work no user performs. | `core.system()` | | admin mode, root |
-| Visitor | The entry to `core` for someone without an account: checking a code, claiming a use, settling the sign-up. | `core.visitor()` | | anonymous actor |
+| Visitor | The entry to `core` for someone without an account: checking a code, claiming a use, settling the sign-up, giving a new guest the demo data. | `core.visitor()` | | anonymous actor |
 | Deps | The record of injected dependencies: D1, R2, rate limiter, AI model resolver, clock, ID generator. | `Deps` | | container, ctx |
 | Import route | One of the two route handlers (upload, read) CV import uses instead of Actions, with the same checks plus a same-origin check. ADR 0028. | `defineRoute` | | API endpoint |
 | Action | A Server Function built with `defineAction`: actor, capability, fresh-session and input checks before the handler. | `defineAction` | | endpoint, handler (for these) |

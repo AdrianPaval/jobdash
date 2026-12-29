@@ -30,6 +30,8 @@ export { KNOWN_ATS, type Attribution } from "./jobs/attribution";
 export type { JobDetail, JobList, JobRow, JobSearch, JobSkill, JobSort } from "./jobs/index";
 export type { Label } from "./labels";
 export { fail, ok, type Result } from "./result";
+export { DEMO_PERSONA } from "./sandbox/persona";
+export type { SandboxStatus } from "./sandbox/index";
 export type { RoleOption, SkillOption } from "./skills/index";
 export type { RunList, SourceList, SourceRuns, SourceState } from "./sources/index";
 export type { UserListItem } from "./users/index";
