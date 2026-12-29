@@ -42,32 +42,17 @@ for (const role of ["admin", "member", "user"] as const) {
   });
 }
 
-test("the owner reaches the invites from the rail, from More and from Account", async ({
-  page,
-  messages: t,
-  signInAs,
-}) => {
+test("the owner reaches the invites from Account", async ({ page, messages: t, signInAs }) => {
   await signInAs("admin");
-  const title = page.getByRole("heading", { level: 1, name: t.admin.invites });
-  await page.goto("/jobs");
-  const nav = page.getByRole("navigation", { name: t.shell.mainNavigation });
-  const inRail = nav.getByRole("link", { name: t.admin.invites, exact: true });
-  await inRail.click();
-  await expect(title).toBeVisible();
-  await expect(inRail).toHaveAttribute("aria-current", "page");
-
+  await page.goto("/admin/invites");
   await page.getByRole("button", { name: t.invites.create }).click();
   await expect(page.getByRole("heading", { name: t.invites.ready })).toBeVisible();
-  await page.goto("/account");
+  const nav = page.getByRole("navigation", { name: t.shell.mainNavigation });
+  await nav.getByRole("link", { name: t.shell.account, exact: true }).click();
   const invites = page.getByRole("region", { name: t.account.invites });
   await expect(invites.getByText(/^1 /)).toBeVisible();
   await invites.getByRole("link", { name: t.account.open }).click();
-  await expect(title).toBeVisible();
-
-  await page.setViewportSize({ width: 390, height: 800 });
-  await page.goto("/more");
-  await page.locator("main").getByRole("link", { name: t.admin.invites, exact: true }).click();
-  await expect(title).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: t.admin.invites })).toBeVisible();
 });
 
 test("nobody else is told that there is a page of invites", async ({

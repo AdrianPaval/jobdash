@@ -54,8 +54,6 @@ export function AppShell({ theme, waiting, user, children }: Props) {
 
 function Rail({ theme, waiting, user }: Omit<Props, "children">) {
   const t = useTranslations("shell");
-  const admin = useTranslations("admin");
-  const invites = user.role === "admin" ? admin("invites") : undefined;
   return (
     <div className="on-ink sticky top-0 hidden h-dvh flex-col gap-6 overflow-y-auto py-5 pr-3 pl-[calc(12px+env(safe-area-inset-left))] md:flex max-xl:items-center">
       {/* On the icon rail it reaches into the padding: "Proprietario" is wider than an icon. */}
@@ -67,7 +65,7 @@ function Rail({ theme, waiting, user }: Omit<Props, "children">) {
         <WhoIsSignedIn user={user} />
       </div>
       <nav aria-label={t("mainNavigation")} className="xl:w-full">
-        <RailItems waiting={waiting} invites={invites} />
+        <RailItems waiting={waiting} />
       </nav>
       <div className="mt-auto flex flex-col gap-3.5 text-label max-xl:items-center xl:px-2.5">
         <div className="max-xl:hidden">

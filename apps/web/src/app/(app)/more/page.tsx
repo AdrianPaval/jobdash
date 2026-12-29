@@ -24,7 +24,7 @@ export default async function MorePage() {
       <PageHeader title={t("more")} />
       <div className="flex max-w-[720px] flex-col items-start gap-5">
         <div className="w-full">
-          <MoreItems invites={user.role === "admin" ? admin("invites") : undefined} />
+          <MoreItems />
         </div>
         <div>
           <p aria-hidden className="mb-1 text-label font-semibold text-mute">
