@@ -42,9 +42,7 @@ const isTheirsAndGone = (userId: string) =>
 
 /** Gives back the use of a user who doesn't exist. */
 export const releaseClaim = (db: Db, userId: string) =>
-  db
-    .delete(inviteRedemption)
-    .where(isTheirsAndGone(userId));
+  db.delete(inviteRedemption).where(isTheirsAndGone(userId));
 
 /**
  * Once a user is deleted: forgets who used an invite, but not that it was used, or the code would work

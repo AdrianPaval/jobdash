@@ -6,7 +6,9 @@
     "unexpected": "Qualcosa è andato storto. Riprova.",
     "cap_reached": "Hai già raggiunto il numero massimo. Eliminane uno per aggiungerne un altro.",
     "skill_cap_reached": "Un CV può contenere fino a 80 competenze. Rimuovine una per aggiungerne un’altra.",
-    "no_match": "Prima scegli un CV con delle competenze."
+    "no_match": "Prima scegli un CV con delle competenze.",
+    "not_empty": "Qui c’è già un CV o un annuncio salvato, quindi non è stato caricato nulla.",
+    "reset_limit": "Puoi reimpostare la sandbox cinque volte al giorno. Riprova domani."
   },
   "signIn": {
     "signIn": "Accedi",
@@ -83,7 +85,9 @@
     "demoData": "Dati dimostrativi: annunci di esempio, non reali",
     "chooseCv": "Scegli un CV",
     "cvNotChanged": "Il CV attivo non è cambiato. Riprova.",
-    "dismiss": "Chiudi"
+    "dismiss": "Chiudi",
+    "account": "Account",
+    "sandboxData": "Sandbox · CV dimostrativo, annunci reali"
   },
   "jobs": {
     "emptyTitle": "Ancora nessun annuncio",
@@ -406,6 +410,27 @@
     "actionsFor": "Azioni per {email}",
     "deleteTitle": "Eliminare questo account?",
     "deleteText": "{email} e tutto ciò che contiene l’account spariranno per sempre.",
+    "cancel": "Annulla",
+    "deletesOn": "Eliminazione il {date}"
+  },
+  "sandbox": {
+    "title": "Sandbox",
+    "welcomeTitle": "Ecco la tua sandbox",
+    "welcomeApp": "{app} raccoglie annunci tech, da remoto e in Italia, e mostra quanto ciascuno corrisponde a un CV.",
+    "welcomeJobs": "Gli annunci sono reali: arrivano da fonti ufficiali e si aggiornano ogni giorno.",
+    "welcomeSamples": "In questa anteprima gli annunci sono di esempio, non reali.",
+    "welcomePersona": "Il CV e gli annunci salvati sono di {persona}, una persona inventata. Modifica quello che vuoi: con “Reimposta sandbox” torna tutto com’era.",
+    "deletesOn": "Questa sandbox verrà eliminata il {date} se non torni prima di allora.",
+    "dismiss": "Chiudi",
+    "missingTitle": "Mancano i dati dimostrativi",
+    "missing": "Qui non ci sono né CV né annunci salvati. Carica i dati dimostrativi per vedere quanto ogni annuncio corrisponde a un CV.",
+    "load": "Carica i dati dimostrativi",
+    "loaded": "I dati dimostrativi sono pronti.",
+    "about": "All’inizio il CV e gli annunci salvati erano quelli di {persona}, una persona inventata. Reimpostando la sandbox tornano com’erano.",
+    "reset": "Reimposta sandbox",
+    "resetTitle": "Reimpostare la sandbox?",
+    "resetText": "Tutti i tuoi CV e gli annunci salvati saranno sostituiti dal CV dimostrativo e dalle sue migliori corrispondenze di oggi. L’operazione non si può annullare.",
+    "resetConfirm": "Reimposta",
     "cancel": "Annulla"
   }
 }

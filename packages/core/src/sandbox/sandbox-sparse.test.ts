@@ -20,7 +20,11 @@ test("every skill and the role of the persona are on the curated lists", () => {
 });
 
 test("whatever has a made-up name says that it is a demo", () => {
-  const names = [PERSONA.fullName, PERSONA.cvName, ...PERSONA.externalJobs.map((one) => one.company)];
+  const names = [
+    PERSONA.fullName,
+    PERSONA.cvName,
+    ...PERSONA.externalJobs.map((one) => one.company),
+  ];
   for (const name of names) expect(name).toMatch(/\(demo\)$/);
 });
 

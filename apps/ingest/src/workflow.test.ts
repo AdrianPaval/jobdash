@@ -2,7 +2,7 @@ import { createScheduledController, introspectWorkflow } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { http as msw, HttpResponse } from "msw";
 import { afterEach, beforeEach, expect, test } from "vitest";
-import { EVERY_JOB, makeActor, testCore } from "@jobdash/core/testing";
+import { EVERY_JOB, makeActor, makeUser, testCore } from "@jobdash/core/testing";
 import { companies } from "../config/companies";
 import { fictionalCompanies } from "../config/fictional-companies";
 import { boardsOf } from "./adapters/boards";
@@ -59,6 +59,7 @@ test("a run reads every page and stores the jobs, and a second one adds none", a
     status: "ok",
     sources: { jobicy: { status: "ok", fetched: 16, new: 6, updated: 0, invalid: 0 } },
     skillsRead: 6,
+    guests: expect.objectContaining({ failed: 0 }) as unknown,
   });
   expect(await run(byHand)).toMatchObject({
     status: "ok",
@@ -69,6 +70,48 @@ test("a run reads every page and stores the jobs, and a second one adds none", a
   const world = testCore(env);
   const list = await world.core.as(await makeActor(world)).jobs.search(EVERY_JOB);
   expect(list).toMatchObject({ ok: true, value: { total: 6 } });
+});
+
+test("the run ends by deleting guests who stayed away, and nobody else", async () => {
+  answerWithFixture();
+  const { db, ids } = testCore(env);
+  const world = { db, ids, clock: { now: () => Date.now() } };
+  const long = Date.now() - 32 * 24 * 60 * 60_000;
+  const [away, active, member] = [
+    await makeUser(world),
+    await makeUser(world),
+    await makeUser(world, { role: "member" }),
+  ];
+  const setSeen = env.DB.prepare("UPDATE user SET last_active_at = ? WHERE id = ?");
+  await env.DB.batch([
+    setSeen.bind(long, away.id),
+    setSeen.bind(Date.now(), active.id),
+    setSeen.bind(long, member.id),
+  ]);
+  const left = async () => {
+    const { results } = await env.DB.prepare("SELECT id FROM user WHERE id IN (?, ?, ?)")
+      .bind(away.id, active.id, member.id)
+      .all<{ id: string }>();
+    return results.map(({ id }) => id).sort();
+  };
+
+  await env.DB.exec("ALTER TABLE user RENAME COLUMN last_active_at TO gone");
+  try {
+    expect(await run(byHand), "a failure here costs the sync nothing").toMatchObject({
+      status: "ok",
+      sources: { jobicy: { status: "ok" } },
+      guests: null,
+    });
+  } finally {
+    await env.DB.exec("ALTER TABLE user RENAME COLUMN gone TO last_active_at");
+  }
+  const [last] = (await env.DB.prepare("SELECT status FROM ingest_run ORDER BY id DESC").all())
+    .results;
+  expect(last).toEqual({ status: "ok" });
+  expect(await left()).toHaveLength(3);
+
+  expect(await run(byHand)).toMatchObject({ status: "ok", guests: { failed: 0 } });
+  expect(await left()).toEqual([active.id, member.id].sort());
 });
 
 test("a dictionary step that fails costs only the skills, until the next run", async () => {
@@ -272,6 +315,7 @@ test("one broken board fails alone, and the next one of its system waits for it"
       "lever:cantiere-nove": { status: "ok", fetched: 5, new: 3, updated: 0, invalid: 0 },
     },
     skillsRead: 6,
+    guests: expect.objectContaining({ failed: 0 }) as unknown,
   });
   const asksOf = (host: string) => asked.filter((ask) => ask.startsWith(host));
   expect(asksOf("api.ashbyhq.com"), "one try and three more, and only then the other").toEqual([

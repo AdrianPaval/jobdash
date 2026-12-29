@@ -7,7 +7,7 @@ import { getEnv } from "@/env";
 import { ApplyNextList } from "@/features/applications/components/apply-next-list";
 import { SavingLimits } from "@/features/applications/components/saving";
 import { whyNoMatch } from "@/features/jobs/no-cv";
-import { DemoLabel } from "@/features/shell/components/demo-label";
+import { DemoLabel, demoKindOf } from "@/features/shell/components/demo-label";
 import { EmptyState } from "@/features/shell/components/empty-state";
 import { PageHeader } from "@/features/shell/components/page-header";
 import { requireSignedIn } from "@/server/auth/get-auth";
@@ -51,7 +51,7 @@ export default async function ApplyNextPage() {
       <div className="max-w-[1040px]">
         {waiting.length > 0 && (
           <p className="mb-3 text-mute">
-            {t("applyNext.hint")} {getEnv().APP_ENV !== "production" && <DemoLabel />}
+            {t("applyNext.hint")} <DemoLabel kind={demoKindOf(getEnv().APP_ENV, actor.role)} />
           </p>
         )}
         {waiting.length === 0 && (

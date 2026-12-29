@@ -222,7 +222,10 @@ test("the welcome note shows until it is dismissed, and a reset doesn't bring it
 test("the day of deletion is 30 days after the last visit", async () => {
   const { world, actor, sandbox } = await newGuest();
   const at = (iso: string) =>
-    world.db.update(user).set({ lastActiveAt: new Date(iso) }).where(eq(user.id, actor.userId));
+    world.db
+      .update(user)
+      .set({ lastActiveAt: new Date(iso) })
+      .where(eq(user.id, actor.userId));
   await at("2026-06-15T10:00:00Z");
   expect(await sandbox.status()).toMatchObject({
     value: { deletesOn: new Date("2026-07-15T10:00:00Z") },

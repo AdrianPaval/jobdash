@@ -35,7 +35,9 @@ export const createSandbox = (deps: Deps, { role, userId }: Actor) => {
     reset: async (): Promise<Result<void, "not_found" | "reset_limit">> => {
       if (!hasOne || !(await readSandboxState(db, userId))) return fail("not_found");
       if (!(await takeReset(db, userId, new Date(clock.now())))) return fail("reset_limit");
-      return (await seedSandbox(deps, userId, { replace: true })) ? ok(undefined) : fail("not_found");
+      return (await seedSandbox(deps, userId, { replace: true }))
+        ? ok(undefined)
+        : fail("not_found");
     },
     dismissWelcome: async (): Promise<Result<void, "not_found">> => {
       if (!hasOne) return fail("not_found");

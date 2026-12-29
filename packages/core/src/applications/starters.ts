@@ -8,19 +8,12 @@ type Starter = { id: string } & (
 );
 
 export const hasApplications = (db: Db, userId: string) =>
-  exists(
-    db.select({ id: application.id }).from(application).where(eq(application.userId, userId)),
-  );
+  exists(db.select({ id: application.id }).from(application).where(eq(application.userId, userId)));
 
 /** For `core/sandbox`'s batch: the first jobs of a list that is empty, in this order. */
 export const insertStarters = (
   db: Db,
-  {
-    userId,
-    jobs,
-    condition,
-    now,
-  }: { userId: string; jobs: Starter[]; condition: SQL; now: Date },
+  { userId, jobs, condition, now }: { userId: string; jobs: Starter[]; condition: SQL; now: Date },
 ) =>
   jobs.map((one, index) =>
     insertIf(

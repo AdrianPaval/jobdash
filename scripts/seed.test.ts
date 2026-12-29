@@ -1,5 +1,16 @@
-import { expect, test } from "vitest";
+import { buildFixtureCatalog, catalogSql } from "../packages/core/src/testing/index";
+import { afterAll, beforeAll, expect, test } from "vitest";
+import { getSignInState } from "../apps/web/src/server/auth/sign-in-state";
+import { browser, startAuth, type TestAuth } from "../apps/web/src/server/auth/testing/test-auth";
+import { signIn } from "../apps/web/src/server/auth/testing/users";
+import { peopleSql } from "./seed-people";
 import { runScript } from "./testing/run-script";
+
+let app: TestAuth;
+beforeAll(async () => {
+  app = await startAuth();
+});
+afterAll(() => app.stop());
 
 test.each([["--env", "production"], ["--env", "prod"], []])(
   "never seeds production (%s %s)",
@@ -9,3 +20,28 @@ test.each([["--env", "production"], ["--env", "prod"], []])(
     expect(output).toContain("Usage: pnpm db:seed --env <local|preview>");
   },
 );
+
+test("the made-up guest finds the demo data, however often it runs", async () => {
+  const now = new Date();
+  const jobs = catalogSql(app.deps.db, buildFixtureCatalog({ count: 300, seed: 1, now }));
+  const people = await peopleSql(jobs, now);
+  for (let run = 1; run <= 2; run++) await app.DB.exec(`${jobs}\n${people}`);
+  const contents = async (email: string) => {
+    const visitor = browser(app);
+    expect((await signIn(visitor, email)).status).toBe(200);
+    const state = await getSignInState(app.auth, visitor.headers());
+    if (state.status !== "signed-in") throw new Error("Not signed in");
+    const { cv, applications } = app.core.as(state.actor);
+    const [cvs, list] = [await cv.list(), await applications.applyNext()];
+    if (!cvs.ok || !list.ok) throw new Error("Nothing to read");
+    return {
+      skills: cvs.value.cvs.map(({ name, skillCount }) => [name, skillCount]),
+      matches: list.value.waiting.map(({ job }) => (job?.match?.percent ?? 0) > 0),
+    };
+  };
+  expect(await contents("guest@example.com")).toEqual({
+    skills: [["Software Engineer · EN (demo)", 17]],
+    matches: [true, true, true, true, true],
+  });
+  expect(await contents("member@example.com")).toEqual({ skills: [], matches: [] });
+});

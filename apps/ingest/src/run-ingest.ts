@@ -13,13 +13,14 @@ type IngestEnv = ReturnType<typeof parseEnv>;
 type Run = { env: IngestEnv; step: WorkflowStep; runId: number };
 
 /** Built in every step: a client can't be kept while the Workflow sleeps. */
-const ingestIn = (env: IngestEnv) =>
+const systemIn = (env: IngestEnv) =>
   createCore({
     db: createDb(env.DB),
     files: env.FILES,
     clock: systemClock,
     ids: randomIds,
-  }).system().ingest;
+  }).system();
+const ingestIn = (env: IngestEnv) => systemIn(env).ingest;
 
 /** Every source a run covers: the feeds, and the boards of the companies on the list. */
 export const sourcesIn = (appEnv: IngestEnv["APP_ENV"]) => [
@@ -67,13 +68,29 @@ export async function runIngest(
   );
   const skillsRead = await readSkills(env, step);
   const status = await step.do("finish run", () => ingestIn(env).finishRun(runId));
+  const guests = await deleteAwayGuests(env, step);
   const resting = restingKeys.map((key) => [key, { status: "resting" }] as const);
   return {
     // So that a run which asked nobody can't pass for one that worked.
     status: sourceKeys.length > 0 ? status : "nothing_read",
     sources: Object.fromEntries([...reports.flat(), ...resting]) as Record<string, unknown>,
     skillsRead,
+    guests,
   };
+}
+
+/** Housekeeping (ADR 0023). The run is finished and saved by now, so a failure here costs it nothing. */
+async function deleteAwayGuests(env: IngestEnv, step: WorkflowStep) {
+  try {
+    return await step.do(
+      "housekeeping: guests",
+      { retries: { limit: 2, delay: "10 seconds" } },
+      () => systemIn(env).users.expireGuests(),
+    );
+  } catch (error) {
+    console.error("The housekeeping step stopped", error);
+    return null;
+  }
 }
 
 /** How many jobs got their skills. Null when that failed: the sync stands, and the next run goes on. */

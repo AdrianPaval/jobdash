@@ -134,6 +134,12 @@ export function invites(visitor: Visitor) {
                   },
                 };
               },
+              /** The user exists by now, so an error here would refuse a sign-up that worked (ADR 0023). */
+              async after(user) {
+                await visitor.seedSandbox(user.id).catch((error: unknown) => {
+                  logSafely("error", describeError(error)); // the guest gets "Load demo data" instead
+                });
+              },
             },
           },
           account: {

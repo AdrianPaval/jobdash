@@ -1,3 +1,4 @@
+import { DEMO_PERSONA } from "@jobdash/core";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -13,11 +14,14 @@ import { SearchNavigation } from "@/features/jobs/components/search-navigation";
 import { SearchToolbar } from "@/features/jobs/components/search-toolbar";
 import { whyNoMatch } from "@/features/jobs/no-cv";
 import { readAddress } from "@/features/jobs/schemas";
+import { MissingDemoData, WelcomeNote } from "@/features/sandbox/components/welcome-note";
+import { demoKindOf } from "@/features/shell/components/demo-label";
 import { PageHeader } from "@/features/shell/components/page-header";
 import { requireSignedIn } from "@/server/auth/get-auth";
 import { getActor } from "@/server/get-actor";
 import { getCore } from "@/server/get-core";
 import { getMyCvs } from "@/server/get-my-cvs";
+import { getSandbox } from "@/server/get-sandbox";
 import { getSavedJobs } from "@/server/get-saved-jobs";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -37,11 +41,12 @@ export default async function JobsPage({ searchParams }: PageProps<"/jobs">) {
     redirect(addressOf({ ...rest, ...saved.value }));
   }
   const search = { ...rest, ...scope };
-  const [list, detail, mine, saved] = await Promise.all([
+  const [list, detail, mine, saved, sandbox] = await Promise.all([
     core.jobs.search(search),
     search.job === null ? null : core.jobs.detail({ id: search.job }),
     getMyCvs(),
     getSavedJobs(),
+    getSandbox(),
   ]);
   if (!saved) notFound();
   if (!list.ok) notFound();
@@ -50,14 +55,26 @@ export default async function JobsPage({ searchParams }: PageProps<"/jobs">) {
 
   const noCv = whyNoMatch(cv, mine?.cvs.length ?? 0);
   const savedJobs = new Map(saved.jobs.map((one) => [one.jobId, one]));
-  const [t, { jobs, applyNext, errors }] = await Promise.all([getTranslations(), getMessages()]);
+  const { APP_ENV: environment } = getEnv();
+  const [t, { jobs, applyNext, errors, sandbox: sandboxTexts }] = await Promise.all([
+    getTranslations(),
+    getMessages(),
+  ]);
   return (
-    <NextIntlClientProvider messages={{ jobs, applyNext, errors }}>
+    <NextIntlClientProvider messages={{ jobs, applyNext, errors, sandbox: sandboxTexts }}>
       <SavingLimits cap={saved.cap} isDemo={actor.role === "user"}>
         <SearchNavigation search={search}>
           <div className="lg:-mr-[calc(24px+env(safe-area-inset-right))] lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">
             <div className="min-w-0">
               <PageHeader title={t("shell.search")} />
+              {sandbox?.isWelcomeOpen && (
+                <WelcomeNote
+                  persona={DEMO_PERSONA}
+                  deletesOn={sandbox.deletesOn}
+                  hasSampleJobs={environment !== "production"}
+                />
+              )}
+              {sandbox?.isEmpty && !sandbox.isSeeded && <MissingDemoData />}
               {noCv?.why === "inactive" && (
                 <p className="mb-3">
                   {t("jobs.inactive")}{" "}
@@ -75,7 +92,7 @@ export default async function JobsPage({ searchParams }: PageProps<"/jobs">) {
                 list={list.value}
                 noCv={noCv}
                 saved={savedJobs}
-                isDemo={getEnv().APP_ENV !== "production"}
+                demo={demoKindOf(environment, actor.role)}
               />
             </div>
             <DetailPanel title={detail?.ok ? detail.value.title : t("jobs.goneTitle")}>

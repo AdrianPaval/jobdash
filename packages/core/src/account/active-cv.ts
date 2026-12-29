@@ -40,10 +40,7 @@ export const activateIfNone = (db: Db, values: Activation) =>
   activation(db, values, isNull(userPref.activeCvId));
 
 /** For a guest's demo data: that CV, and the settings everyone starts with. */
-export const startPreferences = (
-  db: Db,
-  { userId, cvId, condition, now }: Activation,
-) => {
+export const startPreferences = (db: Db, { userId, cvId, condition, now }: Activation) => {
   const values = {
     scopeRemote: DEFAULT_SCOPE.remote,
     scopeItaly: DEFAULT_SCOPE.italy,

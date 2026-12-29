@@ -220,7 +220,9 @@ const CASES: IsolationMap<UserFacades> = {
     status: async (world) => {
       const [mine, theirs] = await twoGuests(world);
       expect(await theirs.sandbox.load()).toMatchObject({ ok: true });
-      expect(await mine.sandbox.status()).toMatchObject({ value: { isSeeded: false, isEmpty: true } });
+      expect(await mine.sandbox.status()).toMatchObject({
+        value: { isSeeded: false, isEmpty: true },
+      });
     },
     load: async (world) => {
       const [mine, theirs] = await twoGuests(world);

@@ -136,6 +136,48 @@ for (const table of ["user", "account", "session"]) {
   }
 }
 
+for (const way of ["password", "GitHub"] as const) {
+  const joinBy = (visitor: Browser) =>
+    way === "password"
+      ? signUp(visitor, "new@example.com")
+      : signInWithGitHub(visitor, "new@example.com");
+  const rowsIn = (table: string) => app.DB.prepare(`SELECT count(*) AS n FROM ${table}`).first("n");
+
+  test(`a guest who joins by ${way} finds the demo data, and a member an empty account`, async () => {
+    const { visitor } = await invited();
+    await joinBy(visitor);
+    expect(await stateOf(visitor)).toMatchObject({ status: "signed-in", user: { role: "user" } });
+    expect([await rowsIn("cv"), await rowsIn("application")]).toEqual([1, 5]);
+
+    await clearDatabase(app);
+    const { visitor: member } = await invited({ role: "member" });
+    await joinBy(member);
+    expect(await stateOf(member)).toMatchObject({ status: "signed-in", user: { role: "member" } });
+    expect([await rowsIn("cv"), await rowsIn("application")]).toEqual([0, 0]);
+  });
+
+  test(`demo data that fails doesn't stop a sign-up by ${way}, and can be loaded later`, async () => {
+    const { visitor, usesOf } = await invited();
+    const lines = captureConsole();
+    await app.DB.exec(
+      "CREATE TRIGGER broken BEFORE INSERT ON application BEGIN SELECT RAISE(ABORT, 'broken'); END",
+    );
+    const answer = await joinBy(visitor);
+    if (way === "password") expect(answer.status).toBe(200);
+    else expect(answer.location).toBe("/in");
+    const state = await stateOf(visitor);
+    if (state.status !== "signed-in") throw new Error("Not signed in");
+    expect(await usesOf()).toBe(1);
+    expect(await rowsIn("cv")).toBe(0);
+    expect(lines.length, "the failure is logged").not.toBe(0);
+    expect(lines.join("\n"), "without saying who").not.toContain("new@example.com");
+
+    await app.DB.exec("DROP TRIGGER broken");
+    expect(await app.core.as(state.actor).sandbox.load()).toMatchObject({ ok: true });
+    expect([await rowsIn("cv"), await rowsIn("application")]).toEqual([1, 5]);
+  });
+}
+
 test("a weak password or a taken email costs no use, and the visitor can try again", async () => {
   await addUser(app, passwordHash, "known@example.com");
   const { visitor, usesOf } = await invited();

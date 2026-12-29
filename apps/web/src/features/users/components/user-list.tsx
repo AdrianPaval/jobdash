@@ -11,7 +11,7 @@ export function UserList({ users, headingId }: { users: UserListItem[]; headingI
   if (users.length === 0) return <p className="text-mute">{t("users.none")}</p>;
   return (
     <ul className="max-w-[720px] divide-y divide-line-soft rounded-sheet border border-line bg-sheet">
-      {users.map(({ id, email, role, isBanned, createdAt, lastActiveAt, invite }) => (
+      {users.map(({ id, email, role, isBanned, createdAt, lastActiveAt, deletesOn, invite }) => (
         <li key={id} className="px-4 py-3">
           <h2 className="text-row-title font-semibold [overflow-wrap:anywhere]">{email}</h2>
           <p>
@@ -24,6 +24,7 @@ export function UserList({ users, headingId }: { users: UserListItem[]; headingI
             {lastActiveAt
               ? t("users.lastActive", { date: formatDate(lastActiveAt, locale) })
               : t("users.neverActive")}
+            {deletesOn && ` · ${t("users.deletesOn", { date: formatDate(deletesOn, locale) })}`}
             {invite && (
               <>
                 {" · "}

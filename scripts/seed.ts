@@ -1,6 +1,7 @@
 /**
- * Fills a database with 300 fictional jobs: `pnpm db:seed --env <local|preview>`. Running it again
- * only moves their dates up to today. Production never gets them.
+ * Fills a database with 300 fictional jobs, a guest with the demo data and a member without any:
+ * `pnpm db:seed --env <local|preview>`. Running it again moves the dates up to today, and the two
+ * accounts start over. Production never gets them.
  */
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -26,12 +27,14 @@ if (options.env === "local")
 
 const { buildFixtureCatalog, catalogSql } = await import("../packages/core/src/testing/catalog.ts");
 const { createDb } = await import("../packages/db/src/client.ts");
+const { PEOPLE, peopleSql } = await import("./seed-people.ts");
 
 const now = new Date();
 now.setUTCMinutes(0, 0, 0);
 const catalog = buildFixtureCatalog({ count: 300, seed: 1, now });
 // Only its SQL is used, so it needs no database.
-const sql = catalogSql(createDb({} as D1Database), catalog);
+const jobs = catalogSql(createDb({} as D1Database), catalog);
+const sql = `${jobs}\n${await peopleSql(jobs, now)}`;
 
 const folder = mkdtempSync(join(tmpdir(), "jobdash-seed-"));
 try {
@@ -48,6 +51,7 @@ try {
   // Wrangler's own message can hold the account's email, and CI logs are public.
   if (status !== 0) throw new Error(`The ${options.env} database refused. Is it migrated?`);
   console.log(`${catalog.length} fictional jobs are in the ${options.env} database`);
+  console.log(`So are ${PEOPLE.map(({ email }) => email).join(" and ")}, with the tests' password`);
 } finally {
   rmSync(folder, { recursive: true, force: true });
 }

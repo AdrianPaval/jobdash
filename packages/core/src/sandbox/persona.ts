@@ -11,12 +11,15 @@ export const SEED_VERSION = 1;
 /** How many jobs a new guest finds in Apply next. */
 export const SAVED_JOBS = 5;
 
+/** The persona's name, as every page writes it. */
+export const DEMO_PERSONA = "Alex Rossi (demo)";
+
 /**
  * The demo persona (ADR 0023): made up, and marked "(demo)" wherever the name shows. Skills and the role
  * go by their slugs, because ids can differ between databases.
  */
 export const PERSONA = {
-  fullName: "Alex Rossi (demo)",
+  fullName: DEMO_PERSONA,
   cvName: "Software Engineer · EN (demo)",
   language: "en",
   roleSlug: "software-engineer",

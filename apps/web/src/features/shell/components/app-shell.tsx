@@ -13,11 +13,13 @@ type Props = {
   theme: Theme;
   /** How many saved jobs wait in Apply next. */
   waiting: number;
+  /** Whether the Account page has something for this user. */
+  hasAccount: boolean;
   children: ReactNode;
 };
 
 /** What every signed-in page sits in: the rail, or on a phone the top bar and the tab bar. */
-export function AppShell({ theme, waiting, children }: Props) {
+export function AppShell({ theme, waiting, hasAccount, children }: Props) {
   const t = useTranslations("shell");
   return (
     <ToastProvider dismiss={t("dismiss")}>
@@ -28,7 +30,7 @@ export function AppShell({ theme, waiting, children }: Props) {
         >
           {t("skipToContent")}
         </a>
-        <Rail theme={theme} waiting={waiting} />
+        <Rail theme={theme} waiting={waiting} hasAccount={hasAccount} />
         <TopBar />
         {/* Before the content, as the rail is: by keyboard it would otherwise come after every job. */}
         <nav
@@ -49,7 +51,7 @@ export function AppShell({ theme, waiting, children }: Props) {
   );
 }
 
-function Rail({ theme, waiting }: Omit<Props, "children">) {
+function Rail({ theme, waiting, hasAccount }: Omit<Props, "children">) {
   const t = useTranslations("shell");
   return (
     <div className="on-ink sticky top-0 hidden h-dvh flex-col gap-6 overflow-y-auto py-5 pr-3 pl-[calc(12px+env(safe-area-inset-left))] md:flex max-xl:items-center">
@@ -58,7 +60,7 @@ function Rail({ theme, waiting }: Omit<Props, "children">) {
         <span className="xl:hidden">{APP_NAME_SHORT}</span>
       </p>
       <nav aria-label={t("mainNavigation")} className="xl:w-full">
-        <RailItems waiting={waiting} />
+        <RailItems waiting={waiting} hasAccount={hasAccount} />
       </nav>
       <div className="mt-auto flex flex-col gap-3.5 text-label max-xl:items-center xl:px-2.5">
         <div className="max-xl:hidden">

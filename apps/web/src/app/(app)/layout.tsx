@@ -9,7 +9,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const { role } = await requireSignedIn();
   const [theme, saved] = await Promise.all([getTheme(), getSavedJobs()]);
   return (
-    <AppShell theme={theme} waiting={saved?.count ?? 0}>
+    <AppShell theme={theme} waiting={saved?.count ?? 0} hasAccount={role === "user"}>
       {/* The owner's session ends after 12 hours, however active they are (ADR 0021). */}
       {role !== "admin" && <KeepSession />}
       {children}

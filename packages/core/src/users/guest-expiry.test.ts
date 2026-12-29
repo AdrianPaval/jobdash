@@ -16,7 +16,10 @@ function start() {
   const add = async (ago: number | null, values: Partial<typeof user.$inferInsert> = {}) => {
     const { id } = await makeUser(world, { role: (values.role ?? "user") as Role });
     const lastActiveAt = ago === null ? null : new Date(now - ago);
-    await world.db.update(user).set({ lastActiveAt, ...values }).where(eq(user.id, id));
+    await world.db
+      .update(user)
+      .set({ lastActiveAt, ...values })
+      .where(eq(user.id, id));
     return id;
   };
   const expire = () => world.core.system().users.expireGuests();
