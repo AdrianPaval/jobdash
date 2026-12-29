@@ -17,7 +17,8 @@ export function ThemeControl({ theme }: { theme: Theme }) {
         const Icon = ICONS[option];
         return (
           <ToggleGroupItem key={option} value={option}>
-            <Icon aria-hidden size={16} />
+            {/* The narrowest phones have room for the names alone. */}
+            <Icon aria-hidden size={16} className="max-[359px]:hidden" />
             {t(option)}
           </ToggleGroupItem>
         );
