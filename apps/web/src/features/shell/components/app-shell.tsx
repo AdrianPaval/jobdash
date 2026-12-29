@@ -71,10 +71,8 @@ function Rail({ waiting, user }: Omit<Props, "children">) {
           </p>
           <ActiveCv place="rail" />
         </div>
-        <div className="flex flex-col gap-0.5">
-          <div className="text-row-title xl:-mx-2.5">
-            <RailAccount />
-          </div>
+        <div className="flex flex-col gap-0.5 text-row-title xl:-mx-2.5">
+          <RailAccount />
           <SignOutButton place="rail" />
         </div>
       </div>
