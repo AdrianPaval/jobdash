@@ -34,7 +34,7 @@ export function matchOf(
  * The same share for every job, to sort by. Left join `covered` on its `jobId`. The index on
  * `(skill_id, job_id, weight)` holds all it reads.
  */
-export function matchShare(db: Db, { skills }: CvProfile) {
+export function matchShare(db: Db, { skills }: { skills: { skillId: number }[] }) {
   const covered = db
     .select({
       jobId: jobSkill.jobId,

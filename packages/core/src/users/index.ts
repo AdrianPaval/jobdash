@@ -6,6 +6,7 @@ import type { InvitedRole } from "../invites/schemas";
 import { invitesOf } from "../invites/uses";
 import { randomBase32 } from "../random";
 import { fail, ok, type Result } from "../result";
+import { deletionDate } from "./guest-expiry";
 import { purgeUser } from "./purge";
 
 const RESET_LINK_LASTS_MS = 60 * 60 * 1000;
@@ -21,6 +22,8 @@ export type UserListItem = {
   createdAt: Date;
   /** Null for an account from before this was recorded. */
   lastActiveAt: Date | null;
+  /** From when on a guest may be deleted, unless they come back. Null for a member. */
+  deletesOn: Date | null;
   /** The invite they joined with. */
   invite: { id: string; createdAt: Date } | null;
 };
@@ -86,7 +89,13 @@ export function createUsers(deps: Deps, actor: Actor) {
         users.flatMap(({ banned, role, ...rest }) =>
           role === "admin"
             ? []
-            : [{ ...rest, role, isBanned: banned === true, invite: inviteOf.get(rest.id) ?? null }],
+            : [
+                {
+                  ...{ ...rest, role, isBanned: banned === true },
+                  deletesOn: deletionDate({ ...rest, role }),
+                  invite: inviteOf.get(rest.id) ?? null,
+                },
+              ],
         ),
       );
     },

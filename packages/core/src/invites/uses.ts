@@ -37,13 +37,19 @@ export const isOpen = (db: Db, now: number) =>
       .where(and(eq(inviteRedemption.inviteId, invite.id), isSpent(now)))} < ${invite.maxUses}`,
   );
 
+const isTheirsAndGone = (userId: string) =>
+  and(eq(inviteRedemption.userId, userId), not(userExists(inviteRedemption.userId)));
+
 /** Gives back the use of a user who doesn't exist. */
 export const releaseClaim = (db: Db, userId: string) =>
   db
     .delete(inviteRedemption)
-    .where(and(eq(inviteRedemption.userId, userId), not(userExists(inviteRedemption.userId))));
+    .where(isTheirsAndGone(userId));
 
-/** Forgets who used an invite, but not that it was used: otherwise a used code would work again. */
+/**
+ * Once a user is deleted: forgets who used an invite, but not that it was used, or the code would work
+ * again. While they exist, it does nothing.
+ */
 export const forgetRedeemer = (db: Db, userId: string) =>
   [
     db
@@ -57,11 +63,11 @@ export const forgetRedeemer = (db: Db, userId: string) =>
             db
               .select({ id: inviteRedemption.inviteId })
               .from(inviteRedemption)
-              .where(eq(inviteRedemption.userId, userId)),
+              .where(isTheirsAndGone(userId)),
           ),
         ),
       ),
-    db.update(inviteRedemption).set({ userId: null }).where(eq(inviteRedemption.userId, userId)),
+    db.update(inviteRedemption).set({ userId: null }).where(isTheirsAndGone(userId)),
   ] as const;
 
 /** The invite that each of these users came with. */

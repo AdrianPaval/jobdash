@@ -7,11 +7,12 @@ import type { Deps } from "../create-core";
 import { insertCapped } from "../insert-capped";
 import { italianLabel, type Label } from "../labels";
 import { fail, ok, type Result } from "../result";
-import { CV_CONTENT_VERSION, emptyCvContent, type CvLanguage } from "./content";
+import { emptyCvContent, type CvLanguage } from "./content";
 import { CV_CAPS } from "./limits";
 import { ownCv, roleLabel } from "./own-cv";
 import type { CvSkillInput, NewCv } from "./schemas";
 import { updateCv } from "./update";
+import { newCvRow } from "./whole-cv";
 
 export type CvSummary = {
   id: string;
@@ -117,20 +118,10 @@ export const createCv = (deps: Deps, actor: Actor) => {
       const name = input.name || `${headline ?? "CV"} · ${language.toUpperCase()}`;
       const made = await insertCapped(db, {
         table: cv,
-        row: {
-          id,
-          userId,
-          name,
-          language,
-          targetRoleId,
-          content: JSON.stringify(emptyCvContent(language, headline)),
-          contentSchemaVersion: CV_CONTENT_VERSION,
-          template: "letter",
-          templateOptions: JSON.stringify({ techLine: true, skillYears: false }),
-          clonedFromCvId: null,
-          createdAt: now,
-          updatedAt: now,
-        },
+        row: newCvRow({
+          ...{ id, userId, name, language, targetRoleId, now },
+          content: emptyCvContent(language, headline),
+        }),
         countWhere: eq(cv.userId, userId),
         cap: CV_CAPS[actor.role],
         also: (condition) => [activateIfNone(db, { userId, cvId: id, condition, now })],

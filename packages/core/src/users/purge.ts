@@ -1,12 +1,13 @@
 import type { Db } from "@jobdash/db/client";
 import { account, user, verification } from "@jobdash/db/schema/auth";
-import { and, eq, inArray, notExists, sql } from "drizzle-orm";
+import { and, eq, inArray, not, notExists, sql, type SQL } from "drizzle-orm";
+import { userExists } from "../access/user-exists";
 import type { Deps } from "../create-core";
 import { forgetRedeemer, pastClaimants, releaseClaim } from "../invites/uses";
 
 /** Better Auth's rows without a user column: they hold the ID inside `value`. */
-export function forgetVerifications(db: Db, userId: string) {
-  const isTheirs = sql`instr(${verification.value}, ${userId}) > 0`;
+function forgetVerifications(db: Db, userId: string) {
+  const isTheirs = and(sql`instr(${verification.value}, ${userId}) > 0`, isGone(userId));
   return [
     // A sign-in waiting for its code also has a row that counts the attempts.
     db.delete(verification).where(
@@ -22,16 +23,20 @@ export function forgetVerifications(db: Db, userId: string) {
   ] as const;
 }
 
+const isGone = (userId: string) => not(userExists(sql`${userId}`));
+
 /**
- * The one way an account goes: everything that points at the person, then the user, whose other rows
- * follow by cascade. Their files join it with the first upload (issue 4.4).
+ * The one way an account goes: the user, whose own rows follow by cascade, then everything else that
+ * points at the person. Their files join it with the first upload (issue 4.4). With a condition, the
+ * same batch checks it, and a user who doesn't meet it keeps everything. Returns whether they went.
  */
-export async function purgeUser({ db }: Deps, userId: string) {
-  await db.batch([
+export async function purgeUser({ db }: Deps, userId: string, condition?: SQL): Promise<boolean> {
+  const [{ meta }] = await db.batch([
+    db.delete(user).where(and(eq(user.id, userId), condition)),
     ...forgetVerifications(db, userId),
     ...forgetRedeemer(db, userId),
-    db.delete(user).where(eq(user.id, userId)),
   ]);
+  return meta.changes > 0;
 }
 
 /** Whether nobody can sign in as a user. */

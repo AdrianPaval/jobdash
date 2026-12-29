@@ -1,5 +1,6 @@
 import type { Deps } from "./create-core";
 import { checkCode, claimUse } from "./invites/redeem";
+import { seedSandbox } from "./sandbox/seed";
 import { removeHalfMadeUsers, settleSignUp } from "./users/purge";
 
 /** All that someone without an account can do: join with an invite (ADR 0021). */
@@ -12,6 +13,8 @@ export const createVisitor = (deps: Deps) => ({
   /** Before the user is created, with the ID it will get. Follow it with `settle`, whatever happens. */
   claim: (input: Parameters<typeof claimUse>[1]) => claimUse(deps, input),
   settle: (userId: string) => settleSignUp(deps, userId),
+  /** Gives a new guest the demo data. To anyone else it does nothing. */
+  seedSandbox: (userId: string) => seedSandbox(deps, userId),
 });
 
 export type Visitor = ReturnType<typeof createVisitor>;

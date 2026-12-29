@@ -31,6 +31,12 @@ export const user = sqliteTable(
     twoFactorEnabled: integer("two_factor_enabled", { mode: "boolean" }).default(false),
     /** Ours, not Better Auth's: the last signed-in request, written once a day at most (ADR 0023). */
     lastActiveAt: time("last_active_at"),
+    /** Ours too, and only of guests: the version of the demo data they got. Null is none (ADR 0023). */
+    sandboxSeedVersion: integer("sandbox_seed_version"),
+    welcomeDismissedAt: time("welcome_dismissed_at"),
+    /** The day of the last Reset sandbox, `YYYY-MM-DD` in UTC, and how many there were on it. */
+    sandboxResetsOn: text("sandbox_resets_on"),
+    sandboxResets: integer("sandbox_resets"),
   },
   (table) => [
     check("user_role_check", sql`${table.role} IN ('admin', 'member', 'user')`),

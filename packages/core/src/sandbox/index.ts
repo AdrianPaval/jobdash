@@ -1,0 +1,46 @@
+import { can, type Actor } from "../access/index";
+import type { Deps } from "../create-core";
+import { fail, ok, type Result } from "../result";
+import { dismissWelcome, readSandboxState, takeReset } from "../users/sandbox-state";
+import { readIsEmpty, seedSandbox } from "./seed";
+
+export type SandboxStatus = {
+  /** From when on it may be deleted, unless the guest comes back. */
+  deletesOn: Date;
+  /** Whether the demo data ever arrived. */
+  isSeeded: boolean;
+  /** Whether there is neither a CV nor a saved job. */
+  isEmpty: boolean;
+  isWelcomeOpen: boolean;
+};
+
+/** A guest's demo data (ADR 0023). To everyone else, each method answers "not found". */
+export const createSandbox = (deps: Deps, { role, userId }: Actor) => {
+  const { db, clock } = deps;
+  const hasOne = can(role, "sandbox:reset");
+  return {
+    status: async (): Promise<Result<SandboxStatus, "not_found">> => {
+      const state = hasOne ? await readSandboxState(db, userId) : null;
+      if (!state) return fail("not_found");
+      const { deletesOn, isSeeded, isWelcomeDismissed } = state;
+      const isEmpty = await readIsEmpty(deps, userId);
+      return ok({ deletesOn, isSeeded, isEmpty, isWelcomeOpen: isSeeded && !isWelcomeDismissed });
+    },
+    /** Makes up for a seed that failed. It never replaces anything. */
+    load: async (): Promise<Result<void, "not_found" | "not_empty">> => {
+      if (!hasOne) return fail("not_found");
+      return (await seedSandbox(deps, userId)) ? ok(undefined) : fail("not_empty");
+    },
+    /** Puts the persona in place of all the guest's CVs and saved jobs. */
+    reset: async (): Promise<Result<void, "not_found" | "reset_limit">> => {
+      if (!hasOne || !(await readSandboxState(db, userId))) return fail("not_found");
+      if (!(await takeReset(db, userId, new Date(clock.now())))) return fail("reset_limit");
+      return (await seedSandbox(deps, userId, { replace: true })) ? ok(undefined) : fail("not_found");
+    },
+    dismissWelcome: async (): Promise<Result<void, "not_found">> => {
+      if (!hasOne) return fail("not_found");
+      await dismissWelcome(db, userId, new Date(clock.now()));
+      return ok(undefined);
+    },
+  };
+};

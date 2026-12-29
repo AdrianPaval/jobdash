@@ -39,6 +39,23 @@ export const activateCv = (db: Db, values: Activation) => activation(db, values)
 export const activateIfNone = (db: Db, values: Activation) =>
   activation(db, values, isNull(userPref.activeCvId));
 
+/** For a guest's demo data: that CV, and the settings everyone starts with. */
+export const startPreferences = (
+  db: Db,
+  { userId, cvId, condition, now }: Activation,
+) => {
+  const values = {
+    scopeRemote: DEFAULT_SCOPE.remote,
+    scopeItaly: DEFAULT_SCOPE.italy,
+    activeCvId: cvId,
+    updatedAt: now,
+  };
+  return insertIf(db, userPref, { userId, ...values }, condition).onConflictDoUpdate({
+    target: userPref.userId,
+    set: values,
+  });
+};
+
 /** Before a CV is deleted. The successor is a subquery, null when none is left. */
 export const handOverActiveCv = (
   db: Db,
