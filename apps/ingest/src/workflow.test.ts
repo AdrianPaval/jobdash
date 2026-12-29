@@ -1,7 +1,7 @@
 import { createScheduledController, introspectWorkflow } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { http as msw, HttpResponse } from "msw";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { EVERY_JOB, makeActor, makeUser, testCore } from "@jobdash/core/testing";
 import { companies } from "../config/companies";
 import { fictionalCompanies } from "../config/fictional-companies";
@@ -14,6 +14,9 @@ import { iprogrammatori } from "./adapters/iprogrammatori/index";
 import { jobicy } from "./adapters/jobicy/index";
 import { sourcesIn } from "./run-ingest";
 import worker from "./worker";
+
+// Whole runs, up to nine in one test: too much for five seconds while the other tests run beside them.
+vi.setConfig({ testTimeout: 30_000 });
 
 const allSources = [...adapters];
 const realCompanies = [...companies];
