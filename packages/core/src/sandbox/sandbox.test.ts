@@ -1,11 +1,10 @@
 import { env } from "cloudflare:workers";
-import { user } from "@jobdash/db/schema/auth";
-import { eq } from "drizzle-orm";
 import { beforeAll, expect, test } from "vitest";
 import type { Actor } from "../access/index";
 import {
   buildFixtureCatalog,
   catalogStatements,
+  changeUser,
   EVERY_JOB,
   makeActor,
   makeCv,
@@ -197,7 +196,7 @@ test("members and the owner have no sandbox, whatever their session still says",
   // Made a member a moment ago, in another tab's request.
   const guest = await newGuest();
   const cvId = await makeCv(guest.world, guest.actor, { name: "Real" });
-  await guest.world.db.update(user).set({ role: "member" }).where(eq(user.id, guest.actor.userId));
+  await changeUser(guest.world, guest.actor.userId, { role: "member" });
   expect(await guest.sandbox.reset()).toEqual(NOT_FOUND);
   expect(await guest.cv.get({ id: cvId })).toMatchObject({ ok: true });
 });
@@ -221,12 +220,8 @@ test("the welcome note shows until it is dismissed, and a reset doesn't bring it
 
 test("the day of deletion is 30 days after the last visit", async () => {
   const { world, actor, sandbox } = await newGuest();
-  const at = (iso: string) =>
-    world.db
-      .update(user)
-      .set({ lastActiveAt: new Date(iso) })
-      .where(eq(user.id, actor.userId));
-  await at("2026-06-15T10:00:00Z");
+  const lastActiveAt = new Date("2026-06-15T10:00:00Z");
+  await changeUser(world, actor.userId, { lastActiveAt });
   expect(await sandbox.status()).toMatchObject({
     value: { deletesOn: new Date("2026-07-15T10:00:00Z") },
   });

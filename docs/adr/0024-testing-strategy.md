@@ -101,10 +101,12 @@ Decided in [Decide the testing strategy](../planning/issues/21-testing-strategy.
   3. **Save → Apply next:** save (postmark appears), reorder with ▲▼, "Re-sort by match".
   4. **Reset sandbox:** confirm → data reseeded, AI usage unchanged.
   5. **Account:** data export downloads JSON; after deleting the account, sign-in gives the generic failure.
-  6. **Owner admin:** TOTP sign-in → review queue (map one term) → issue an invite (code shown once) → user list shows "deletes on". A guest on `/admin` gets 404. (2026-12-28: built from the invite on, in `invites.spec.ts`. The review queue and "deletes on" join with their pages.)
+  6. **Owner admin:** TOTP sign-in → review queue (map one term) → issue an invite (code shown once) → user list shows "deletes on". A guest on `/admin` gets 404. (2026-12-28: built from the invite on, in `invites.spec.ts`. "Deletes on" joined on 2026-12-29. The review queue joins with its page.)
   7. **Language and theme:** the EN/IT switch and the theme persist through their cookies; both themes pass axe; nothing is cut off at DESIGN.md's five widths; the rail and the tab bar work by keyboard.
   8. **CV form, as a member:** no CV, so Search shows "—" → create a CV → it becomes active → add skills with the picker, by keyboard → match % and ✓/✗ chips appear on Search. Repeated once at phone width.
   9. **CV form, as a guest:** remove a skill from the demo CV → a job that asks for it shows a lower match % and a ✗ chip → Reset sandbox brings the skill back.
+
+  Journeys 1, 4 and 9 are in `sandbox.spec.ts` (2026-12-29). Journey 4 checks AI usage once #13 adds it.
 - Each later-phase implementation ticket (insights, CV builder, tracker, AI) adds its own journey.
 - **Signing in:**
   - **Changed 2026-12-26:** there is no `setup` project and no `storageState`. Each Playwright worker starts its own harness with its own empty database, so a saved session would belong to another one. A `signInAs(role)` fixture calls the test route instead, and the setup below applies to it.

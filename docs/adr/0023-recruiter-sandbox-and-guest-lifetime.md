@@ -1,6 +1,6 @@
 # 0023. Recruiter sandbox: a seeded demo persona for guests, deleted after 30 days of inactivity
 
-- Status: Accepted (mechanism verified 2026-12-26; extended by [0026](0026-cv-content-schema-cloning-and-active-cv.md): seed contents for `user_pref`, tags, years and levels; `invite.lang`; extended by [0027](0027-ai-feature-catalogue-and-guardrails.md): fictional sample CV files in `core/sandbox`; by [0028](0028-cv-import-pipeline.md): housekeeping also cleans up imports and abandoned AI reservations; seeded applications replaced by [0029](0029-application-tracker.md); guests can edit the demo CV from P1, per [Decide how a CV gets into P1](../planning/issues/34-p1-cv.md))
+- Status: Accepted (mechanism verified 2026-12-26; extended by [0026](0026-cv-content-schema-cloning-and-active-cv.md): seed contents for `user_pref`, tags, years and levels; `invite.lang`; extended by [0027](0027-ai-feature-catalogue-and-guardrails.md): fictional sample CV files in `core/sandbox`; by [0028](0028-cv-import-pipeline.md): housekeeping also cleans up imports and abandoned AI reservations; seeded applications replaced by [0029](0029-application-tracker.md); guests can edit the demo CV from P1, per [Decide how a CV gets into P1](../planning/issues/34-p1-cv.md); built for P1 on 2026-12-29 in [#15](https://github.com/AdrianPaval/jobdash/issues/15), see "As built")
 - Date: 2026-12-23
 
 ## Context
@@ -25,7 +25,7 @@ Decided in [Decide recruiter sandbox seeding and the guest account lifecycle](..
 
 ### The demo persona
 - **One fictional persona**, plainly marked as a demo (e.g. "Alex Rossi (demo)"). Never the owner's real CV, which is private data.
-- **Two CVs:** an EN CV for the persona's target role (likely Frontend Developer, the role with the deepest pool; confirmed against real pool sizes when the fixture is written, so market-fit clears its 30-job minimum) and an **IT clone** of it (`cloned_from_cv_id` set). The **active CV** is the one in the invite's language. Both CV names carry "(demo)". Per [0026](0026-cv-content-schema-cloning-and-active-cv.md): "the invite's language" is the locale at sign-up (the cookie the invite page sets from `invite.lang`); the seed writes `user_pref` (`active_cv_id`, both scope toggles on); CV skills carry years on most skills (two blank, one deliberately short of typical asks so a ⚠ hint shows), CEFR levels on two spoken languages (Italian native, English C1), and `skillIds` tags on experience entries; the IT clone has `privacyConsent` on.
+- **Two CVs:** an EN CV for the persona's target role (Software Engineer, see "As built") and an **IT clone** of it (`cloned_from_cv_id` set). The **active CV** is the one in the invite's language. Both CV names carry "(demo)". Per [0026](0026-cv-content-schema-cloning-and-active-cv.md): "the invite's language" is the locale at sign-up (the cookie the invite page sets from `invite.lang`); the seed writes `user_pref` (`active_cv_id`, both scope toggles on); CV skills carry years on most skills (two blank, one deliberately short of typical asks so a ⚠ hint shows), CEFR levels on two spoken languages (Italian native, English C1), and `skillIds` tags on experience entries; the IT clone has `privacyConsent` on.
 - About **15 confirmed CV skills**, chosen so the match % varies across jobs and the market-fit gap list has real entries.
 - **No AI output** in the seed (no canned suggestions), in any phase.
 
@@ -50,7 +50,7 @@ Decided in [Decide recruiter sandbox seeding and the guest account lifecycle](..
 ### Mechanism
 - **One fixture module plus one apply function**, `seedSandbox(userId, { lang, now, ids })`, with the clock and ID generator injected so the result is deterministic.
 - It runs in **`databaseHooks.user.create.after`** for `role = 'user'`: the selection query, then **all inserts in one `db.batch()`**.
-- If seeding fails, **signup still succeeds**. Verified 2026-12-26: a read plus a `db.batch()` works in `create.after`, but an error that leaves the hook makes sign-up answer 500 although the user exists. So the hook catches it. The error is logged, and the guest sees the normal empty states plus a **"Load demo data"** action (the Reset action below).
+- If seeding fails, **signup still succeeds**. Verified 2026-12-26: a read plus a `db.batch()` works in `create.after`, but an error that leaves the hook makes sign-up answer 500 although the user exists. So the hook catches it. The error is logged, and the guest sees the normal empty states plus a **"Load demo data"** action. It never deletes: it refuses when the account already has a CV or a saved job (2026-12-29).
 - An account the owner pre-creates (0021's GitHub fallback) is seeded the same way.
 - **New `user` fields** (Better Auth `additionalFields`, expand migration):
   - `last_active_at`: set at creation, then updated at most once a day from the daily session refresh. It also feeds the owner user list's "last active" column (0021).
@@ -61,10 +61,10 @@ Decided in [Decide recruiter sandbox seeding and the guest account lifecycle](..
 - A **"Reset sandbox"** action on the Account page, **guests only**, behind a confirm dialog. Rate-limited to **5 per user per day**.
 - It deletes the guest's CVs, CV skills, snapshots, imports (with their R2 objects) and applications, then reseeds with the **latest seed version** and today's jobs.
 - It **keeps** auth rows (`user`, `session`, `account`), `invite_redemption` and **`ai_usage`**, so a reset never refills the AI caps.
-- It takes two batches (delete, then seed). If the second fails, the guest has an empty account and can press Reset again.
+- Deleting and seeding are **one batch** (changed 2026-12-29, was two), so a reset that fails leaves the account as it was.
 
 ### Guest lifetime
-- A guest account is **hard-deleted 30 days after `last_active_at`**. There's no fixed maximum age, since a hiring process can run for months with a recruiter coming back now and then.
+- A guest account is **hard-deleted 30 days after `last_active_at`** (in practice after 31, see "As built"). There's no fixed maximum age, since a hiring process can run for months with a recruiter coming back now and then.
 - **Members and the owner are exempt.** **Banned guests are not**, so a ban is followed by deletion 30 days after the guest's last activity.
 - Invite expiry is unrelated: it gates signup only (0021).
 - When the owner switches a member to guest, `last_active_at` is set to now, so nobody is deleted the night of a switch. Seeding doesn't run on a switch. A member turned guest keeps their real data and can use Reset if they want the persona.
@@ -107,6 +107,14 @@ stateDiagram-v2
   deleted --> [*]
 ```
 
+### As built for P1 (2026-12-29)
+- **Target role: Software Engineer.** Production had 1,535 open jobs that day. Front-end Developer had 16 of them, 4 in the Remote or Italy scope, so it fails the 30-job minimum. Software Engineer had 254, 73 in scope, at 29 companies.
+- **Expiry waits 31 days.** `last_active_at` is written at most once a day, so the last visit can be up to a day newer than it says. The date shown to the guest is still 30 days.
+- **Expiry asks twice.** It picks the guests who are due, and each deletion repeats the condition in its own statement. Someone who comes back, or becomes a member, in between is kept. It lives in `core/users`, beside `purgeUser`.
+- **Two more `user` fields**, `sandbox_resets_on` and `sandbox_resets`, count the resets of a UTC day.
+- **Leaves AI usage unchanged:** there is no `ai_usage` table until [#13](https://github.com/AdrianPaval/jobdash/issues/13). A test compares every table that has a `user_id` before and after a reset, apart from those a reset may change, so it will cover the ledger as soon as the table exists.
+- **Left for later:** `seedSandbox`'s `lang` and the IT clone (P3), and the R2 files in `purgeUser` and Reset (P4, when CV files exist). `purgeUser` deletes the user row first, because the expiry condition is checked in that statement, so files must go only once the row is gone.
+
 ## Alternatives considered
 
 - **An empty account with good empty states.** Rejected: no active CV means no match %, chips or meter, so the product's main point is invisible to a recruiter exploring alone.
@@ -129,7 +137,6 @@ stateDiagram-v2
 - **Extends [0016](0016-daily-ingestion-sync-design.md)'s daily Workflow** with an isolated housekeeping step (guest expiry; 0021's invites need no reconcile since 2026-12-28).
 - **Amends DESIGN.md:** the demo label's wording depends on the environment (above).
 - New EN/IT copy: the welcome note, the Account page's deletion line and Reset dialog, "Load demo data", the label variants.
-- **Placement, following [0022](0022-module-boundaries-and-folder-layout.md)'s layout:** a new **`core/sandbox`** feature module (added to 0022's list) holds the persona fixture, `seedSandbox`, reset and guest expiry, using the injected `clock` and `ids`. Better Auth's `create.after` in `web/src/server/auth` stays thin and calls it. Reset sandbox and "Load demo data" are one Server Function built with `defineAction` and a guest-only capability (`sandbox:reset`), backed by `core.as(actor).sandbox`. Guest expiry and `purgeUser` are `core.system()` operations, called by the ingest Worker's housekeeping step; self-delete and owner delete call `purgeUser` too (2026-12-28). `pnpm db:seed` (root `scripts/`) and tests use the same fixture.
-- Build-time task: write the persona fixture, choosing the target role and skills against real pool sizes.
+- **Placement, following [0022](0022-module-boundaries-and-folder-layout.md)'s layout:** a new **`core/sandbox`** feature module (added to 0022's list) holds the persona fixture, `seedSandbox`, and reset, using the injected `clock` and `ids`. Better Auth's `create.after` in `web/src/server/auth` stays thin and calls it. Reset sandbox and "Load demo data" are Server Functions built with `defineAction` and a guest-only capability (`sandbox:reset`), backed by `core.as(actor).sandbox`. Guest expiry and `purgeUser` are `core.system()` operations, called by the ingest Worker's housekeeping step; self-delete and owner delete call `purgeUser` too (2026-12-28). `pnpm db:seed` (root `scripts/`) and tests use the same fixture.
 - **Verified 2026-12-26:** `databaseHooks.user.create.after` can run a read query plus a `db.batch()` on D1, but must catch its own errors (see above).
 - **To verify in [#15](https://github.com/AdrianPaval/jobdash/issues/15):** the ingest Worker can delete R2 objects in the CV bucket (binding per environment).

@@ -2,6 +2,7 @@
 export { buildFixtureCatalog, catalogSql, catalogStatements, type FixtureCatalog } from "./catalog";
 export {
   addAccount,
+  changeUser,
   makeActor,
   makeCv,
   makeExternal,

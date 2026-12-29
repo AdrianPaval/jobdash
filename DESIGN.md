@@ -512,8 +512,8 @@ Chips are custom Badge variants (ok, gap, opt). A chip shows a skill's state by 
 - **Checkbox:** an 18px box with a 3px radius and a Franking Grey border. Ticked, it takes the Ink button's fill and check colour.
 
 ### Navigation
-- **Rail:** nav items at weight 600 with an 18px icon at an 11px gap and 9px × 10px padding. Hover adds a 6% white wash. The active item is Raised Ink with white text. Pages that are not built yet stay visible at 70% opacity (4.9:1; 50% gives only 3.3:1), marked "later": in P1, Applications and Market insights. CVs is live from P1. Data sources comes last (2026-12-27). The Apply next item carries the yellow count badge. The rail footer holds the active CV, the language control, the theme control (System, Light, Dark, as icons with tooltips) and Sign out.
-- **Phone:** an ink top bar and a sheet-coloured bottom tab bar with four slots (icon over an 11.5px label). In P1 they are Search, Apply next, CVs and More; when Applications ships in P3 it takes the third slot and CVs moves into More. More is a page (`/more`): the pages the tabs have no room for, the theme control, who is signed in, and Sign out. The active tab is Letter Ink, and the yellow count is pinned to the Apply next icon.
+- **Rail:** nav items at weight 600 with an 18px icon at an 11px gap and 9px × 10px padding. Hover adds a 6% white wash. The active item is Raised Ink with white text. Pages that are not built yet stay visible at 70% opacity (4.9:1; 50% gives only 3.3:1), marked "later": in P1, Applications and Market insights. CVs is live from P1. Data sources comes last (2026-12-27), and for guests Account after it (2026-12-29; for everyone with issue #16). The Apply next item carries the yellow count badge. The rail footer holds the active CV, the language control, the theme control (System, Light, Dark, as icons with tooltips) and Sign out.
+- **Phone:** an ink top bar and a sheet-coloured bottom tab bar with four slots (icon over an 11.5px label). In P1 they are Search, Apply next, CVs and More; when Applications ships in P3 it takes the third slot and CVs moves into More. More is a page (`/more`): the pages the tabs have no room for (a guest's Account first), the theme control, who is signed in, and Sign out. The active tab is Letter Ink, and the yellow count is pinned to the Apply next icon.
 
 ### Job table
 A plain semantic `<table>`: the database sorts and pages, so there is no table library (2026-12-27, was TanStack Table). It sits on a white sheet with an 8px radius and a Ruling border.
@@ -543,7 +543,7 @@ Companies' boards stand under the name of their host, on one white sheet with a 
 ### Owner's invites and users
 `/admin/invites` and `/admin/users` (2026-12-28). A row of text links under a Ruling hairline joins the owner's pages. The current one is Letter Ink with a 2px ink underline.
 - **New invite:** a sheet at most 720px wide, two fields to a row (one on phone), with an Ink "Create invite". Once made, the link and the code appear below it, each in a boxed `code` with a small Copy button, under "Copy it now. It isn't shown again." The focus moves to that heading.
-- **All invites, and users:** one white sheet each, an entry per invite or person between Faint Ruling hairlines, the same at every width. State in words at weight 600, never by colour, with the role beside it. Dates and the like in one Meta line.
+- **All invites, and users:** one white sheet each, an entry per invite or person between Faint Ruling hairlines, the same at every width. State in words at weight 600, never by colour, with the role beside it. Dates and the like in one Meta line, for a guest also "deletes on" and its date.
 - **A user's actions:** small secondary buttons under the entry. What happened is said below them. Only Delete asks first: a flat 460px alertdialog that names the email, with focus on Cancel and an Ink Delete.
 
 ### Invite, sign-up and reset pages
@@ -810,7 +810,8 @@ A CV whose saved content still fails validation after upgrading ("R2 · Readable
 
 ### Supporting marks
 - **Demo label:** a 12px, weight-600 tag with a dashed Franking Grey border, placed on the scope line. Its wording depends on the environment (ADR 0023): a production guest's sandbox reads "Sandbox · demo CV, real jobs" (IT "Sandbox · CV dimostrativo, annunci reali"); preview reads "Demo data: sample jobs, not real postings". Demo and sandbox accounts must always show it; members and the owner never do.
-- **Welcome note:** a flat, dismissible sheet (Ruling border, no shadow, no motion) at the top of Search on a guest's first visit, with three or four lines of plain copy and links to Data sources and "How scoring works" (ADR 0023).
+- **Welcome note:** a flat, dismissible sheet (Ruling border, no shadow, no motion) at most 720px wide, at the top of Search on a guest's first visit, with four lines of plain copy, a small secondary "Dismiss" and links to Data sources and Account (ADR 0023). "How scoring works" joins them with the About page. If the demo data never arrived, the same sheet says so, with an Ink "Load demo data".
+- **Sandbox sheet (Account page):** one sheet of the same width: whose data this is, the date it is deleted, and a secondary "Reset sandbox" that asks first, in the dialog used for deleting a user.
 - **"new" tag:** an 11px, weight-700 Match Green tag with a Green Rule border, for jobs first seen in the last 24 hours, except those a source already had when we first read it (2026-12-27, was "posted today": the daily run is at 04:17 in Rome, so almost no job would have had it).
 - **Stale notice:** a flat Meta line on a sheet above the list, naming the sources without a good run for 48 hours. A source that never had one isn't named.
 - **No result:** the empty state, with "Clear the search" and "Look everywhere" as secondary buttons.

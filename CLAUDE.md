@@ -10,7 +10,7 @@ A job-search dashboard on Cloudflare: Next.js 16 through OpenNext (`apps/web`) a
 - `db` holds the schema, migrations and client factory only.
 - Apps import `@jobdash/core`, `@jobdash/core/schemas` and `@jobdash/db/client`. User-owned tables have one owner module in `core`, and only it imports their schema file (Better Auth's tables have two: `access` and `users`). Lint enforces both; `eslint-rules/import-boundaries.test.ts` lists the cases.
 - Web uses `core.system()` for one thing: `/api/health`. Sign-up, which has no session yet, uses `core.visitor()`.
-- An account is deleted only by `purgeUser` in `core/users`. A new table that holds a user's ID without a foreign key is cleared there.
+- An account is deleted only by `purgeUser` in `core/users`. A new table that holds a user's ID without a foreign key is cleared there. Every night the ingest run deletes guests who were away for 31 days (`expireGuests`).
 - Facades go in `packages/core/src/facades.ts`. Each method checks `can(actor.role, …)`.
 - Every Server Function is `export const name = defineAction({ capability, input, fresh? }, handler)`. Lint refuses any other export.
 
@@ -30,7 +30,7 @@ A job-search dashboard on Cloudflare: Next.js 16 through OpenNext (`apps/web`) a
 
 ## Commands
 
-`pnpm dev`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm i18n:check`; one test file: `pnpm test <part of its path>`; one tier: `pnpm test --project workerd|component|node`. Browser tests need `pnpm exec playwright install chromium` once. Journeys: `pnpm e2e:build`, then `pnpm e2e` (Linux or WSL). After a schema change: `pnpm db:generate --name <what_changed>`, then `pnpm db:migrate:local`. `pnpm db:bootstrap-owner --env local` creates the owner, `pnpm db:seed --env local` 300 fictional jobs. `pnpm ingest:run --env local` starts a run (needs `pnpm dev`). `pnpm sources:validate-board <ats>:<slug>` checks a board of `apps/ingest/config/companies.ts`, with one real request.
+`pnpm dev`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm i18n:check`; one test file: `pnpm test <part of its path>`; one tier: `pnpm test --project workerd|component|node`. Browser tests need `pnpm exec playwright install chromium` once. Journeys: `pnpm e2e:build`, then `pnpm e2e` (Linux or WSL). After a schema change: `pnpm db:generate --name <what_changed>`, then `pnpm db:migrate:local`. `pnpm db:bootstrap-owner --env local` creates the owner, `pnpm db:seed --env local` 300 fictional jobs, a guest and a member. `pnpm ingest:run --env local` starts a run (needs `pnpm dev`). `pnpm sources:validate-board <ats>:<slug>` checks a board of `apps/ingest/config/companies.ts`, with one real request.
 
 ## Tests
 
