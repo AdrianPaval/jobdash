@@ -90,37 +90,44 @@ export function RailItems({ waiting, invites }: { waiting: number } & OwnerItems
   const isCurrent = useIsCurrent();
   return (
     <ul className="flex flex-col gap-0.5">
-      {[SEARCH, APPLY_NEXT, APPLICATIONS, INSIGHTS, CVS, SOURCES, ACCOUNT, ...forOwner({ invites })].map(
-        ({ name, icon: Icon, href }) => (
-          <li key={name}>
-            {href ? (
-              <Tooltip text={nameOf(name)} className="xl:hidden">
-                <Link
-                  href={href}
-                  aria-current={isCurrent(href) ? "page" : undefined}
-                  className={`${RAIL_ITEM} relative hover:bg-on-rail/6 aria-[current=page]:bg-rail-raised aria-[current=page]:text-on-rail`}
-                >
-                  <Icon aria-hidden size={18} className="flex-none" />
-                  <span aria-hidden className="max-xl:hidden">
-                    {label(name)}
-                  </span>
-                  <span className="sr-only">{nameOf(name)}</span>
-                  {name === "applyNext" && (
-                    <Count
-                      waiting={waiting}
-                      className="ml-auto max-xl:absolute max-xl:top-0.5 max-xl:left-[22px]"
-                    />
-                  )}
-                </Link>
-              </Tooltip>
-            ) : (
-              <Tooltip text={`${label(name)} · ${t("later")}`} className="xl:hidden">
-                <LaterItem name={label(name)} later={t("later")} icon={Icon} onRail />
-              </Tooltip>
-            )}
-          </li>
-        ),
-      )}
+      {[
+        SEARCH,
+        APPLY_NEXT,
+        APPLICATIONS,
+        INSIGHTS,
+        CVS,
+        SOURCES,
+        ACCOUNT,
+        ...forOwner({ invites }),
+      ].map(({ name, icon: Icon, href }) => (
+        <li key={name}>
+          {href ? (
+            <Tooltip text={nameOf(name)} className="xl:hidden">
+              <Link
+                href={href}
+                aria-current={isCurrent(href) ? "page" : undefined}
+                className={`${RAIL_ITEM} relative hover:bg-on-rail/6 aria-[current=page]:bg-rail-raised aria-[current=page]:text-on-rail`}
+              >
+                <Icon aria-hidden size={18} className="flex-none" />
+                <span aria-hidden className="max-xl:hidden">
+                  {label(name)}
+                </span>
+                <span className="sr-only">{nameOf(name)}</span>
+                {name === "applyNext" && (
+                  <Count
+                    waiting={waiting}
+                    className="ml-auto max-xl:absolute max-xl:top-0.5 max-xl:left-[22px]"
+                  />
+                )}
+              </Link>
+            </Tooltip>
+          ) : (
+            <Tooltip text={`${label(name)} · ${t("later")}`} className="xl:hidden">
+              <LaterItem name={label(name)} later={t("later")} icon={Icon} onRail />
+            </Tooltip>
+          )}
+        </li>
+      ))}
     </ul>
   );
 }
@@ -174,7 +181,7 @@ export function MoreItems({ invites }: OwnerItems) {
 
 /** The phone's four tabs. */
 export function TabItems({ waiting }: { waiting: number }) {
-  const t = useTranslations("shell");
+  const label = useLabel();
   const nameOf = useNameOf(waiting);
   const isCurrent = useIsCurrent();
   return (
@@ -187,7 +194,7 @@ export function TabItems({ waiting }: { waiting: number }) {
             className="relative flex flex-col items-center gap-0.5 px-0.5 pt-2 pb-[9px] text-center text-[11.5px] leading-tight font-semibold text-mute focus-visible:-outline-offset-2 aria-[current=page]:text-ink"
           >
             <Icon aria-hidden size={18} />
-            <span aria-hidden>{t(name)}</span>
+            <span aria-hidden>{label(name)}</span>
             <span className="sr-only">{nameOf(name)}</span>
             {name === "applyNext" && (
               <Count waiting={waiting} className="absolute top-1 left-[calc(50%+5px)]" />
