@@ -6,12 +6,12 @@ import { getTheme } from "@/server/display-settings";
 import { getSavedJobs } from "@/server/get-saved-jobs";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
-  const { role } = await requireSignedIn();
+  const user = await requireSignedIn();
   const [theme, saved] = await Promise.all([getTheme(), getSavedJobs()]);
   return (
-    <AppShell theme={theme} waiting={saved?.count ?? 0} showsAccount={role === "user"}>
+    <AppShell theme={theme} waiting={saved?.count ?? 0} user={user}>
       {/* The owner's session ends after 12 hours, however active they are (ADR 0021). */}
-      {role !== "admin" && <KeepSession />}
+      {user.role !== "admin" && <KeepSession />}
       {children}
     </AppShell>
   );

@@ -1,3 +1,4 @@
+import type { Role } from "@jobdash/core";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { APP_NAME, APP_NAME_SHORT } from "@/brand";
@@ -13,13 +14,13 @@ type Props = {
   theme: Theme;
   /** How many saved jobs wait in Apply next. */
   waiting: number;
-  /** Whether the Account page has something for this user. */
-  showsAccount: boolean;
+  /** Who is signed in. Every page says so. */
+  user: { email: string; role: Role };
   children: ReactNode;
 };
 
 /** What every signed-in page sits in: the rail, or on a phone the top bar and the tab bar. */
-export function AppShell({ theme, waiting, showsAccount, children }: Props) {
+export function AppShell({ theme, waiting, user, children }: Props) {
   const t = useTranslations("shell");
   return (
     <ToastProvider dismiss={t("dismiss")}>
@@ -30,8 +31,8 @@ export function AppShell({ theme, waiting, showsAccount, children }: Props) {
         >
           {t("skipToContent")}
         </a>
-        <Rail theme={theme} waiting={waiting} showsAccount={showsAccount} />
-        <TopBar />
+        <Rail theme={theme} waiting={waiting} user={user} />
+        <TopBar user={user} />
         {/* Before the content, as the rail is: by keyboard it would otherwise come after every job. */}
         <nav
           aria-label={t("mainNavigation")}
@@ -51,16 +52,21 @@ export function AppShell({ theme, waiting, showsAccount, children }: Props) {
   );
 }
 
-function Rail({ theme, waiting, showsAccount }: Omit<Props, "children">) {
+function Rail({ theme, waiting, user }: Omit<Props, "children">) {
   const t = useTranslations("shell");
+  const admin = useTranslations("admin");
+  const invites = user.role === "admin" ? admin("invites") : undefined;
   return (
     <div className="on-ink sticky top-0 hidden h-dvh flex-col gap-6 overflow-y-auto py-5 pr-3 pl-[calc(12px+env(safe-area-inset-left))] md:flex max-xl:items-center">
-      <p className="px-2.5 font-display text-[21px] leading-tight font-bold tracking-[-0.01em] text-on-rail max-xl:px-0">
-        <span className="max-xl:hidden">{APP_NAME}</span>
-        <span className="xl:hidden">{APP_NAME_SHORT}</span>
-      </p>
+      <div className="px-2.5 max-xl:px-0 max-xl:text-center">
+        <p className="font-display text-[21px] leading-tight font-bold tracking-[-0.01em] text-on-rail">
+          <span className="max-xl:hidden">{APP_NAME}</span>
+          <span className="xl:hidden">{APP_NAME_SHORT}</span>
+        </p>
+        <WhoIsSignedIn user={user} />
+      </div>
       <nav aria-label={t("mainNavigation")} className="xl:w-full">
-        <RailItems waiting={waiting} showsAccount={showsAccount} />
+        <RailItems waiting={waiting} invites={invites} />
       </nav>
       <div className="mt-auto flex flex-col gap-3.5 text-label max-xl:items-center xl:px-2.5">
         <div className="max-xl:hidden">
@@ -87,10 +93,26 @@ function Rail({ theme, waiting, showsAccount }: Omit<Props, "children">) {
   );
 }
 
-function TopBar() {
+/** The role under the app's name, on every page. The email joins it where the rail is wide enough to read it. */
+function WhoIsSignedIn({ user }: Pick<Props, "user">) {
+  const t = useTranslations();
+  return (
+    <p className="text-[11.5px] leading-tight xl:mt-1.5 xl:text-label">
+      <span className="font-semibold xl:font-bold xl:text-on-rail">
+        {t(`admin.role.${user.role}`)}
+      </span>
+      <span className="[overflow-wrap:anywhere] max-xl:sr-only xl:block"> {user.email}</span>
+    </p>
+  );
+}
+
+function TopBar({ user }: Pick<Props, "user">) {
   return (
     <header className="on-ink sticky top-0 z-10 flex items-center gap-2.5 px-[max(16px,env(safe-area-inset-left),env(safe-area-inset-right))] py-2.5 md:hidden">
-      <Wordmark />
+      <div>
+        <Wordmark />
+        <WhoIsSignedIn user={user} />
+      </div>
       <div className="ml-auto flex min-w-0 text-meta">
         <ActiveCv place="bar" />
       </div>

@@ -13,17 +13,18 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** The phone's fourth tab: what the rail holds and the two bars don't. */
 export default async function MorePage() {
-  const [user, theme, t] = await Promise.all([
+  const [user, theme, t, admin] = await Promise.all([
     requireSignedIn(),
     getTheme(),
     getTranslations("shell"),
+    getTranslations("admin"),
   ]);
   return (
     <>
       <PageHeader title={t("more")} />
       <div className="flex max-w-[720px] flex-col items-start gap-5">
         <div className="w-full">
-          <MoreItems showsAccount={user.role === "user"} />
+          <MoreItems invites={user.role === "admin" ? admin("invites") : undefined} />
         </div>
         <div>
           <p aria-hidden className="mb-1 text-label font-semibold text-mute">
@@ -33,7 +34,7 @@ export default async function MorePage() {
         </div>
         <div>
           <p className="mb-2 [overflow-wrap:anywhere] text-mute">
-            {t("signedInAs", { name: user.name })}
+            {t("signedInAs", { email: user.email })} · {admin(`role.${user.role}`)}
           </p>
           <SignOutButton place="page" />
         </div>

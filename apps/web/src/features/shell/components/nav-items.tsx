@@ -9,6 +9,7 @@ import {
   ListOrdered,
   Mail,
   Search,
+  Ticket,
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
@@ -18,7 +19,15 @@ import { Tooltip } from "@/ui/tooltip";
 
 type Item = {
   name:
-    "search" | "applyNext" | "applications" | "insights" | "cvs" | "sources" | "account" | "more";
+    | "search"
+    | "applyNext"
+    | "applications"
+    | "insights"
+    | "cvs"
+    | "sources"
+    | "account"
+    | "invites"
+    | "more";
   icon: LucideIcon;
   /** Missing while the page isn't built yet. */
   href?: string;
@@ -33,19 +42,28 @@ const SOURCES: Item = { name: "sources", icon: Database, href: "/sources" };
 const ACCOUNT: Item = { name: "account", icon: CircleUser, href: "/account" };
 const MORE: Item = { name: "more", icon: Ellipsis, href: "/more" };
 
-/** Only guests have something on the Account page until issue 1.12. */
-const account = (showsAccount: boolean) => (showsAccount ? [ACCOUNT] : []);
+const INVITES: Item = { name: "invites", icon: Ticket, href: "/admin/invites" };
+
+/** What the owner's page of invites is called. Missing for everyone else, who must not learn of it (ADR 0021). */
+type OwnerItems = { invites: string | undefined };
+const forOwner = ({ invites }: OwnerItems) => (invites ? [INVITES] : []);
 
 function useIsCurrent() {
   const path = usePathname();
   return (href: string) => path === href || path.startsWith(`${href}/`);
 }
 
-/** What an item is called: Apply next also says how many jobs wait there, as in "Apply next, 5". */
-function useNameOf(waiting: number) {
+/** The items' names. The owner's comes from the server, because every visitor receives the shell's texts. */
+function useLabel(invites = "") {
   const t = useTranslations("shell");
+  return (name: Item["name"]) => (name === "invites" ? invites : t(name));
+}
+
+/** What an item is called: Apply next also says how many jobs wait there, as in "Apply next, 5". */
+function useNameOf(waiting: number, invites?: string) {
+  const label = useLabel(invites);
   return (name: Item["name"]) =>
-    name === "applyNext" && waiting > 0 ? `${t(name)}, ${waiting}` : t(name);
+    name === "applyNext" && waiting > 0 ? `${label(name)}, ${waiting}` : label(name);
 }
 
 /** The yellow count, for the eyes only: the item's name has it too. */
@@ -65,13 +83,14 @@ const RAIL_ITEM =
   "flex w-full items-center gap-[11px] rounded-control px-2.5 py-[9px] text-left leading-tight font-semibold max-xl:justify-center max-xl:p-[11px]";
 
 /** The rail's pages. Between 768 and 1279px only the icons show, with the names in tooltips. */
-export function RailItems({ waiting, showsAccount }: { waiting: number; showsAccount: boolean }) {
+export function RailItems({ waiting, invites }: { waiting: number } & OwnerItems) {
   const t = useTranslations("shell");
-  const nameOf = useNameOf(waiting);
+  const label = useLabel(invites);
+  const nameOf = useNameOf(waiting, invites);
   const isCurrent = useIsCurrent();
   return (
     <ul className="flex flex-col gap-0.5">
-      {[SEARCH, APPLY_NEXT, APPLICATIONS, INSIGHTS, CVS, SOURCES, ...account(showsAccount)].map(
+      {[SEARCH, APPLY_NEXT, APPLICATIONS, INSIGHTS, CVS, SOURCES, ACCOUNT, ...forOwner({ invites })].map(
         ({ name, icon: Icon, href }) => (
           <li key={name}>
             {href ? (
@@ -83,7 +102,7 @@ export function RailItems({ waiting, showsAccount }: { waiting: number; showsAcc
                 >
                   <Icon aria-hidden size={18} className="flex-none" />
                   <span aria-hidden className="max-xl:hidden">
-                    {t(name)}
+                    {label(name)}
                   </span>
                   <span className="sr-only">{nameOf(name)}</span>
                   {name === "applyNext" && (
@@ -95,8 +114,8 @@ export function RailItems({ waiting, showsAccount }: { waiting: number; showsAcc
                 </Link>
               </Tooltip>
             ) : (
-              <Tooltip text={`${t(name)} · ${t("later")}`} className="xl:hidden">
-                <LaterItem name={t(name)} later={t("later")} icon={Icon} onRail />
+              <Tooltip text={`${label(name)} · ${t("later")}`} className="xl:hidden">
+                <LaterItem name={label(name)} later={t("later")} icon={Icon} onRail />
               </Tooltip>
             )}
           </li>
@@ -127,11 +146,12 @@ function LaterItem({ name, later, icon: Icon, onRail, ...fromTooltip }: LaterIte
 }
 
 /** What the phone's tab bar has no room for. */
-export function MoreItems({ showsAccount }: { showsAccount: boolean }) {
+export function MoreItems({ invites }: OwnerItems) {
   const t = useTranslations("shell");
+  const label = useLabel(invites);
   return (
     <ul className="divide-y divide-line-soft rounded-sheet border border-line bg-sheet">
-      {[...account(showsAccount), SOURCES, APPLICATIONS, INSIGHTS].map(
+      {[ACCOUNT, ...forOwner({ invites }), SOURCES, APPLICATIONS, INSIGHTS].map(
         ({ name, icon: Icon, href }) => (
           <li key={name}>
             {href ? (
@@ -140,10 +160,10 @@ export function MoreItems({ showsAccount }: { showsAccount: boolean }) {
                 className="flex items-center gap-[11px] px-4 py-3 font-semibold hover:bg-hover focus-visible:-outline-offset-2"
               >
                 <Icon aria-hidden size={18} className="flex-none" />
-                {t(name)}
+                {label(name)}
               </Link>
             ) : (
-              <LaterItem name={t(name)} later={t("later")} icon={Icon} />
+              <LaterItem name={label(name)} later={t("later")} icon={Icon} />
             )}
           </li>
         ),

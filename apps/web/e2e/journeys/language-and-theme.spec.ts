@@ -5,7 +5,7 @@ import { messages as allMessages } from "../messages";
 
 const { en, it } = allMessages;
 
-const PAGES = ["/jobs", "/apply-next", "/cvs", "/more"];
+const PAGES = ["/jobs", "/apply-next", "/cvs", "/account", "/more"];
 const GROUND = { light: "rgb(238, 242, 247)", dark: "rgb(14, 21, 38)" };
 
 const pageColor = (page: Page) =>
