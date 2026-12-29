@@ -35,6 +35,7 @@ for (const role of ["admin", "member", "user"] as const) {
     const who = page.getByRole("region", { name: t.account.signedInAs });
     await expect(who).toContainText(String(email));
     await expect(who).toContainText(name);
+    await expect(who.getByRole("button", { name: t.shell.signOut, exact: true })).toBeVisible();
     await expectAccessible(page);
     await expectNothingCutOff(page);
     await expectBigTargets(page.locator("main"));

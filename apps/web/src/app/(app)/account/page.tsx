@@ -32,13 +32,18 @@ export default async function AccountPage() {
     getMessages(),
   ]);
   return (
-    <NextIntlClientProvider messages={{ sandbox, errors }}>
+    <>
       <PageHeader title={t("account")} />
       <div className="flex flex-col gap-4">
         <SignedInAs email={email} role={role} />
         {openInvites !== null && <OwnerInvites open={openInvites} />}
-        {mine && <SandboxSection persona={DEMO_PERSONA} sandbox={mine} />}
+        {mine && (
+          // Only around this: a provider's texts replace those that the sign-out button needs.
+          <NextIntlClientProvider messages={{ sandbox, errors }}>
+            <SandboxSection persona={DEMO_PERSONA} sandbox={mine} />
+          </NextIntlClientProvider>
+        )}
       </div>
-    </NextIntlClientProvider>
+    </>
   );
 }
