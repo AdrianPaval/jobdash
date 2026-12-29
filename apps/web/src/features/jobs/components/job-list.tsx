@@ -2,6 +2,7 @@ import type { JobList as Found, JobRow, JobSort } from "@jobdash/core";
 import { ChevronDown, ChevronUp, ExternalLink } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
+import { SaveInRow, type SavedJob } from "@/features/applications/components/save-job";
 import { buttonClass } from "@/ui/button";
 import { Tooltip } from "@/ui/tooltip";
 import { FIRST_DIRECTION, type SearchAddress } from "../address";
@@ -16,14 +17,20 @@ import { SOURCE_LINK, SourceLinks } from "./source-links";
 /** The detail panel has the rest. */
 const CHIPS_PER_ROW = 8;
 
-type Props = { list: Found; search: SearchAddress; noCv: NoCv | null };
+type Props = {
+  list: Found;
+  search: SearchAddress;
+  noCv: NoCv | null;
+  /** The jobs that the user has saved, by job. */
+  saved: Map<number, SavedJob>;
+};
 
 /** Jobs as a table, or on a phone as a list. Only one of the two is ever on the page for a reader. */
-export function JobList({ list, search, noCv }: Props) {
+export function JobList({ list, search, noCv, saved }: Props) {
   const { jobs } = list;
   return (
     <JobRows ids={jobs.map(({ id }) => id)} openJob={search.job}>
-      <JobTable list={list} search={search} noCv={noCv} />
+      <JobTable list={list} search={search} noCv={noCv} saved={saved} />
       <SortPills order={list} noCv={noCv} />
       <ul className="divide-y divide-line-soft rounded-sheet border border-line bg-sheet md:hidden">
         {jobs.map((job) => (
@@ -37,6 +44,7 @@ export function JobList({ list, search, noCv }: Props) {
             <div className="flex flex-none flex-col items-end gap-2">
               <MatchCell match={job.match} noCv={noCv} />
               <ApplyLink job={job} />
+              <SaveInRow jobId={job.id} title={job.title} saved={saved.get(job.id) ?? null} />
             </div>
           </li>
         ))}
@@ -50,8 +58,9 @@ const ROW =
 const HEAD = "border-b border-line px-3 py-1 text-label font-semibold whitespace-nowrap text-mute";
 const CELL = "px-3 py-[11px] align-top";
 
-function JobTable({ list, search, noCv }: Props) {
+function JobTable({ list, search, noCv, saved }: Props) {
   const t = useTranslations("jobs");
+  const tSaved = useTranslations("applyNext");
   return (
     <div className="rounded-sheet border border-line bg-sheet max-md:hidden">
       <table className="w-full text-left">
@@ -72,6 +81,9 @@ function JobTable({ list, search, noCv }: Props) {
             )}
             <SortHead by="posted" order={list} />
             <th className={HEAD}>
+              <span className="sr-only">{tSaved("column")}</span>
+            </th>
+            <th className={HEAD}>
               <span className="sr-only">{t("apply")}</span>
             </th>
           </tr>
@@ -91,6 +103,9 @@ function JobTable({ list, search, noCv }: Props) {
               </td>
               <td className={`${CELL} whitespace-nowrap`}>
                 <PostedOn date={job.postedAt} />
+              </td>
+              <td className="px-1.5 py-1.5 align-top">
+                <SaveInRow jobId={job.id} title={job.title} saved={saved.get(job.id) ?? null} />
               </td>
               <td className={`${CELL} text-right`}>
                 <ApplyLink job={job} />

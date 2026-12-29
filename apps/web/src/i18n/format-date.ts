@@ -24,3 +24,11 @@ export const formatClock = (date: Date, language: string) =>
     minute: "2-digit",
     timeZone: "Europe/Rome",
   }).format(date);
+
+/** A day of this year or the last, such as "23 Dec" or "23 dic". In Rome's time too. */
+export const formatDay = (date: Date, language: string) =>
+  new Intl.DateTimeFormat(LOCALES[language], {
+    day: "numeric",
+    month: "short",
+    timeZone: "Europe/Rome",
+  }).format(date);

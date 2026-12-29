@@ -1,5 +1,6 @@
 import type { Actor } from "./access/index";
 import { createAccount } from "./account/index";
+import { createApplications } from "./applications/index";
 import type { Deps } from "./create-core";
 import { createCv } from "./cv/index";
 import { readActiveProfile, type CvProfile } from "./cv/profile";
@@ -17,6 +18,7 @@ export function createFacades(deps: Deps, actor: Actor) {
   const activeProfile = () => (profile ??= readActiveProfile(deps.db, actor.userId));
   return {
     account: createAccount(deps, actor),
+    applications: createApplications(deps, actor, activeProfile),
     cv: createCv(deps, actor),
     jobs: createJobs(deps, actor, activeProfile),
     skills: createSkills(deps, actor),

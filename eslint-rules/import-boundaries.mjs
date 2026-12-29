@@ -18,6 +18,7 @@ const isTest = (file) => /\.(test|spec|e2e)\.tsx?$|\/(testing|e2e)\//.test(pathO
  */
 const OWNERS = new Map([
   ["account", ["account"]],
+  ["application", ["applications"]],
   ["auth", ["access"]],
   ["cv", ["cv"]],
   ["ingest", ["health", "ingest", "jobs", "sources"]],

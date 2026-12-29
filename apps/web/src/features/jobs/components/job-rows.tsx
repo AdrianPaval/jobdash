@@ -81,6 +81,11 @@ export function OpenJobLink({
   return <SearchLink data-job={job} tabIndex={useTabIndex(job)} {...props} />;
 }
 
+/** A button in a row. Like a link, it is reached only from its own row. */
+export function RowButton({ job, ...props }: ComponentProps<"button"> & { job: number }) {
+  return <button type="button" tabIndex={useTabIndex(job)} {...props} />;
+}
+
 /** Any other link in a row: Tab reaches it only from its own row. */
 export function RowLink({ job, ...props }: ComponentProps<"a"> & { job: number }) {
   return <a tabIndex={useTabIndex(job)} {...props} />;

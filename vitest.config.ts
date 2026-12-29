@@ -55,6 +55,7 @@ export default defineConfig({
         test: {
           name: "component",
           include: ["apps/web/src/{features,ui}/**/*.test.tsx"],
+          setupFiles: ["testing/next-in-browser.ts"],
           browser: {
             enabled: true,
             headless: true,

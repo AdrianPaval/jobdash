@@ -9,8 +9,15 @@ import { SignOutButton } from "@/features/sign-in/components/sign-out-button";
 import { ToastProvider } from "@/ui/toast";
 import { RailItems, TabItems } from "./nav-items";
 
+type Props = {
+  theme: Theme;
+  /** How many saved jobs wait in Apply next. */
+  waiting: number;
+  children: ReactNode;
+};
+
 /** What every signed-in page sits in: the rail, or on a phone the top bar and the tab bar. */
-export function AppShell({ theme, children }: { theme: Theme; children: ReactNode }) {
+export function AppShell({ theme, waiting, children }: Props) {
   const t = useTranslations("shell");
   return (
     <ToastProvider dismiss={t("dismiss")}>
@@ -21,14 +28,14 @@ export function AppShell({ theme, children }: { theme: Theme; children: ReactNod
         >
           {t("skipToContent")}
         </a>
-        <Rail theme={theme} />
+        <Rail theme={theme} waiting={waiting} />
         <TopBar />
         {/* Before the content, as the rail is: by keyboard it would otherwise come after every job. */}
         <nav
           aria-label={t("mainNavigation")}
           className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-sheet pb-[env(safe-area-inset-bottom)] md:hidden"
         >
-          <TabItems />
+          <TabItems waiting={waiting} />
         </nav>
         <main
           id="content"
@@ -42,7 +49,7 @@ export function AppShell({ theme, children }: { theme: Theme; children: ReactNod
   );
 }
 
-function Rail({ theme }: { theme: Theme }) {
+function Rail({ theme, waiting }: Omit<Props, "children">) {
   const t = useTranslations("shell");
   return (
     <div className="on-ink sticky top-0 hidden h-dvh flex-col gap-6 overflow-y-auto py-5 pr-3 pl-[calc(12px+env(safe-area-inset-left))] md:flex max-xl:items-center">
@@ -51,7 +58,7 @@ function Rail({ theme }: { theme: Theme }) {
         <span className="xl:hidden">{APP_NAME_SHORT}</span>
       </p>
       <nav aria-label={t("mainNavigation")} className="xl:w-full">
-        <RailItems />
+        <RailItems waiting={waiting} />
       </nav>
       <div className="mt-auto flex flex-col gap-3.5 text-label max-xl:items-center xl:px-2.5">
         <div className="max-xl:hidden">

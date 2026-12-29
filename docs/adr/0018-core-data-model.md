@@ -193,6 +193,7 @@ The CV tables are finished by [0026](0026-cv-content-schema-cloning-and-active-c
 **Finished by [0029](0029-application-tracker.md):**
 - `applied_at` is dropped. New columns: `status_since`, `cv_recorded_at`, `next_step_on`, `next_step_label`, `external_closed_on`.
 - An external application needs a company as well as a title.
+- `cv_snapshot_id` and `cv_recorded_at` arrive with `cv_snapshot` in issue #28 (2026-12-28). SQLite refuses every insert into a table with a foreign key to a missing one, and adding both columns later needs no rebuild.
 - New table **`application_event`**: one dated row per move, cascading from `application`.
 - `cv` gains `tailored_for_job_id` (P4c).
 - Caps per role: 100 / 1,000 / 1,000.

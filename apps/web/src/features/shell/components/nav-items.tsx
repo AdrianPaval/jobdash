@@ -35,12 +35,33 @@ function useIsCurrent() {
   return (href: string) => path === href || path.startsWith(`${href}/`);
 }
 
+/** What an item is called: Apply next also says how many jobs wait there, as in "Apply next, 5". */
+function useNameOf(waiting: number) {
+  const t = useTranslations("shell");
+  return (name: Item["name"]) =>
+    name === "applyNext" && waiting > 0 ? `${t(name)}, ${waiting}` : t(name);
+}
+
+/** The yellow count, for the eyes only: the item's name has it too. */
+function Count({ waiting, className }: { waiting: number; className: string }) {
+  if (waiting === 0) return null;
+  return (
+    <span
+      aria-hidden
+      className={`min-w-[18px] rounded-chip bg-postal-yellow px-[5px] text-center text-tag leading-[18px] font-bold text-on-yellow ${className}`}
+    >
+      {waiting}
+    </span>
+  );
+}
+
 const RAIL_ITEM =
   "flex w-full items-center gap-[11px] rounded-control px-2.5 py-[9px] text-left leading-tight font-semibold max-xl:justify-center max-xl:p-[11px]";
 
 /** The rail's pages. Between 768 and 1279px only the icons show, with the names in tooltips. */
-export function RailItems() {
+export function RailItems({ waiting }: { waiting: number }) {
   const t = useTranslations("shell");
+  const nameOf = useNameOf(waiting);
   const isCurrent = useIsCurrent();
   return (
     <ul className="flex flex-col gap-0.5">
@@ -48,14 +69,23 @@ export function RailItems() {
         ({ name, icon: Icon, href }) => (
           <li key={name}>
             {href ? (
-              <Tooltip text={t(name)} className="xl:hidden">
+              <Tooltip text={nameOf(name)} className="xl:hidden">
                 <Link
                   href={href}
                   aria-current={isCurrent(href) ? "page" : undefined}
-                  className={`${RAIL_ITEM} hover:bg-on-rail/6 aria-[current=page]:bg-rail-raised aria-[current=page]:text-on-rail`}
+                  className={`${RAIL_ITEM} relative hover:bg-on-rail/6 aria-[current=page]:bg-rail-raised aria-[current=page]:text-on-rail`}
                 >
                   <Icon aria-hidden size={18} className="flex-none" />
-                  <span className="max-xl:sr-only">{t(name)}</span>
+                  <span aria-hidden className="max-xl:hidden">
+                    {t(name)}
+                  </span>
+                  <span className="sr-only">{nameOf(name)}</span>
+                  {name === "applyNext" && (
+                    <Count
+                      waiting={waiting}
+                      className="ml-auto max-xl:absolute max-xl:top-0.5 max-xl:left-[22px]"
+                    />
+                  )}
                 </Link>
               </Tooltip>
             ) : (
@@ -115,8 +145,9 @@ export function MoreItems() {
 }
 
 /** The phone's four tabs. */
-export function TabItems() {
+export function TabItems({ waiting }: { waiting: number }) {
   const t = useTranslations("shell");
+  const nameOf = useNameOf(waiting);
   const isCurrent = useIsCurrent();
   return (
     <ul className="grid grid-cols-4">
@@ -125,10 +156,14 @@ export function TabItems() {
           <Link
             href={href}
             aria-current={isCurrent(href) ? "page" : undefined}
-            className="flex flex-col items-center gap-0.5 px-0.5 pt-2 pb-[9px] text-center text-[11.5px] leading-tight font-semibold text-mute focus-visible:-outline-offset-2 aria-[current=page]:text-ink"
+            className="relative flex flex-col items-center gap-0.5 px-0.5 pt-2 pb-[9px] text-center text-[11.5px] leading-tight font-semibold text-mute focus-visible:-outline-offset-2 aria-[current=page]:text-ink"
           >
             <Icon aria-hidden size={18} />
-            {t(name)}
+            <span aria-hidden>{t(name)}</span>
+            <span className="sr-only">{nameOf(name)}</span>
+            {name === "applyNext" && (
+              <Count waiting={waiting} className="absolute top-1 left-[calc(50%+5px)]" />
+            )}
           </Link>
         </li>
       ))}

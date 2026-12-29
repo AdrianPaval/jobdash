@@ -1,3 +1,4 @@
+import { application } from "@jobdash/db/schema/application";
 import { user, type Role } from "@jobdash/db/schema/auth";
 import { cvSkill } from "@jobdash/db/schema/cv";
 import { role, skill } from "@jobdash/db/schema/skills";
@@ -100,4 +101,29 @@ export async function roleId({ db }: World, slug: string) {
   const [found] = await db.select({ id: role.id }).from(role).where(eq(role.slug, slug));
   if (!found) throw new Error(`No role "${slug}"`);
   return found.id;
+}
+
+type ExternalValues = Partial<
+  Pick<
+    typeof application.$inferInsert,
+    "externalTitle" | "externalCompany" | "externalUrl" | "externalClosedOn"
+  >
+>;
+
+/** A saved job that isn't in our data. Until issue #30, users can't add one. */
+export async function makeExternal(world: World, actor: Actor, values: ExternalValues = {}) {
+  const id = world.ids.new();
+  const now = new Date(world.clock.now());
+  await world.db.insert(application).values({
+    id,
+    userId: actor.userId,
+    externalTitle: "Lighthouse Engineer",
+    externalCompany: "Fiordo",
+    status: "saved",
+    sortOrder: sql`(select coalesce(max(${application.sortOrder}), 0) + 1 from ${application} where ${application.userId} = ${actor.userId})`,
+    createdAt: now,
+    updatedAt: now,
+    ...values,
+  });
+  return id;
 }

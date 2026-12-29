@@ -8,6 +8,7 @@ export {
   type Capability,
   type Role,
 } from "./access/index";
+export type { ApplyNext, ApplyNextRow, SavedJobs, UndoRemove } from "./applications/index";
 export { systemClock, type Clock } from "./clock";
 export { createCore, type Core, type Deps } from "./create-core";
 export type { Cv, CvSkill, CvSummary } from "./cv/index";
