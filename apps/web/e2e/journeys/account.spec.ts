@@ -45,6 +45,8 @@ for (const role of ["admin", "member", "user"] as const) {
 test("the owner reaches the invites from Account", async ({ page, messages: t, signInAs }) => {
   await signInAs("admin");
   await page.goto("/admin/invites");
+  const role = page.getByText(t.admin.role.admin, { exact: true }).filter({ visible: true });
+  await expect(role, "the owner's pages say it too").toHaveCount(1);
   await page.getByRole("button", { name: t.invites.create }).click();
   await expect(page.getByRole("heading", { name: t.invites.ready })).toBeVisible();
   await page.getByRole("link", { name: t.shell.account, exact: true }).click();
@@ -61,10 +63,13 @@ test("nobody else is told that there is a page of invites", async ({
 }) => {
   for (const role of ["user", "member"] as const) {
     await signInAs(role);
-    for (const path of ["/account", "/more"]) {
+    for (const [path, name] of [
+      ["/account", t.shell.account],
+      ["/more", t.shell.more],
+    ] as const) {
       await page.goto(path);
-      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-      expect(await page.content()).not.toContain("/admin/");
+      await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+      expect(await page.content()).not.toContain("/admin");
       expect(await page.content()).not.toContain(t.account.open);
     }
   }

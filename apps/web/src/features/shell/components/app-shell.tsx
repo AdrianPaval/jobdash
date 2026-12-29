@@ -72,7 +72,9 @@ function Rail({ waiting, user }: Omit<Props, "children">) {
           <ActiveCv place="rail" />
         </div>
         <div className="flex flex-col gap-0.5 text-row-title xl:-mx-2.5">
-          <RailAccount />
+          <nav aria-label={t("account")}>
+            <RailAccount />
+          </nav>
           <SignOutButton place="rail" />
         </div>
       </div>

@@ -62,7 +62,13 @@ const RAIL_ITEM =
   "flex w-full items-center gap-[11px] rounded-control px-2.5 py-[9px] text-left leading-tight font-semibold max-xl:justify-center max-xl:p-[11px]";
 
 /** One page on the rail. Between 768 and 1279px only its icon shows, with the name in a tooltip. */
-function RailItem({ item: { name, icon: Icon, href }, waiting }: { item: Item; waiting: number }) {
+function RailItem({
+  item: { name, icon: Icon, href },
+  waiting = 0,
+}: {
+  item: Item;
+  waiting?: number;
+}) {
   const t = useTranslations("shell");
   const nameOf = useNameOf(waiting);
   const isCurrent = useIsCurrent();
@@ -109,7 +115,7 @@ export function RailItems({ waiting }: { waiting: number }) {
 }
 
 /** Account stands apart, at the foot of the rail. */
-export const RailAccount = () => <RailItem item={ACCOUNT} waiting={0} />;
+export const RailAccount = () => <RailItem item={ACCOUNT} />;
 
 type LaterItemProps = { name: string; later: string; icon: LucideIcon; onRail?: boolean };
 
