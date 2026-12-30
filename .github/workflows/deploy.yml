@@ -29,7 +29,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -o pipefail
-          bookmark="$(wrangler d1 time-travel info jobdash-production --json -c apps/web/wrangler.jsonc | jq -er .bookmark)"
+          bookmark="$(wrangler d1 time-travel info DB --json -c apps/web/wrangler.jsonc | jq -er .bookmark)"
           echo "Restore point: $bookmark" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Migrate the production database
         env:
