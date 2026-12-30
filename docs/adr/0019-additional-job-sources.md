@@ -59,6 +59,14 @@ An owner-only **"Purge source"** action, available for every source (required fo
 
 Market stats already computed stay as aggregate numbers.
 
+**Built 2026-12-30** ([#17](https://github.com/AdrianPaval/jobdash/issues/17)):
+- The owner types the source's name, and needs a sign-in from the last 15 minutes. That switches the source off and sets `source.purge_requested_at`. The ingest Workflow does the rest (`{ kind: "purge" }`).
+- It deletes 100 postings at a time. Each part is one batch that also takes care of the jobs, the saved jobs and the search index, so a purge can stop after any of them. The mark goes last. **Every run ends with the purges that are still marked**, which finishes one that stopped halfway.
+- **Never beside a run.** A purge does nothing while a run is going: that run does it at its end. After each part, no run starts for 10 minutes or until the purge is done (`source.purge_worked_at`), and a run that finds one waits up to 15 minutes.
+- A purged source can't be switched on before the purge is done. After it, it starts as a new source does: what it lists then is backlog ([0025](0025-market-insights-catalogue-and-aggregation.md)).
+- The skills of a job that is now shown from another source are read again. Companies that nothing uses any more are deleted. Run rows stay: they hold counts only.
+- D1's Time Travel can still restore the deleted rows for 30 days. Nothing can shorten that.
+
 ## Alternatives considered
 
 - **One source per ATS plus an `ats_board` table.** Rejected: more schema, and absence counting would need a second path.

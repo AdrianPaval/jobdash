@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { RunTime } from "@/features/sources/components/run-time";
 import { SECTION_HEADING } from "@/ui/section-heading";
+import { PurgeSource } from "./purge-source";
 import { Counts, Outcome, Runs } from "./source-runs";
 import { SourceSwitch } from "./source-switch";
 
@@ -54,13 +55,19 @@ export function ManagedSourceList({ sources: { feeds, ats } }: { sources: Manage
       {waiting.length > 0 && (
         <Part title={t("waiting")} about={t("waitingAbout")} aboutId={WAITING}>
           <ul className={`${SHEET} mt-4 max-w-[720px] divide-y divide-line-soft`}>
-            {waiting.map(({ key, name }) => (
-              <li
-                key={key}
-                className="flex justify-between gap-x-4 px-3 py-2.5 max-md:flex-col md:items-center"
-              >
-                <h3 className="font-semibold">{name}</h3>
-                <SourceSwitch sourceKey={key} name={name} isOn={false} lockedBy={WAITING} />
+            {waiting.map((source) => (
+              <li key={source.key}>
+                <div className="flex justify-between gap-x-4 px-3 py-2.5 max-md:flex-col md:items-center">
+                  <h3 className="font-semibold">{source.name}</h3>
+                  <SourceSwitch
+                    sourceKey={source.key}
+                    name={source.name}
+                    isOn={false}
+                    lockedBy={WAITING}
+                  />
+                </div>
+                {/* Its permission was withdrawn, and we may have to delete what we have. */}
+                <Purge source={source} />
               </li>
             ))}
           </ul>
@@ -83,16 +90,31 @@ function Part({ title, about, aboutId, children }: PartProps) {
   );
 }
 
-/** How it is doing, its switch, and its runs. */
+const purgeNote = (key: string) => `purge-${key}`;
+
+/** Nothing for a source that was never read. */
+const Purge = ({ source: { key, name, isStored, isPurging } }: { source: ManagedSource }) =>
+  isStored && (
+    <PurgeSource sourceKey={key} name={name} isPurging={isPurging} noteId={purgeNote(key)} />
+  );
+
+/** How it is doing, its switch, its runs, and the way to purge it. */
 function Source({ source }: { source: ManagedSource }) {
-  const { key, name, isOn, isRemoved, runs } = source;
+  const { key, name, isOn, isRemoved, isPurging, runs } = source;
   const t = useTranslations("runs");
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3 py-2.5">
         <State source={source} />
         {/* A company that was taken off the list isn't read, whatever its switch says. */}
-        {!isRemoved && <SourceSwitch sourceKey={key} name={name} isOn={isOn} />}
+        {!isRemoved && (
+          <SourceSwitch
+            sourceKey={key}
+            name={name}
+            isOn={isOn}
+            {...(isPurging && { lockedBy: purgeNote(key) })}
+          />
+        )}
       </div>
       <div className="border-t border-line-soft">
         {runs.length > 0 ? (
@@ -101,6 +123,7 @@ function Source({ source }: { source: ManagedSource }) {
           <p className="px-3 py-2.5 text-mute">{t("never")}</p>
         )}
       </div>
+      <Purge source={source} />
     </>
   );
 }
@@ -120,9 +143,10 @@ function State({ source: { openJobs, requests } }: { source: ManagedSource }) {
 /** How the board's last run went. Pressed, it shows everything else. */
 function Board({ board }: { board: ManagedSource }) {
   const t = useTranslations("runs");
-  const { name, isOn, isRemoved, runs } = board;
+  const { name, isOn, isRemoved, isPurging, runs } = board;
   const [last] = runs;
-  const note = isRemoved ? t("removed") : isOn ? null : t("off");
+  const state = isRemoved ? t("removed") : isOn ? null : t("off");
+  const note = isPurging ? t("purging") : state;
   return (
     <details className="group">
       <summary className="flex cursor-pointer list-none items-start gap-2 px-3 py-[7px] hover:bg-hover [&::-webkit-details-marker]:hidden">

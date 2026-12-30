@@ -21,6 +21,7 @@ export {
   eligibleCountriesIn,
   MAX_INVALID_SHARE,
   normalizedPostingSchema,
+  rawFolderOf,
   type Category,
   type CloseReason,
   type NormalizedPosting,

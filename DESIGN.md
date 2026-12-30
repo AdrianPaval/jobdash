@@ -542,6 +542,8 @@ Companies' boards stand under the name of their host, on one white sheet with a 
 
 Last, "Waiting for permission": the sources whose terms ask for a written one, each with a disabled switch. The text above them says why, and describes each switch for screen readers.
 
+A source that has ever been read ends with a secondary button, "Purge Jobicy" (2026-12-30), also under "Waiting for permission", because a permission can be withdrawn. It opens in place: what goes and what stays, a field for the source's name, an Ink "Delete its jobs", and Cancel. While the purge is under way, a line at weight 600 says so in the button's place and describes the switch, which is locked. A board says "being purged" in its line.
+
 ### Owner's invites and users
 `/admin/invites` and `/admin/users` (2026-12-28). A row of text links under a Ruling hairline joins the owner's pages. The current one is Letter Ink with a 2px ink underline.
 - **New invite:** a sheet at most 720px wide, two fields to a row (one on phone), with an Ink "Create invite". Once made, the link and the code appear below it, each in a boxed `code` with a small Copy button, under "Copy it now. It isn't shown again." The focus moves to that heading.

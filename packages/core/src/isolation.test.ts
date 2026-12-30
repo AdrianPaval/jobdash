@@ -231,6 +231,11 @@ const CASES: IsolationMap<UserFacades> = {
     sources: {
       list: ownerOnly(({ sources }) => sources.list()),
       setEnabled: ownerOnly(({ sources }) => sources.setEnabled({ key: "jobicy", isOn: false })),
+      purge: async (world) => {
+        const key = newSource();
+        await runSource(world, key, []);
+        await ownerOnly(({ sources }) => sources.purge({ key, name: key }))(world);
+      },
     },
     users: {
       list: ownerOnly(({ users }) => users.list()),

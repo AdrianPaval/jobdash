@@ -11,7 +11,9 @@
     "not_empty": "Qui c’è già un CV o un annuncio salvato, quindi non è stato caricato nulla.",
     "reset_limit": "Puoi reimpostare la sandbox cinque volte al giorno. Riprova domani.",
     "last_sign_in_method": "È il tuo unico modo di accedere. Aggiungi prima una password.",
-    "wrong_email": "Non è l’email di questo account."
+    "wrong_email": "Non è l’email di questo account.",
+    "wrong_name": "Non è il nome di questa fonte.",
+    "purging": "I dati di questa fonte si stanno eliminando. Potrai attivarla quando sarà finito."
   },
   "signIn": {
     "signIn": "Accedi",
@@ -213,7 +215,7 @@
     "undone": "Annullato.",
     "external": "Esterno",
     "externalTitle": "Rimuovere questo annuncio?",
-    "externalText": "L’hai aggiunto a mano: non si può annullare.",
+    "externalText": "Qui non ce n’è un’altra copia: non si può annullare.",
     "externalConfirm": "Sì, rimuovi",
     "cancel": "Annulla",
     "goneTitle": "Non più pubblicati",
@@ -378,7 +380,14 @@
     "isOn": "Attiva. Il prossimo aggiornamento la leggerà.",
     "isOff": "Disattivata. I prossimi aggiornamenti la salteranno.",
     "on": "Attiva",
-    "off": "Disattivata"
+    "off": "Disattivata",
+    "purge": "Elimina i dati di {name}",
+    "purgeAbout": "Disattiva {name} ed elimina tutti gli annunci che ne abbiamo, anche quelli chiusi. Gli annunci pubblicati anche da un’altra fonte restano. Quelli salvati restano nelle liste delle persone, con l’etichetta “Esterno”. Non si può annullare.",
+    "purgeType": "Scrivi “{name}” per confermare",
+    "purgeConfirm": "Elimina i suoi annunci",
+    "cancel": "Annulla",
+    "purgeStarted": "Disattivata. I suoi annunci si stanno eliminando.",
+    "purging": "Eliminazione in corso. Finisce da sola entro pochi minuti, o alla fine del prossimo aggiornamento."
   },
   "sources": {
     "about": "Gli annunci arrivano da questi siti e dalle pagine di lavoro delle aziende stesse. Ogni giorno ne arrivano di nuovi, e un annuncio presente in più posti compare una volta sola.",
@@ -410,6 +419,7 @@
     "waiting": "In attesa di un permesso",
     "waitingAbout": "Le condizioni di questi siti richiedono un permesso scritto. In docs/source-permissions non ce n’è nessuno, quindi non si possono attivare.",
     "off": "Disattivata",
+    "purging": "eliminazione in corso",
     "openJobs": "{count, plural, one {# annuncio aperto} other {# annunci aperti}}",
     "requests": "{used} di {perDay, plural, one {# richiesta} other {# richieste}} oggi",
     "requestsOnly": "{used, plural, one {# richiesta} other {# richieste}} oggi",

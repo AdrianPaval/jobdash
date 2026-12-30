@@ -7,7 +7,9 @@ const NOW = new Date("2026-06-15T10:00:00Z");
 
 test.beforeEach(async ({ app }) => {
   await removeJobs(app);
-  await app.DB.exec("UPDATE source SET enabled = 1");
+  await app.DB.exec(
+    "UPDATE source SET enabled = 1, purge_requested_at = NULL, purge_worked_at = NULL",
+  );
   const catalog = buildFixtureCatalog({ count: 40, seed: 1, now: NOW });
   await app.DB.exec(catalogSql(createDb(app.DB), catalog));
 });
@@ -131,6 +133,76 @@ test("the owner switches a source off and on, and its jobs stay in Search", asyn
   await toggle.press("Enter");
   await expect(jobicy.getByRole("status")).toHaveText(ingest.isOn);
   await expect(toggle).toHaveAttribute("aria-checked", "true");
+});
+
+test("the owner purges a source: its jobs leave Search, and a saved one stays with who saved it", async ({
+  page,
+  app,
+  signInAs,
+  messages: { applyNext, errors, ingest },
+}) => {
+  const fill = (text: string) => text.replaceAll("{name}", "Jobicy");
+  const listed = await app.DB.prepare(
+    "SELECT j.id, j.title FROM job j JOIN posting p ON p.job_id = j.id WHERE j.closed_at IS NULL GROUP BY j.id HAVING count(*) = 1 AND min(p.source_key) = 'jobicy' ORDER BY j.id LIMIT 1",
+  ).first<{ id: number; title: string }>();
+  if (!listed) throw new Error("The catalog has no job that only Jobicy lists");
+  const left = () =>
+    app.DB.prepare("SELECT count(*) AS n FROM posting WHERE source_key = 'jobicy'").first("n");
+  expect(await left()).toBeGreaterThan(0);
+
+  await signInAs("admin");
+  // The owner saved it too: one browser is enough to see both sides.
+  await app.DB.prepare(
+    "INSERT INTO application (id, user_id, job_id, status, sort_order, created_at, updated_at) SELECT 'purged-1', id, ?, 'saved', 1, 0, 0 FROM user WHERE role = 'admin'",
+  )
+    .bind(listed.id)
+    .run();
+  await page.goto("/admin");
+  const jobicy = page.getByRole("region", { name: "Jobicy" });
+  await jobicy.getByRole("button", { name: fill(ingest.purge) }).press("Enter");
+  const name = jobicy.getByLabel(fill(ingest.purgeType));
+  await expect(name).toBeFocused();
+  await expectAccessible(page);
+  await expectNothingCutOff(page);
+  await expectBigTargets(page.getByRole("main"));
+  await name.fill("Remote OK");
+  await name.press("Enter");
+  await expect(jobicy.getByRole("alert")).toHaveText(errors.wrong_name);
+
+  // As if they had signed in 16 minutes ago.
+  const age = (minutes: number) =>
+    app.DB.prepare(
+      "UPDATE session SET created_at = created_at - ? WHERE user_id = (SELECT id FROM user WHERE role = 'admin')",
+    )
+      .bind(minutes * 60_000)
+      .run();
+  await age(16);
+  await name.fill("Jobicy");
+  await name.press("Enter");
+  await expect(jobicy.getByRole("alert")).toHaveText(errors.sign_in_again);
+  expect(await left()).toBeGreaterThan(0);
+  await age(-16);
+  await name.press("Enter");
+  await expect(
+    jobicy.getByText(ingest.purgeStarted).or(jobicy.getByText(ingest.purging)),
+  ).toBeVisible();
+
+  // The ingest Worker does it, in its own time.
+  await expect.poll(left, { timeout: 30_000 }).toBe(0);
+  await expect(async () => {
+    await page.reload();
+    await expect(jobicy.getByRole("button", { name: fill(ingest.purge) })).toBeVisible({
+      timeout: 1_000,
+    });
+  }).toPass({ timeout: 20_000 });
+  await expect(jobicy.getByRole("switch")).toHaveAttribute("aria-checked", "false");
+  await page.goto(`/jobs?scope=global&q=${encodeURIComponent(listed.title)}`);
+  await expect(page.getByRole("link", { name: /^Jobicy/ })).toHaveCount(0);
+  await page.goto("/apply-next");
+  const saved = page.locator("[data-saved='purged-1']");
+  await expect(saved).toContainText(listed.title);
+  await expect(saved).toContainText(applyNext.external);
+  await expectAccessible(page);
 });
 
 test("a source that waits for a permission has a disabled switch that says why", async ({
