@@ -4,6 +4,7 @@ import { and, eq, exists, sql, type SQL } from "drizzle-orm";
 import { insertIf } from "../insert-capped";
 import { CV_CONTENT_VERSION, type CvContent, type CvLanguage } from "./content";
 import type { CvSkillInput } from "./schemas";
+import { DEFAULT_TEMPLATE_OPTIONS } from "./template-options";
 
 type NewCvValues = {
   id: string;
@@ -21,7 +22,7 @@ export const newCvRow = ({ content, now, ...values }: NewCvValues): typeof cv.$i
   content: JSON.stringify(content),
   contentSchemaVersion: CV_CONTENT_VERSION,
   template: "letter",
-  templateOptions: JSON.stringify({ techLine: true, skillYears: false }),
+  templateOptions: JSON.stringify(DEFAULT_TEMPLATE_OPTIONS),
   clonedFromCvId: null,
   createdAt: now,
   updatedAt: now,

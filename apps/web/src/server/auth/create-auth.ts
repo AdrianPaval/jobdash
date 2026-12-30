@@ -5,6 +5,7 @@ import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { admin, twoFactor } from "better-auth/plugins";
 import { APP_NAME } from "../../brand";
+import { accountCare } from "./account-care";
 import { invites } from "./invites";
 import { logSafely } from "./safe-log";
 import { sessionRules } from "./session-rules";
@@ -30,13 +31,17 @@ export function createAuth({ db, visitor, secret, baseURL, github }: AuthDeps) {
     // A new password ends every session, which may be someone else's.
     emailAndPassword: { enabled: true, revokeSessionsOnPasswordReset: true },
     socialProviders: github ? { github: { ...github, disableImplicitSignUp: true } } : {},
-    account: { updateAccountOnSignIn: false }, // GitHub's keys aren't kept, so there is nothing to renew
+    account: {
+      updateAccountOnSignIn: false, // GitHub's keys aren't kept, so there is nothing to renew
+      // Only the Account page links one. Signing in would bring back the one that was unlinked there.
+      accountLinking: { disableImplicitLinking: true },
+    },
     session: {
       expiresIn: 7 * DAY,
       updateAge: DAY,
       additionalFields: { twoFactorPassed: { type: "boolean", required: false, input: false } },
     },
-    plugins: [sessionRules(), invites(visitor), adminPlugin, twoFactor()],
+    plugins: [sessionRules(), accountCare(), invites(visitor), adminPlugin, twoFactor()],
     // Several of these can create an owner or read a user's data, and none checks the second factor.
     // Our own server code can still call them.
     disabledPaths: [
@@ -44,11 +49,7 @@ export function createAuth({ db, visitor, secret, baseURL, github }: AuthDeps) {
       // Accounts go through core's `purgeUser` only, which also clears what no foreign key reaches.
       "/delete-user",
       "/delete-user/callback",
-      // Opens with the account page (issue 1.12). It would replace the owner's session without a code.
-      "/change-password",
-      // So do these: a GitHub account may join only through an invite until then.
-      "/link-social",
-      "/unlink-account",
+      "/unlink-account", // two at once could take away both ways in, so core does it in one statement
       "/request-password-reset", // the owner makes the links (ADR 0021)
     ],
     user: {

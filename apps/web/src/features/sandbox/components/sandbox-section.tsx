@@ -24,6 +24,7 @@ export function SandboxSection({ persona, sandbox: { deletesOn, isEmpty, isSeede
       <div className="mb-3.5 flex max-w-[65ch] flex-col gap-1 text-pretty">
         <p>{isEmpty ? t("missing") : isSeeded ? t("about", { persona }) : t("aboutOwn")}</p>
         <p>{t("deletesOn", { date })}</p>
+        <p>{t("yours")}</p>
       </div>
       {isEmpty ? <LoadDemoData /> : <ResetSandbox />}
     </section>

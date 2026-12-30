@@ -1,3 +1,4 @@
+export { deleteAccountSchema } from "./account/schemas";
 export {
   applicationIdSchema,
   newOrderSchema,

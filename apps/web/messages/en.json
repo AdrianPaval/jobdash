@@ -8,7 +8,9 @@
     "skill_cap_reached": "A CV can hold up to 80 skills. Remove one to add another.",
     "no_match": "Choose a CV with skills on it first.",
     "not_empty": "There is a CV or a saved job here already, so nothing was loaded.",
-    "reset_limit": "You can reset the sandbox five times a day. Try again tomorrow."
+    "reset_limit": "You can reset the sandbox five times a day. Try again tomorrow.",
+    "last_sign_in_method": "This is your only way to sign in. Add a password first.",
+    "wrong_email": "That isn’t this account’s email."
   },
   "signIn": {
     "signIn": "Sign in",
@@ -55,11 +57,15 @@
     "otherCode": "Enter another code",
     "noAccount": "No account here uses that GitHub profile. To join, you need an invite.",
     "gitHubFailed": "GitHub sign-in didn’t work. Try again, or use your password.",
+    "gitHubNotLinked": "An account here uses that email, but GitHub isn’t linked to it. Sign in with your password, then link GitHub on the Account page.",
+    "passwordAlreadySet": "This account already has a password. Reload the page to change it.",
+    "signInAgain": "Sign in again to do this.",
     "resetTitle": "Choose a new password",
     "resetIntro": "You’ll be signed out everywhere, then you can sign in with the new password.",
     "savePassword": "Save password",
     "badLink": "This link isn’t valid. Each one works once, for an hour. Ask for a new one.",
-    "resetDone": "Your password is changed."
+    "resetDone": "Your password is changed.",
+    "deleted": "Your account and everything in it are deleted."
   },
   "shell": {
     "skipToContent": "Skip to content",
@@ -298,6 +304,45 @@
     "users": "See who joined",
     "display": "Language and theme"
   },
+  "accountSettings": {
+    "signIn": "How you sign in",
+    "passwordOn": "Changing it signs you out everywhere else.",
+    "passwordOff": "You don’t have one: you joined with GitHub. With a password you have a second way in.",
+    "changePassword": "Change password",
+    "addPassword": "Add a password",
+    "currentPassword": "Current password",
+    "wrongPassword": "That isn’t your current password.",
+    "passwordSaved": "Your password is saved.",
+    "gitHubOn": "You can sign in with your GitHub account.",
+    "gitHubOff": "Link the GitHub account that uses the same email as this one, to sign in with it.",
+    "gitHubLast": "You sign in with your GitHub account. To unlink it, add a password first.",
+    "linkGitHub": "Link GitHub",
+    "unlinkGitHub": "Unlink GitHub",
+    "gitHubUnlinked": "GitHub is unlinked.",
+    "gitHubOtherEmail": "That GitHub account doesn’t have this account’s email as its verified main address, so it wasn’t linked.",
+    "gitHubTaken": "That GitHub account is already linked to another account here.",
+    "gitHubFailed": "Linking GitHub didn’t work. Try again.",
+    "twoFactor": "Two-factor authentication",
+    "twoFactorOn": "It’s on: signing in with your password also asks for a code from your authenticator app.",
+    "twoFactorOff": "It’s off. Turn it on to be asked for a code from an authenticator app after your password.",
+    "twoFactorOwner": "It’s on, and the owner can’t turn it off.",
+    "twoFactorNeedsPassword": "It works together with a password. Add one first.",
+    "twoFactorGitHub": "Signing in with GitHub doesn’t ask for this code.",
+    "turnOn": "Turn on",
+    "turnOff": "Turn off",
+    "enterPassword": "Enter your password to start.",
+    "twoFactorIsOn": "Two-factor authentication is on.",
+    "twoFactorIsOff": "Two-factor authentication is off.",
+    "data": "Your data",
+    "exportAbout": "Download everything the app holds about you: your account, CVs, saved jobs and settings. It’s a ZIP of files that other programs can read.",
+    "export": "Download my data",
+    "delete": "Delete account",
+    "deleteAbout": "Your account, CVs, saved jobs and settings are deleted at once, for good. Download your data first if you want to keep it.",
+    "deleteOwner": "The owner’s account can’t be deleted here, because nobody could run the app after that.",
+    "typeEmail": "Type your account’s email to confirm",
+    "deleteConfirm": "Delete for good",
+    "cancel": "Cancel"
+  },
   "admin": {
     "title": "Owner pages",
     "pages": "Owner pages",
@@ -445,6 +490,7 @@
     "resetTitle": "Reset the sandbox?",
     "resetText": "All your CVs and saved jobs are replaced with the demo CV and its best matches of today. This can’t be undone.",
     "resetConfirm": "Reset",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "yours": "Further down you can download your data, or delete the account now."
   }
 }

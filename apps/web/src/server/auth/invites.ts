@@ -56,6 +56,12 @@ async function readTicket(ctx: GenericEndpointContext) {
   return Number(endsAt) > Date.now() ? inviteId : null;
 }
 
+/** We only ask GitHub who someone is, so its keys to their account aren't kept. */
+const withoutKeys = () =>
+  Promise.resolve({
+    data: { accessToken: null, refreshToken: null, idToken: null, scope: null },
+  });
+
 /** The claims made while one request is answered. */
 const claims = new AsyncLocalStorage<(() => Promise<void>)[]>();
 
@@ -162,13 +168,8 @@ export function invites(visitor: Visitor) {
             },
           },
           account: {
-            create: {
-              // We only ask GitHub who someone is, so its keys to their account aren't kept.
-              before: () =>
-                Promise.resolve({
-                  data: { accessToken: null, refreshToken: null, idToken: null, scope: null },
-                }),
-            },
+            create: { before: withoutKeys },
+            update: { before: withoutKeys }, // linking the same account again renews them
           },
         },
       },

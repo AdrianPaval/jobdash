@@ -121,14 +121,12 @@ test("deleting a user leaves no row behind", async () => {
 });
 
 for (const path of [
-  "/change-password",
   "/delete-user",
   "/delete-user/callback",
-  "/link-social",
   "/unlink-account",
   "/request-password-reset",
 ]) {
-  test(`${path} stays closed until the account page exists`, async () => {
+  test(`${path} is closed`, async () => {
     expect((await browser(app).post(path)).status).toBe(404);
   });
 }

@@ -12,7 +12,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function SignInPage({ searchParams }: PageProps<"/sign-in">) {
-  const [{ status }, t, { error }] = await Promise.all([
+  const [{ status }, t, { error, deleted }] = await Promise.all([
     getCurrentSignInState(),
     getTranslations("signIn"),
     searchParams,
@@ -29,6 +29,11 @@ export default async function SignInPage({ searchParams }: PageProps<"/sign-in">
         <SetUpTwoFactor />
       ) : (
         <>
+          {deleted !== undefined && (
+            <p role="status" className="mb-4 font-semibold">
+              {t("deleted")}
+            </p>
+          )}
           <SignInForm />
           {getGitHub() && <GitHubButton from="/sign-in" error={error} />}
         </>

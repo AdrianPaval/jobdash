@@ -42,7 +42,8 @@ The owner sees their own data only, like everyone else. Nobody reads another use
 | AI features (own data) | ✓ within caps | ✓ within caps | ✓ within the global cap |
 | Personal AI provider override | ✓ | ✓ | ✓ |
 | **Data sources** page (read-only: sources, attribution, last run status and counts) | ✓ | ✓ | ✓ |
-| Account: change password, link/unlink GitHub, export data, delete account, optional 2FA | ✓ | ✓ | ✓ (2FA required) |
+| Account: change password, export data, 2FA | ✓ (2FA optional) | ✓ (2FA optional) | ✓ (2FA required) |
+| Account: link/unlink GitHub, delete account (2026-12-30) | ✓ | ✓ | |
 | Unmapped-term review queue | | | ✓ |
 | Sources: enable/disable, purge source | | | ✓ |
 | Company list | | | ✓ |
@@ -80,7 +81,7 @@ The `ai_usage` ledger checks every limit **before** a call, as a reservation (00
 
 - **Page level (UX only).** One layout per route group: `(app)` requires a session; `(admin)` requires `admin` **with a passed 2FA**. A failed check redirects to sign-in. Admin routes answer **404, not 403**, to anyone else, signed-out visitors included, because a redirect would show that the address exists. Only an owner who still has to set up 2FA is redirected (2026-12-27). Next builds a page, its title and its layout side by side, so each of the three checks: the layout alone would let the text or the title travel along with the 404. The 404 hides the page's content, not that the address exists: status, title and visible text are the same as for a missing address, but the raw HTML names the `(admin)` route group, and a request with an `RSC` header gets a redirect where a missing address gets a 404. Only middleware could even that out, and the repo is public, so we accept it. Layouts don't run on Server Function calls, so this layer never protects a mutation.
 - **Data level (authoritative).** Every Server Function and every data-access-layer entry point checks the session again, then the capability, from **one static map in code** (role → capabilities, built with `createAccessControl`), e.g. `can(session, "invite:create")`. A banned, deleted or expired session fails here. User-owned queries are always scoped to the session's user ID (0018).
-- **Fresh session** (signed in within the last 15 minutes) is additionally required for destructive owner actions: purge source, delete user, change budgets and caps, and create a reset link, which opens someone's account (2026-12-28).
+- **Fresh session** (signed in within the last 15 minutes) is additionally required for destructive owner actions: purge source, delete user, change budgets and caps, and create a reset link, which opens someone's account (2026-12-28). Users need one too, for what ends their own account or changes its ways in: deleting it, linking or unlinking GitHub, and adding a first password (2026-12-30).
 
 ### Sessions and owner security
 
@@ -123,7 +124,14 @@ The `ai_usage` ledger checks every limit **before** a call, as a reservation (00
 
 ### Account self-service
 
-- Every user can change their password (current password required), link or unlink GitHub (at least one sign-in method must remain), export their data (0018) and delete their account (0006).
+- Every user can change their password (current password required) and export their data (0018). Everyone but the owner can also link or unlink GitHub (at least one sign-in method must remain) and delete their account (0006).
+- **As built** (2026-12-30, [#16](https://github.com/AdrianPaval/jobdash/issues/16)):
+  - Changing the password ends every other session. Better Auth's own way of doing that also replaces the current one, which would sign the owner out for lack of a code, so we end the others ourselves.
+  - Whoever joined with GitHub can add a password. As there is no old one to ask for, it needs a sign-in from the last 15 minutes. So do linking and unlinking GitHub, and deleting the account.
+  - Only a GitHub account with this account's email, verified, can be linked, and only from the Account page: signing in never links one, or an unlinked account would come back. The owner can't link one.
+  - Unlinking is one statement in core that also checks for a password. Better Auth reads first and deletes later, so two requests at once could remove both ways in.
+  - 2FA needs a password, and GitHub sign-in doesn't ask for the code. The page says so.
+  - Deleting asks for the account's email. The owner can't delete their own account: nobody could run the app after that.
 - **Email can't be changed**, by the user or the owner: a new address can't be verified, and email-bound invites and GitHub linking rely on it. The workaround is a new invite.
 - **Lost password:** there's no self-serve reset. The owner generates a **one-time reset link** (Better Auth verification token, 1-hour expiry) from the user list and passes it on like an invite: `/reset-password#<token>`. A newer link replaces an older one, and a new password ends every session (2026-12-28). The owner never sets or sees the password.
 

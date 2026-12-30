@@ -8,7 +8,9 @@
     "skill_cap_reached": "Un CV può contenere fino a 80 competenze. Rimuovine una per aggiungerne un’altra.",
     "no_match": "Prima scegli un CV con delle competenze.",
     "not_empty": "Qui c’è già un CV o un annuncio salvato, quindi non è stato caricato nulla.",
-    "reset_limit": "Puoi reimpostare la sandbox cinque volte al giorno. Riprova domani."
+    "reset_limit": "Puoi reimpostare la sandbox cinque volte al giorno. Riprova domani.",
+    "last_sign_in_method": "È il tuo unico modo di accedere. Aggiungi prima una password.",
+    "wrong_email": "Non è l’email di questo account."
   },
   "signIn": {
     "signIn": "Accedi",
@@ -55,11 +57,15 @@
     "otherCode": "Inserisci un altro codice",
     "noAccount": "Nessun account usa quel profilo GitHub. Per entrare ti serve un invito.",
     "gitHubFailed": "L’accesso con GitHub non è riuscito. Riprova, oppure usa la password.",
+    "gitHubNotLinked": "Un account usa già questa email, ma GitHub non è collegato. Accedi con la password, poi collega GitHub dalla pagina Account.",
+    "passwordAlreadySet": "Questo account ha già una password. Ricarica la pagina per cambiarla.",
+    "signInAgain": "Accedi di nuovo per farlo.",
     "resetTitle": "Scegli una nuova password",
     "resetIntro": "Verrai disconnesso ovunque, poi potrai accedere con la nuova password.",
     "savePassword": "Salva password",
     "badLink": "Questo link non è valido. Ognuno funziona una volta, per un’ora. Chiedine uno nuovo.",
-    "resetDone": "La password è stata cambiata."
+    "resetDone": "La password è stata cambiata.",
+    "deleted": "Il tuo account e tutto il suo contenuto sono stati eliminati."
   },
   "shell": {
     "skipToContent": "Vai al contenuto",
@@ -298,6 +304,45 @@
     "users": "Vedi chi si è iscritto",
     "display": "Lingua e tema"
   },
+  "accountSettings": {
+    "signIn": "Come accedi",
+    "passwordOn": "Se la cambi, verrai disconnesso ovunque tranne qui.",
+    "passwordOff": "Non ne hai una: sei entrato con GitHub. Con una password hai un secondo modo di accedere.",
+    "changePassword": "Cambia password",
+    "addPassword": "Aggiungi una password",
+    "currentPassword": "Password attuale",
+    "wrongPassword": "Non è la tua password attuale.",
+    "passwordSaved": "La password è stata salvata.",
+    "gitHubOn": "Puoi accedere con il tuo account GitHub.",
+    "gitHubOff": "Collega l’account GitHub che usa la stessa email di questo, per accedere anche così.",
+    "gitHubLast": "Accedi con il tuo account GitHub. Per scollegarlo, aggiungi prima una password.",
+    "linkGitHub": "Collega GitHub",
+    "unlinkGitHub": "Scollega GitHub",
+    "gitHubUnlinked": "GitHub è stato scollegato.",
+    "gitHubOtherEmail": "Quell’account GitHub non ha l’email di questo account come indirizzo principale verificato, quindi non è stato collegato.",
+    "gitHubTaken": "Quell’account GitHub è già collegato a un altro account qui.",
+    "gitHubFailed": "Il collegamento con GitHub non è riuscito. Riprova.",
+    "twoFactor": "Autenticazione a due fattori",
+    "twoFactorOn": "È attiva: quando accedi con la password ti viene chiesto anche un codice della tua app di autenticazione.",
+    "twoFactorOff": "Non è attiva. Attivala per ricevere, dopo la password, la richiesta di un codice di un’app di autenticazione.",
+    "twoFactorOwner": "È attiva, e il proprietario non può disattivarla.",
+    "twoFactorNeedsPassword": "Funziona insieme a una password. Aggiungine prima una.",
+    "twoFactorGitHub": "Se accedi con GitHub, questo codice non viene chiesto.",
+    "turnOn": "Attiva",
+    "turnOff": "Disattiva",
+    "enterPassword": "Inserisci la password per iniziare.",
+    "twoFactorIsOn": "L’autenticazione a due fattori è attiva.",
+    "twoFactorIsOff": "L’autenticazione a due fattori è disattivata.",
+    "data": "I tuoi dati",
+    "exportAbout": "Scarica tutto ciò che l’app conserva su di te: account, CV, annunci salvati e impostazioni. È uno ZIP di file leggibili anche da altri programmi.",
+    "export": "Scarica i miei dati",
+    "delete": "Elimina account",
+    "deleteAbout": "Account, CV, annunci salvati e impostazioni vengono eliminati subito e per sempre. Se vuoi conservare i tuoi dati, scaricali prima.",
+    "deleteOwner": "L’account del proprietario non si può eliminare qui, perché poi nessuno potrebbe gestire l’app.",
+    "typeEmail": "Scrivi l’email del tuo account per confermare",
+    "deleteConfirm": "Elimina per sempre",
+    "cancel": "Annulla"
+  },
   "admin": {
     "title": "Pagine del proprietario",
     "pages": "Pagine del proprietario",
@@ -445,6 +490,7 @@
     "resetTitle": "Reimpostare la sandbox?",
     "resetText": "Tutti i tuoi CV e gli annunci salvati saranno sostituiti dal CV dimostrativo e dalle sue migliori corrispondenze di oggi. L’operazione non si può annullare.",
     "resetConfirm": "Reimposta",
-    "cancel": "Annulla"
+    "cancel": "Annulla",
+    "yours": "Più in basso puoi scaricare i tuoi dati o eliminare subito l’account."
   }
 }

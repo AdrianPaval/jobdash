@@ -14,7 +14,7 @@ export { createCore, type Core, type Deps } from "./create-core";
 export type { Cv, CvSkill, CvSummary } from "./cv/index";
 export { CV_LIMITS, type CvLimits } from "./cv/limits";
 export type { UserFacades } from "./facades";
-export type { Scope } from "./account/index";
+export type { Scope, SignInMethods } from "./account/index";
 export type { Health } from "./health/index";
 export { randomIds, type Ids } from "./ids";
 export {

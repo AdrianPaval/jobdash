@@ -1,12 +1,14 @@
-import type { Role } from "@jobdash/core";
+import type { Role, SignInMethods } from "@jobdash/core";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { LanguageControl } from "@/features/display/components/language-control";
 import { ThemeControl } from "@/features/display/components/theme-control";
 import type { Theme } from "@/features/display/options";
 import { SignOutButton } from "@/features/sign-in/components/sign-out-button";
-import { buttonClass } from "@/ui/button";
+import { buttonClass, ButtonLink } from "@/ui/button";
 import { SECTION_HEADING } from "@/ui/section-heading";
+import { DeleteAccount } from "./delete-account";
+import { SignInSettings } from "./sign-in-settings";
 
 const SHEET = "max-w-[720px] rounded-sheet border border-line bg-sheet px-4 py-4 md:px-5";
 const ABOUT = { admin: "aboutAdmin", member: "aboutMember", user: "aboutUser" } as const;
@@ -52,6 +54,47 @@ export function OwnerInvites({ active }: { active: number }) {
         >
           {t("users")}
         </Link>
+      </div>
+    </section>
+  );
+}
+
+/** How this user signs in. */
+export function SignInSection(props: {
+  methods: SignInMethods;
+  isOwner: boolean;
+  canLinkGitHub: boolean;
+  error?: string | undefined;
+}) {
+  const t = useTranslations("accountSettings");
+  const headingId = "sign-in-settings";
+  return (
+    <section aria-labelledby={headingId} className={SHEET}>
+      <h2 id={headingId} tabIndex={-1} className={`${SECTION_HEADING} mb-3`}>
+        {t("signIn")}
+      </h2>
+      <SignInSettings {...props} headingId={headingId} />
+    </section>
+  );
+}
+
+/** What the app holds about this user: a copy of it, and its end. The owner's account has no end. */
+export function YourData({ isOwner }: { isOwner: boolean }) {
+  const t = useTranslations("accountSettings");
+  return (
+    <section aria-labelledby="your-data" className={SHEET}>
+      <h2 id="your-data" className={`${SECTION_HEADING} mb-2`}>
+        {t("data")}
+      </h2>
+      <p className="mb-3.5 max-w-[65ch] text-pretty">{t("exportAbout")}</p>
+      {/* No `download`: after the session's end that would save the sign-in page as a file. */}
+      <ButtonLink href="/api/account/export">{t("export")}</ButtonLink>
+      <div className="mt-4 border-t border-line-soft pt-3.5">
+        <h3 className="font-semibold">{t("delete")}</h3>
+        <p className={`max-w-[65ch] text-pretty text-mute ${isOwner ? "" : "mb-2.5"}`}>
+          {t(isOwner ? "deleteOwner" : "deleteAbout")}
+        </p>
+        {!isOwner && <DeleteAccount />}
       </div>
     </section>
   );

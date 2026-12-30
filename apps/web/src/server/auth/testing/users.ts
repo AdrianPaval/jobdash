@@ -38,15 +38,10 @@ export const signUp = (visitor: Browser, email: string, more: object = {}) =>
   visitor.post("/sign-up/email", { name: "", email, password: PASSWORD, ...more });
 
 /** Goes to GitHub and back, and returns where the browser lands. */
-export async function signInWithGitHub(visitor: Browser, email: string) {
+async function visitGitHub(visitor: Browser, email: string, path: string, body: object) {
   network.use(...fakeGitHub(email));
   try {
-    const start = await visitor.post("/sign-in/social", {
-      provider: "github",
-      callbackURL: "/in",
-      errorCallbackURL: "/refused",
-      requestSignUp: true,
-    });
+    const start = await visitor.post(path, { provider: "github", ...body });
     const { url } = JSON.parse(start.text) as { url: string };
     const state = new URL(url).searchParams.get("state") ?? "";
     return await visitor.get(`/callback/github?code=test&state=${encodeURIComponent(state)}`);
@@ -54,6 +49,17 @@ export async function signInWithGitHub(visitor: Browser, email: string) {
     network.resetHandlers();
   }
 }
+
+export const signInWithGitHub = (visitor: Browser, email: string) =>
+  visitGitHub(visitor, email, "/sign-in/social", {
+    ...{ callbackURL: "/in", errorCallbackURL: "/refused", requestSignUp: true },
+  });
+
+/** As the Account page does it. */
+export const linkGitHub = (visitor: Browser, email: string) =>
+  visitGitHub(visitor, email, "/link-social", {
+    ...{ callbackURL: "/account", errorCallbackURL: "/account" },
+  });
 
 /** Signs in with the password and sets up 2FA. */
 export async function enrol(visitor: Browser, email: string) {

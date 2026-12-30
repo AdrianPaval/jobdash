@@ -15,7 +15,10 @@ export type ErrorReason =
   | "badPassword"
   | "badLink"
   | "noAccount"
-  | "gitHubFailed";
+  | "gitHubFailed"
+  | "gitHubNotLinked"
+  | "passwordAlreadySet"
+  | "signInAgain";
 
 /** The reason a request failed. `refused` is what a 400 or 401 means on this form. */
 export function errorReason({ status }: { status: number }, refused: ErrorReason): ErrorReason {
@@ -23,7 +26,7 @@ export function errorReason({ status }: { status: number }, refused: ErrorReason
   return status === 400 || status === 401 ? refused : "failed";
 }
 
-/** What Better Auth and our invite rules call a refusal, on the sign-up form and on the way back from GitHub. */
+/** What Better Auth and our own rules call a refusal, in an answer or on the way back from GitHub. */
 const REASONS = new Map<unknown, ErrorReason>([
   ["INVITE_REQUIRED", "invalidInvite"], // the ticket ran out
   ["INVITE_INVALID", "invalidInvite"],
@@ -34,5 +37,13 @@ const REASONS = new Map<unknown, ErrorReason>([
   ["PASSWORD_TOO_LONG", "badPassword"],
   ["INVALID_TOKEN", "badLink"],
   ["signup_disabled", "noAccount"],
+  ["PASSWORD_ALREADY_SET", "passwordAlreadySet"],
+  ["SIGN_IN_AGAIN", "signInAgain"],
 ]);
 export const reasonOfCode = (code: unknown) => REASONS.get(code);
+
+/** The reason a form for someone signed in failed. There, a 401 means that the session has ended. */
+export function signedInReason(error: { status: number }): ErrorReason {
+  if (error.status === 401) return "signInAgain";
+  return reasonOfCode("code" in error && error.code) ?? errorReason(error, "wrongPassword");
+}

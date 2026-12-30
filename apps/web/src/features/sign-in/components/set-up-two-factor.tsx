@@ -4,14 +4,26 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Checkbox } from "@/ui/checkbox";
 import { focusOnArrival, SECTION_HEADING } from "@/ui/section-heading";
-import { authClient, errorReason } from "./auth-client";
+import { authClient, errorReason, signedInReason } from "./auth-client";
 import { AuthForm, field } from "./auth-form";
 import { CodeField, PasswordField } from "./fields";
 import { QrCode } from "./qr-code";
 
 type Enrolment = { totpURI: string; backupCodes: string[] };
 
-export function SetUpTwoFactor() {
+type Props = {
+  /** What stands above the password. Left out for the owner, who must do this to get in. */
+  intro?: string;
+  wrongPassword?: string;
+  onDone?: () => void;
+};
+
+const enter = () => {
+  window.location.assign("/jobs");
+};
+
+/** Turns on the second step at sign-in: the password, the key and backup codes, then a first code. */
+export function SetUpTwoFactor({ intro, wrongPassword, onDone = enter }: Props) {
   const t = useTranslations("signIn");
   const [enrolment, setEnrolment] = useState<Enrolment>();
 
@@ -20,17 +32,17 @@ export function SetUpTwoFactor() {
       <AuthForm
         key="password"
         submitLabel={t("continue")}
-        errorText={t}
+        errorText={(reason) => (reason === "wrongPassword" && wrongPassword) || t(reason)}
         onSubmit={async (fields) => {
           const { data, error } = await authClient.twoFactor.enable({
             password: field(fields, "password"),
           });
-          if (error) return errorReason(error, "wrongPassword");
+          if (error) return signedInReason(error);
           if (!("totpURI" in data)) return "failed";
           setEnrolment(data);
         }}
       >
-        <p className="text-mute">{t("setUpIntro")}</p>
+        <p className="text-mute">{intro ?? t("setUpIntro")}</p>
         <PasswordField />
       </AuthForm>
     );
@@ -45,7 +57,7 @@ export function SetUpTwoFactor() {
       onSubmit={async (fields) => {
         const { error } = await authClient.twoFactor.verifyTotp({ code: field(fields, "code") });
         if (error) return errorReason(error, "wrongCode");
-        window.location.assign("/jobs");
+        onDone();
       }}
     >
       <section>
