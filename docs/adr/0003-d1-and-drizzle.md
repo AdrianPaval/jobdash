@@ -1,6 +1,6 @@
 # 0003. D1 + Drizzle, in the EU, with Time Travel as the only backup
 
-- Status: Accepted
+- Status: Accepted (production moved to the EU jurisdiction, 2026-12-30)
 - Date: 2026-12-23
 
 ## Context
@@ -9,7 +9,9 @@ The app needs a relational store for postings, skills, users, CVs and applicatio
 
 ## Decision
 
-- **D1** as the only database, created with the **`weur` location hint** (preview and production).
+- **D1** as the only database. **Production** is in the **EU jurisdiction**, which keeps the database and its replicas in the EU. **Preview** has only the `weur` location hint, and holds only made-up data.
+  - Until 2026-12-30 production had the hint too. A hint is a wish: the database answered from London, outside the EU. A jurisdiction can only be given to a new database, so the data was moved into one with `scripts/move-database.ts`. `wrangler d1 info <name> --json` shows it.
+  - The move reads rows with queries, because D1 can't export a database that has a virtual table (`job_fts`). The search index is built again from the jobs.
 - **Drizzle ORM**, exact-pinned versions. Migrations: `drizzle-kit generate` → `wrangler d1 migrations apply` (`migrations_dir`/`migrations_pattern` set to Drizzle's layout).
 - Bulk writes are chunked to stay under 100 bound parameters per statement and grouped in `db.batch()`.
 - Insights use precomputed snapshot tables written by the daily ingestion, not heavy ad-hoc queries.
