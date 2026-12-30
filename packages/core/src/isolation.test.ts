@@ -228,6 +228,10 @@ const CASES: IsolationMap<UserFacades> = {
       list: ownerOnly(({ invites }) => invites.list()),
       revoke: ownerOnly(({ invites }, { inviteId }) => invites.revoke({ id: inviteId })),
     },
+    sources: {
+      list: ownerOnly(({ sources }) => sources.list()),
+      setEnabled: ownerOnly(({ sources }) => sources.setEnabled({ key: "jobicy", isOn: false })),
+    },
     users: {
       list: ownerOnly(({ users }) => users.list()),
       ban: ownerOnly(({ users }, { userId }) => users.ban({ id: userId })),
@@ -303,13 +307,6 @@ const CASES: IsolationMap<UserFacades> = {
       const forGuest = await world.core.as(guest).sources.list();
       expect(forGuest).toMatchObject({ ok: true });
       expect(forGuest).toEqual(await world.core.as(member).sources.list());
-    },
-    runs: async (world) => {
-      await runSource(world, newSource(), [makePosting()]);
-      for (const role of ["user", "member"] as const) {
-        const answer = await world.core.as(await makeActor(world, role)).sources.runs();
-        expect(answer).toEqual({ ok: false, error: { code: "not_found" } });
-      }
     },
   },
 };

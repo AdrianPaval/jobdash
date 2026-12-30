@@ -1,4 +1,4 @@
-import { eligibleCountriesIn } from "@jobdash/core";
+import { eligibleCountriesIn, requestsPerDay } from "@jobdash/core";
 import { z } from "zod";
 import type { Adapter } from "../adapter";
 import { readItems, type Mapped } from "../read-items";
@@ -75,7 +75,7 @@ const isNotice = (item: unknown) =>
 
 export const remoteok: Adapter = {
   key: "remoteok",
-  limits: { requestsPerDay: 10, minutesBetweenRuns: 60 },
+  limits: { requestsPerDay: requestsPerDay("remoteok"), minutesBetweenRuns: 60 },
   async fetchPage(_cursor, http) {
     const answer = z.array(z.unknown()).safeParse(await http.getJson(FEED));
     if (!answer.success) throw new Error("unexpected_answer");

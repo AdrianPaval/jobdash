@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { NextIntlClientProvider } from "next-intl";
 import { getMessages, getTranslations } from "next-intl/server";
-import { RunsBySource } from "@/features/ingest/components/source-runs";
+import { ManagedSourceList } from "@/features/ingest/components/managed-sources";
 import { StartRun } from "@/features/ingest/components/start-run";
 import { PageHeader } from "@/features/shell/components/page-header";
 import { requireOwner } from "@/server/auth/get-auth";
@@ -19,8 +19,8 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function AdminPage() {
   await requireOwner();
   const actor = await getActor();
-  const runs = actor && (await getCore().as(actor).sources.runs());
-  if (!runs?.ok) notFound();
+  const sources = actor && (await getCore().as(actor).admin.sources.list());
+  if (!sources?.ok) notFound();
   const t = await getTranslations("admin");
   const { errors, ingest } = await getMessages();
   return (
@@ -29,8 +29,8 @@ export default async function AdminPage() {
       {/* Here and not in the root layout, which sends its texts to every visitor. */}
       <NextIntlClientProvider messages={{ errors, ingest }}>
         <StartRun />
+        <ManagedSourceList sources={sources.value} />
       </NextIntlClientProvider>
-      <RunsBySource sources={runs.value} />
     </>
   );
 }

@@ -1,3 +1,4 @@
+import { requestsPerDay } from "@jobdash/core";
 import { z } from "zod";
 import type { Adapter } from "../adapter";
 import { readItems, type Mapped } from "../read-items";
@@ -88,8 +89,7 @@ function mapItem(raw: unknown): Mapped {
 
 export const iprogrammatori: Adapter = {
   key: "iprogrammatori",
-  // One request a day, whoever starts the run (ADR 0019), and three more tries if it fails.
-  limits: { requestsPerDay: 4, minutesBetweenRuns: 20 * 60 },
+  limits: { requestsPerDay: requestsPerDay("iprogrammatori"), minutesBetweenRuns: 20 * 60 },
   async fetchPage(_cursor, http) {
     const items = xmlItems(await http.getXml(FEED), { root: "iprogrammatori", item: "job" });
     // It is never without jobs.

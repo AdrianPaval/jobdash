@@ -9,6 +9,7 @@ import { createJobs } from "./jobs/index";
 import { createSandbox } from "./sandbox/index";
 import { createSkills } from "./skills/index";
 import { createSources } from "./sources/index";
+import { createSourceAdmin } from "./sources/manage";
 import { createUsers } from "./users/index";
 
 /**
@@ -24,6 +25,7 @@ export function createFacades(deps: Deps, actor: Actor) {
     /** The owner's pages. To anyone else, each method answers "not found". */
     admin: {
       invites: createInvites(deps, actor),
+      sources: createSourceAdmin(deps, actor),
       users: createUsers(deps, actor),
     },
     applications: createApplications(deps, actor, activeProfile),
