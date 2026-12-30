@@ -81,7 +81,7 @@
     "dark": "Scuro",
     "signOut": "Esci",
     "signOutFailed": "Uscita non riuscita. Riprova.",
-    "signedInAs": "Accesso effettuato come {name}",
+    "signedInAs": "Accesso effettuato come {email}",
     "demoData": "Dati dimostrativi: annunci di esempio, non reali",
     "chooseCv": "Scegli un CV",
     "cvNotChanged": "Il CV attivo non è cambiato. Riprova.",
@@ -286,6 +286,18 @@
       "none": "Nessuna competenza “{query}”. Le competenze vengono da un elenco fisso, così possono essere confrontate con gli annunci."
     }
   },
+  "account": {
+    "signedInAs": "Accesso effettuato come",
+    "aboutAdmin": "Gestisci questa app: inviti le persone, gestisci gli utenti e avvii le esecuzioni.",
+    "aboutMember": "Hai un account completo, con i tuoi CV e i tuoi annunci salvati.",
+    "aboutUser": "Hai un account dimostrativo, con una sandbox per provare l’app.",
+    "invites": "Inviti",
+    "active": "{count, plural, =0 {Nessun invito è attivo in questo momento.} one {# invito è attivo in questo momento.} other {# inviti sono attivi in questo momento.}}",
+    "once": "Il link di un invito si vede solo quando lo crei. Se lo perdi non si può rileggere: revoca quell’invito e creane uno nuovo.",
+    "open": "Crea o vedi gli inviti",
+    "users": "Vedi chi si è iscritto",
+    "display": "Lingua e tema"
+  },
   "admin": {
     "title": "Pagine del proprietario",
     "pages": "Pagine del proprietario",
@@ -297,7 +309,8 @@
     "copyFailed": "La copia non è riuscita. Seleziona il testo e copialo.",
     "role": {
       "user": "Ospite",
-      "member": "Membro"
+      "member": "Membro",
+      "admin": "Proprietario"
     },
     "language": {
       "en": "Inglese",

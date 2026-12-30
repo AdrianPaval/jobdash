@@ -33,9 +33,6 @@ const SOURCES: Item = { name: "sources", icon: Database, href: "/sources" };
 const ACCOUNT: Item = { name: "account", icon: CircleUser, href: "/account" };
 const MORE: Item = { name: "more", icon: Ellipsis, href: "/more" };
 
-/** Only guests have something on the Account page until issue 1.12. */
-const account = (showsAccount: boolean) => (showsAccount ? [ACCOUNT] : []);
-
 function useIsCurrent() {
   const path = usePathname();
   return (href: string) => path === href || path.startsWith(`${href}/`);
@@ -64,47 +61,61 @@ function Count({ waiting, className }: { waiting: number; className: string }) {
 const RAIL_ITEM =
   "flex w-full items-center gap-[11px] rounded-control px-2.5 py-[9px] text-left leading-tight font-semibold max-xl:justify-center max-xl:p-[11px]";
 
-/** The rail's pages. Between 768 and 1279px only the icons show, with the names in tooltips. */
-export function RailItems({ waiting, showsAccount }: { waiting: number; showsAccount: boolean }) {
+/** One page on the rail. Between 768 and 1279px only its icon shows, with the name in a tooltip. */
+function RailItem({
+  item: { name, icon: Icon, href },
+  waiting = 0,
+}: {
+  item: Item;
+  waiting?: number;
+}) {
   const t = useTranslations("shell");
   const nameOf = useNameOf(waiting);
   const isCurrent = useIsCurrent();
+  if (!href)
+    return (
+      <Tooltip text={`${t(name)} · ${t("later")}`} className="xl:hidden">
+        <LaterItem name={t(name)} later={t("later")} icon={Icon} onRail />
+      </Tooltip>
+    );
+  return (
+    <Tooltip text={nameOf(name)} className="xl:hidden">
+      <Link
+        href={href}
+        aria-current={isCurrent(href) ? "page" : undefined}
+        className={`${RAIL_ITEM} relative hover:bg-on-rail/6 aria-[current=page]:bg-rail-raised aria-[current=page]:text-on-rail`}
+      >
+        <Icon aria-hidden size={18} className="flex-none" />
+        <span aria-hidden className="max-xl:hidden">
+          {t(name)}
+        </span>
+        <span className="sr-only">{nameOf(name)}</span>
+        {name === "applyNext" && (
+          <Count
+            waiting={waiting}
+            className="ml-auto max-xl:absolute max-xl:top-0.5 max-xl:left-[22px]"
+          />
+        )}
+      </Link>
+    </Tooltip>
+  );
+}
+
+/** The rail's pages, except Account. */
+export function RailItems({ waiting }: { waiting: number }) {
   return (
     <ul className="flex flex-col gap-0.5">
-      {[SEARCH, APPLY_NEXT, APPLICATIONS, INSIGHTS, CVS, SOURCES, ...account(showsAccount)].map(
-        ({ name, icon: Icon, href }) => (
-          <li key={name}>
-            {href ? (
-              <Tooltip text={nameOf(name)} className="xl:hidden">
-                <Link
-                  href={href}
-                  aria-current={isCurrent(href) ? "page" : undefined}
-                  className={`${RAIL_ITEM} relative hover:bg-on-rail/6 aria-[current=page]:bg-rail-raised aria-[current=page]:text-on-rail`}
-                >
-                  <Icon aria-hidden size={18} className="flex-none" />
-                  <span aria-hidden className="max-xl:hidden">
-                    {t(name)}
-                  </span>
-                  <span className="sr-only">{nameOf(name)}</span>
-                  {name === "applyNext" && (
-                    <Count
-                      waiting={waiting}
-                      className="ml-auto max-xl:absolute max-xl:top-0.5 max-xl:left-[22px]"
-                    />
-                  )}
-                </Link>
-              </Tooltip>
-            ) : (
-              <Tooltip text={`${t(name)} · ${t("later")}`} className="xl:hidden">
-                <LaterItem name={t(name)} later={t("later")} icon={Icon} onRail />
-              </Tooltip>
-            )}
-          </li>
-        ),
-      )}
+      {[SEARCH, APPLY_NEXT, APPLICATIONS, INSIGHTS, CVS, SOURCES].map((item) => (
+        <li key={item.name}>
+          <RailItem item={item} waiting={waiting} />
+        </li>
+      ))}
     </ul>
   );
 }
+
+/** Account stands apart, at the foot of the rail. */
+export const RailAccount = () => <RailItem item={ACCOUNT} />;
 
 type LaterItemProps = { name: string; later: string; icon: LucideIcon; onRail?: boolean };
 
@@ -127,27 +138,25 @@ function LaterItem({ name, later, icon: Icon, onRail, ...fromTooltip }: LaterIte
 }
 
 /** What the phone's tab bar has no room for. */
-export function MoreItems({ showsAccount }: { showsAccount: boolean }) {
+export function MoreItems() {
   const t = useTranslations("shell");
   return (
     <ul className="divide-y divide-line-soft rounded-sheet border border-line bg-sheet">
-      {[...account(showsAccount), SOURCES, APPLICATIONS, INSIGHTS].map(
-        ({ name, icon: Icon, href }) => (
-          <li key={name}>
-            {href ? (
-              <Link
-                href={href}
-                className="flex items-center gap-[11px] px-4 py-3 font-semibold hover:bg-hover focus-visible:-outline-offset-2"
-              >
-                <Icon aria-hidden size={18} className="flex-none" />
-                {t(name)}
-              </Link>
-            ) : (
-              <LaterItem name={t(name)} later={t("later")} icon={Icon} />
-            )}
-          </li>
-        ),
-      )}
+      {[ACCOUNT, SOURCES, APPLICATIONS, INSIGHTS].map(({ name, icon: Icon, href }) => (
+        <li key={name}>
+          {href ? (
+            <Link
+              href={href}
+              className="flex items-center gap-[11px] px-4 py-3 font-semibold hover:bg-hover focus-visible:-outline-offset-2"
+            >
+              <Icon aria-hidden size={18} className="flex-none" />
+              {t(name)}
+            </Link>
+          ) : (
+            <LaterItem name={t(name)} later={t("later")} icon={Icon} />
+          )}
+        </li>
+      ))}
     </ul>
   );
 }

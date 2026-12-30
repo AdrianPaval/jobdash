@@ -143,19 +143,3 @@ test("a guest changes the demo CV, sees the match change, and resets the sandbox
   await page.getByRole("link", { name: CV_NAME }).click();
   await expect(remove).toBeVisible();
 });
-
-test("the Account page is for guests only, and on a phone it is under More", async ({
-  page,
-  messages: t,
-  signInAs,
-}) => {
-  await page.setViewportSize({ width: 390, height: 800 });
-  await signInAs("user");
-  await page.goto("/more");
-  await page.locator("main").getByRole("link", { name: t.shell.account }).click();
-  await expect(page.getByRole("heading", { level: 1, name: t.shell.account })).toBeVisible();
-  await signInAs("member");
-  expect((await page.goto("/account"))?.status()).toBe(404);
-  await page.goto("/more");
-  await expect(page.getByRole("link", { name: t.shell.account })).toHaveCount(0);
-});

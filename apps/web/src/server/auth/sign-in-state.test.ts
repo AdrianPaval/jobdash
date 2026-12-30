@@ -44,7 +44,7 @@ test("a guest and a member are signed in with their password alone", async () =>
     await signIn(visitor, `${role}@example.com`);
     expect(await stateOf(visitor)).toEqual({
       status: "signed-in",
-      user: { id, name: "Test", role },
+      user: { id, email: `${role}@example.com`, role },
       actor: { userId: id, role, twoFactorPassed: false, signedInAt: expect.any(Date) as Date },
     });
   }
@@ -58,7 +58,7 @@ test("the owner must set up 2FA before being signed in", async () => {
   await enrol(owner, OWNER);
   expect(await stateOf(owner)).toEqual({
     status: "signed-in",
-    user: { id, name: "Test", role: "admin" },
+    user: { id, email: OWNER, role: "admin" },
     actor: {
       userId: id,
       role: "admin",

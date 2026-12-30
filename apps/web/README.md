@@ -7,4 +7,4 @@ The Next.js app, built with OpenNext. Routes stay thin and read data through `@j
 - `GET /api/health` reads the database and the file store.
 - `POST /api/display` saves the language or the theme in a cookie.
 - `/invite#<code>`, `/sign-up` and `/reset-password#<token>` are open to visitors. What follows the `#` never reaches a server.
-- `/admin` has the owner's button that starts an ingest run, `/admin/invites` the invites and `/admin/users` everyone who joined.
+- `/admin` has the owner's button that starts an ingest run, `/admin/invites` the invites and `/admin/users` everyone who joined. `/account` links the owner to the invites and the users.

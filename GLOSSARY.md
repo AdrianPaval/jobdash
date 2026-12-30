@@ -124,7 +124,7 @@ Columns: **Term** · **Definition** · **Code** (table, column or type) · **IT 
 
 | Term | Definition | Code | IT UI label | Avoid |
 |---|---|---|---|---|
-| Owner | The app's single admin: the portfolio author. | `user.role = 'admin'` | | admin (in UI), superuser |
+| Owner | The app's single admin: the portfolio author. | `user.role = 'admin'` | Proprietario | admin (in UI), superuser |
 | Guest | An invited recruiter or interviewer. Has every non-admin feature on their own data, within guest AI caps. ADR 0021. | `user.role = 'user'` | Ospite | demo user, viewer |
 | Member | An invited user who uses the app for real. Same capabilities as a guest, with higher AI caps and exempt from guest lifetime rules. ADR 0021. | `user.role = 'member'` | Membro | friend, power user, premium |
 | Sandbox | A guest's own isolated account data, seeded with the demo persona at signup. Not a separate concept in the schema. ADR 0023. | | Sandbox | tenant, workspace |
