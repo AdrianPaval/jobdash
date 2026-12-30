@@ -53,7 +53,8 @@ type StartedRun = {
 
 /**
  * Opens a run and says which sources it covers. One at a time, so no source is read twice at once, and
- * never beside a purge: that one is done within minutes, so ask again. A source whose permission isn't recorded is never one of them, whatever its row says (ADR 0019).
+ * never beside a purge: that one is done within minutes, so ask again. A source whose permission isn't
+ * recorded is never one of them, whatever its row says (ADR 0019).
  */
 export async function startRun(
   { db, clock }: Deps,

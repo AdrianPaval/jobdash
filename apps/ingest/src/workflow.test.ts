@@ -155,7 +155,7 @@ test("a purge that failed is done at the end of the next run, and costs that run
   await askToPurge();
   await env.DB.exec("ALTER TABLE posting RENAME COLUMN apply_url TO gone");
   try {
-    expect(await run(purge)).toEqual({ purged: null });
+    expect(await run(purge)).toEqual({ purged: { jobicy: "failed" } });
   } finally {
     await env.DB.exec("ALTER TABLE posting RENAME COLUMN gone TO apply_url");
   }

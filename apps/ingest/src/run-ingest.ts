@@ -91,32 +91,39 @@ export async function runIngest(
 }
 
 /**
- * Does every purge that the owner has asked for, and gives how many postings each deleted, or "waiting"
- * while a run is going: that run does it at its end. Null when it failed. The next run goes on with it.
+ * Does every purge that the owner has asked for, and gives how many postings each deleted. "waiting"
+ * means that a run is going, which does it at its end. The next run goes on with one that failed.
  */
 export async function purgeSources(env: IngestEnv, step: WorkflowStep) {
-  const purged: Record<string, number | "waiting"> = {};
+  const purged: Record<string, number | "waiting" | "failed"> = {};
   try {
-    const keys = await step.do("purges to do", () => ingestIn(env).purgesToDo());
-    for (const sourceKey of keys) {
-      let postings = 0;
-      for (let part = 1, state = "more"; state === "more"; part++) {
-        const done = await step.do(`purge ${sourceKey}: ${part}`, () =>
-          ingestIn(env).purgeSource({ sourceKey }),
-        );
-        postings += done.postings;
-        state = done.state;
-        purged[sourceKey] = state === "waiting" ? state : postings;
-      }
-    }
+    for (const key of await step.do("purges to do", () => ingestIn(env).purgesToDo()))
+      purged[key] = await purgeSource(env, step, key);
   } catch (error) {
-    console.error("The purge stopped", error);
+    console.error("The purges couldn't be read", error);
     return null;
   }
   // A job that is shown from another source now has another text.
-  if (Object.values(purged).some((postings) => postings !== "waiting"))
+  if (Object.values(purged).some((result) => typeof result === "number"))
     await readSkills(env, step, "skills after the purge");
   return purged;
+}
+
+async function purgeSource(env: IngestEnv, step: WorkflowStep, sourceKey: string) {
+  let postings = 0;
+  try {
+    for (let part = 1; ; part++) {
+      const done = await step.do(`purge ${sourceKey}: ${part}`, () =>
+        ingestIn(env).purgeSource({ sourceKey }),
+      );
+      postings += done.postings;
+      if (done.state === "waiting") return done.state;
+      if (done.state === "done") return postings;
+    }
+  } catch (error) {
+    console.error(`The purge of ${sourceKey} stopped`, error);
+    return "failed";
+  }
 }
 
 /** Housekeeping (ADR 0023). The run is finished and saved by now, so a failure here costs it nothing. */
