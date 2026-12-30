@@ -66,6 +66,12 @@ const resultSchema = z.array(
 );
 type Row = Record<string, unknown>;
 
+/** Wrangler's own message can hold the account's email or a row, so only what is known to be safe. */
+const SAFE_REASONS =
+  /SQLITE_[A-Z_]+|\b[A-Z ]{3,20} constraint failed(: \w+\.\w+)?|statement too long|string or blob too big|too many \w+|no such \w+|not authorized|out of memory|time(d )?out|fetch failed|\[code: \d+\]|exceeded \w+/gi;
+const reasonIn = (message: string) =>
+  [...new Set(message.match(SAFE_REASONS) ?? [])].join(", ") || "no known reason";
+
 /** Runs `wrangler d1 execute` and returns the rows of each statement. */
 async function execute(database: string, ...args: string[]): Promise<Row[][]> {
   const child = spawn(
@@ -76,17 +82,18 @@ async function execute(database: string, ...args: string[]): Promise<Row[][]> {
       ...["-c", options.config, "--json", ...args],
     ],
     {
-      stdio: ["ignore", "pipe", "ignore"],
+      stdio: ["ignore", "pipe", "pipe"],
       // Wrangler keeps a log of what it prints, which here is the data.
       env: { ...process.env, WRANGLER_SEND_METRICS: "false", WRANGLER_LOG_PATH: folder },
     },
   );
-  const [output, status] = await Promise.all([
+  const [output, errors, status] = await Promise.all([
     buffer(child.stdout),
+    buffer(child.stderr),
     new Promise<number | null>((done) => child.on("close", done)),
   ]);
-  // Wrangler's own message can hold the account's email or a row, so it isn't repeated.
-  if (status !== 0) stop(`${database} refused. Nothing more was done.`);
+  if (status !== 0)
+    stop(`${database} refused (${reasonIn(`${output}${errors}`)}). Nothing more was done.`);
   const stdout = output.toString("utf8");
   return resultSchema
     .parse(JSON.parse(stdout.slice(stdout.indexOf("["))))
@@ -105,23 +112,44 @@ async function write(database: string, statements: string[]) {
 const name = (value: string) => `"${value.replaceAll('"', '""')}"`;
 const number = z.number().catch(0);
 
-const NOT_OURS = `name NOT LIKE '\\_cf%' ESCAPE '\\' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\'`;
+/** Leaves out the tables of SQLite and of Cloudflare, which D1 lets nobody look into. */
+const oursIn = (column: string) =>
+  `${column} NOT LIKE '\\_cf%' ESCAPE '\\' AND ${column} NOT LIKE 'sqlite\\_%' ESCAPE '\\'`;
+
+/** A column that holds the id of a row of `parent`. */
+const keySchema = z.object({
+  table: z.string(),
+  column: z.string(),
+  parent: z.string(),
+  isRequired: z.number().transform((value) => value === 1),
+});
 
 /** What a step has to know before it does anything. In one go, because each call takes seconds. */
 async function inspect(database: string) {
-  const [objects = [], migrations = [], columns = [], triggers = [], runs, users, sequences = []] =
-    await query(
-      database,
-      `SELECT type, name, sql FROM sqlite_master WHERE ${NOT_OURS} AND name NOT LIKE '${FREEZE}%' ORDER BY type, name`,
-      `SELECT name FROM ${MIGRATIONS} ORDER BY id`,
-      `SELECT m.name AS "table", c.name AS "column" FROM sqlite_master m JOIN pragma_table_info(m.name) c
-       WHERE m.type = 'table' AND m.${NOT_OURS.replace("AND ", "AND m.")} ORDER BY m.name, c.cid`,
-      `SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE '${FREEZE}%'`,
-      "SELECT 1 FROM ingest_run WHERE status = 'running' LIMIT 1",
-      "SELECT 1 FROM user LIMIT 1",
-      // The next ids: without them, a new row could get the id of a deleted one.
-      `SELECT quote(name) AS name, seq FROM ${SEQUENCES} WHERE name <> '${MIGRATIONS}' ORDER BY name`,
-    );
+  const [
+    objects = [],
+    migrations = [],
+    columns = [],
+    triggers = [],
+    runs,
+    users,
+    sequences = [],
+    keys = [],
+  ] = await query(
+    database,
+    `SELECT type, name, sql FROM sqlite_master WHERE ${oursIn("name")} AND name NOT LIKE '${FREEZE}%' ORDER BY type, name`,
+    `SELECT name FROM ${MIGRATIONS} ORDER BY id`,
+    `SELECT m.name AS "table", c.name AS "column" FROM sqlite_master m JOIN pragma_table_info(m.name) c
+       WHERE m.type = 'table' AND ${oursIn("m.name")} ORDER BY m.name, c.cid`,
+    `SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE '${FREEZE}%'`,
+    "SELECT 1 FROM ingest_run WHERE status = 'running' LIMIT 1",
+    "SELECT 1 FROM user LIMIT 1",
+    // The next ids: without them, a new row could get the id of a deleted one.
+    `SELECT quote(name) AS name, seq FROM ${SEQUENCES} WHERE name <> '${MIGRATIONS}' ORDER BY name`,
+    `SELECT m.name AS "table", k."from" AS "column", k."table" AS parent, c."notnull" AS "isRequired"
+       FROM sqlite_master m JOIN pragma_foreign_key_list(m.name) k
+       JOIN pragma_table_info(m.name) c ON c.name = k."from" WHERE m.type = 'table' AND ${oursIn("m.name")}`,
+  );
   const columnsOf = new Map<string, string[]>();
   for (const { table, column } of columns)
     columnsOf.set(String(table), [...(columnsOf.get(String(table)) ?? []), String(column)]);
@@ -133,9 +161,11 @@ async function inspect(database: string) {
     triggers: triggers.map((trigger) => String(trigger.name)),
     isRunning: runs?.length !== 0,
     hasUsers: users?.length !== 0,
+    keys: z.array(keySchema).parse(keys),
     sequences: sequences.map((row) => `(${String(row.name)}, ${String(row.seq)})`),
   };
 }
+type Key = z.infer<typeof keySchema>;
 type State = Awaited<ReturnType<typeof inspect>>;
 
 type Table = { table: string; columns: string[]; count: number; widest: number; bytes: string };
@@ -169,10 +199,10 @@ async function measure(database: string, { columnsOf }: State, tables: string[])
 }
 
 /**
- * The rows of each table as SQL values, written by SQLite itself: a number or a text comes back exactly
+ * The rows of each table, with their values as SQL, written by SQLite itself: a number or a text comes back exactly
  * as it was. Starting Wrangler takes longer than reading, so it reads as many pages at once as fit.
  */
-async function readRows(database: string, tables: Table[]): Promise<string[][]> {
+async function readRows(database: string, tables: Table[]): Promise<string[][][]> {
   const pages = tables.flatMap(({ table, columns, count, widest }, n) => {
     // Room for the names of the columns too, which the answer repeats in each row.
     const width = widest + columns.length * 10;
@@ -195,28 +225,29 @@ async function readRows(database: string, tables: Table[]): Promise<string[][]> 
     calls.at(-1)?.push(page);
     room -= page.bytes;
   }
-  const rows = tables.map((): string[] => []);
+  const rows = tables.map((): string[][] => []);
   for (const call of calls) {
     const answers = await query(database, ...call.map((page) => page.sql));
     for (const [i, { n }] of call.entries())
-      for (const row of answers[i] ?? []) rows[n]?.push(`(${Object.values(row).join(", ")})`);
+      for (const row of answers[i] ?? []) rows[n]?.push(Object.values(row).map(String));
   }
   for (const [n, { table, count }] of tables.entries())
     if (rows[n]?.length !== count) stop(`${table} changed while it was read. Is it frozen?`);
   return rows;
 }
 
-/** As few INSERTs as fit, because each one is a statement that the database has to read. */
-function inserts({ table, columns }: Table, rows: string[]): string[] {
-  const start = `INSERT INTO ${name(table)} (${columns.map(name).join(", ")}) VALUES `;
+const inBrackets = (values: (string | undefined)[]) => `(${values.join(", ")})`;
+
+/** As few statements as fit, because each one has to be read by the database. */
+function inGroups(table: string, start: string, rows: string[], end = ""): string[] {
   const statements: string[] = [];
+  const length = Buffer.byteLength(start + end);
   let group: string[] = [];
-  let size = 0;
+  let size = length;
   const flush = () => {
-    if (group.length > 0) statements.push(start + group.join(", "));
-    [group, size] = [[], start.length];
+    if (group.length > 0) statements.push(start + group.join(", ") + end);
+    [group, size] = [[], length];
   };
-  flush();
   for (const row of rows) {
     const bytes = Buffer.byteLength(row) + 2;
     if (size + bytes > STATEMENT_BYTES) flush();
@@ -226,6 +257,62 @@ function inserts({ table, columns }: Table, rows: string[]): string[] {
   }
   flush();
   return statements;
+}
+
+/**
+ * The tables with parents first, because D1 checks each reference at once in a large file: it splits
+ * one into several transactions, which `defer_foreign_keys` doesn't outlive. Tables that point at each
+ * other, or at themselves, get some of their references `later`.
+ */
+function inOrder(tables: string[], keys: Key[]) {
+  const ordered: string[] = [];
+  const later: Key[] = [];
+  /** Whether a row of `table` needs, through any number of others, one of `target`. */
+  const needs = (table: string, target: string, seen = new Set<string>()): boolean =>
+    table === target ||
+    (!seen.has(table) &&
+      keys.some((key) => key.table === table && needs(key.parent, target, seen.add(table))));
+  while (ordered.length < tables.length) {
+    const waiting = tables
+      .filter((table) => !ordered.includes(table))
+      .map((table) => ({
+        table,
+        missing: keys.filter((key) => key.table === table && !ordered.includes(key.parent)),
+      }));
+    const next =
+      waiting.find(({ missing }) => missing.length === 0) ??
+      waiting.find(({ missing }) =>
+        missing.every((key) => !key.isRequired && needs(key.parent, key.table)),
+      ) ??
+      stop("No order of the tables keeps every reference right.");
+    ordered.push(next.table);
+    later.push(...next.missing);
+  }
+  return { ordered, later };
+}
+
+/** SQL that writes the rows of one table, and what is left for when every table has its rows. */
+function rowStatements({ table, columns }: Table, rows: string[][], later: Key[]) {
+  const postponed = later.filter((key) => key.table === table);
+  const isPostponed = columns.map((column) => postponed.some((key) => key.column === column));
+  const start = `INSERT INTO ${name(table)} ${inBrackets(columns.map(name))} VALUES `;
+  const now = rows.map((row) =>
+    inBrackets(row.map((value, c) => (isPostponed[c] ? "NULL" : value))),
+  );
+  const id = columns.indexOf("id");
+  if (postponed.length > 0 && id < 0) stop(`${table} has no id to find its rows by.`);
+  return {
+    inserts: inGroups(table, start, now),
+    updates: postponed.flatMap(({ column }) => {
+      const c = columns.indexOf(column);
+      return inGroups(
+        table,
+        `UPDATE ${name(table)} SET ${name(column)} = v.column2 FROM (VALUES `,
+        rows.flatMap((row) => (row[c] === "NULL" ? [] : [inBrackets([row[id], row[c]])])),
+        `) AS v WHERE ${name(table)}."id" = v.column1`,
+      );
+    }),
+  };
 }
 
 async function freeze(from: string) {
@@ -272,15 +359,16 @@ async function copy(from: string, to: string) {
   if (old.schema !== target.schema) stop("The two don't have the same migrations.");
   if (target.hasUsers) stop(`${to} already has users. Nothing was copied.`);
 
-  const measured = await measure(from, old, tables);
+  const { ordered, later } = inOrder(tables, old.keys);
+  const measured = await measure(from, old, ordered);
   const contents = await readRows(from, measured);
+  const statements = measured.map((table, n) => rowStatements(table, contents[n] ?? [], later));
   await write(to, [
-    // Jobs and postings point at each other, so no order of the tables is right.
-    "PRAGMA defer_foreign_keys = on",
     `DELETE FROM ${INDEX}`,
     // The migrations put the skills and roles in.
-    ...tables.map((table) => `DELETE FROM ${name(table)}`),
-    ...measured.flatMap((table, n) => inserts(table, contents[n] ?? [])),
+    ...ordered.toReversed().map((table) => `DELETE FROM ${name(table)}`),
+    ...statements.flatMap(({ inserts }) => inserts),
+    ...statements.flatMap(({ updates }) => updates),
     `DELETE FROM ${SEQUENCES} WHERE name <> '${MIGRATIONS}'`,
     ...(sequences.length > 0
       ? [`INSERT INTO ${SEQUENCES} (name, seq) VALUES ${sequences.join(", ")}`]
@@ -291,8 +379,10 @@ async function copy(from: string, to: string) {
   console.log(`${total} rows of ${tables.length} tables are in ${to}. Now compare them.`);
 }
 
-const digest = (rows: string[]) =>
-  createHash("sha256").update(JSON.stringify(rows.toSorted())).digest("hex");
+const digest = (rows: string[][]) =>
+  createHash("sha256")
+    .update(JSON.stringify(rows.map(inBrackets).toSorted()))
+    .digest("hex");
 
 async function compare(from: string, to: string) {
   const wrong: string[] = [];

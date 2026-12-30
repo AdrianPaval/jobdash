@@ -90,6 +90,10 @@ test("everything arrives, nothing is written in between, and there is a way back
     state.actor,
   );
   const [first, second] = catalog;
+  // A CV that was made from another one.
+  await app.DB.exec(
+    "UPDATE cv SET cloned_from_cv_id = (SELECT max(id) FROM cv) WHERE id = (SELECT min(id) FROM cv)",
+  );
   await app.DB.batch([
     app.DB.prepare("UPDATE posting_description SET text_plain = ? WHERE posting_id = ?").bind(
       AWKWARD,
