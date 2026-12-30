@@ -19,8 +19,8 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "jobdash-production",
-      "database_id": "0f827704-c184-4501-81d2-49f5646f016b",
+      "database_name": "jobdash-production-eu",
+      "database_id": "68f92ecf-e667-4bab-b233-4b9f60f485f9",
       "migrations_dir": "../../packages/db/migrations",
     },
   ],
