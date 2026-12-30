@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Checkbox } from "@/ui/checkbox";
 import { focusOnArrival, SECTION_HEADING } from "@/ui/section-heading";
-import { authClient, errorReason } from "./auth-client";
+import { authClient, errorReason, signedInReason } from "./auth-client";
 import { AuthForm, field } from "./auth-form";
 import { CodeField, PasswordField } from "./fields";
 import { QrCode } from "./qr-code";
@@ -37,7 +37,7 @@ export function SetUpTwoFactor({ intro, wrongPassword, onDone = enter }: Props) 
           const { data, error } = await authClient.twoFactor.enable({
             password: field(fields, "password"),
           });
-          if (error) return errorReason(error, "wrongPassword");
+          if (error) return signedInReason(error);
           if (!("totpURI" in data)) return "failed";
           setEnrolment(data);
         }}

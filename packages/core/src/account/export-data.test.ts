@@ -116,7 +116,7 @@ test("the export holds a part of each table, and no ID or secret of ours", async
     account: { email: `${userId}@example.com`, role: "guest" },
     signInMethods: [{ type: "password" }, { type: "github", accountNumber: `number-of-${userId}` }],
     sessions: [{ ipAddress: "203.0.113.7", browser: "Firefox" }],
-    inviteUsed: { role: "user", language: "it" },
+    inviteUsed: { role: "guest", language: "it" },
     preferences: { searchRemote: true, searchItaly: false },
   });
   expect(text).toContain("Boat Engineer");
@@ -166,9 +166,32 @@ test("a CV that can't be read is exported as it is stored", async () => {
   const world = testCore(env);
   const actor = await makeActor(world);
   const cvId = await makeCv(world, actor);
-  await storeContent(cvId, '{"summary":"Mine"}');
-  const { data } = await read(world, actor);
-  expect(data.cvs).toMatchObject([{ content: null, contentAsStored: { summary: "Mine" } }]);
+  const [docker = 0] = await skillIds(world, "docker");
+  const stored = async (content: string) => {
+    await storeContent(cvId, content);
+    const [cv] = (await read(world, actor)).data.cvs;
+    expect(cv?.content).toBeNull();
+    return cv?.contentAsStored;
+  };
+  // Its IDs are ours, so they stay out here too, whatever is in their place.
+  const entries = [{ id: "abcdef", skillIds: [docker, "mine"] }, { skillIds: docker }];
+  expect(await stored(JSON.stringify({ summary: 1, experience: entries }))).toEqual({
+    summary: 1,
+    experience: [{ skills: ["docker", "mine"] }, { skills: ["docker"] }],
+  });
+  expect(await stored("Not JSON")).toBe("Not JSON");
+});
+
+test("template options that can't be read don't stop the export", async () => {
+  const world = testCore(env);
+  const actor = await makeActor(world);
+  const cvId = await makeCv(world, actor);
+  expect((await read(world, actor)).data.cvs[0]?.templateOptions).toEqual({
+    techLine: true,
+    skillYears: false,
+  });
+  await env.DB.prepare("UPDATE cv SET template_options = 'broken' WHERE id = ?").bind(cvId).run();
+  expect((await read(world, actor)).data.cvs[0]?.templateOptions).toBe("broken");
 });
 
 test("a new account can be exported too", async () => {

@@ -67,12 +67,13 @@ export function SignInSection(props: {
   error?: string | undefined;
 }) {
   const t = useTranslations("accountSettings");
+  const headingId = "sign-in-settings";
   return (
-    <section aria-labelledby="sign-in-settings" className={SHEET}>
-      <h2 id="sign-in-settings" tabIndex={-1} className={`${SECTION_HEADING} mb-3`}>
+    <section aria-labelledby={headingId} className={SHEET}>
+      <h2 id={headingId} tabIndex={-1} className={`${SECTION_HEADING} mb-3`}>
         {t("signIn")}
       </h2>
-      <SignInSettings {...props} />
+      <SignInSettings {...props} headingId={headingId} />
     </section>
   );
 }
@@ -86,9 +87,8 @@ export function YourData({ isOwner }: { isOwner: boolean }) {
         {t("data")}
       </h2>
       <p className="mb-3.5 max-w-[65ch] text-pretty">{t("exportAbout")}</p>
-      <ButtonLink href="/api/account/export" download>
-        {t("export")}
-      </ButtonLink>
+      {/* No `download`: after the session's end that would save the sign-in page as a file. */}
+      <ButtonLink href="/api/account/export">{t("export")}</ButtonLink>
       <div className="mt-4 border-t border-line-soft pt-3.5">
         <h3 className="font-semibold">{t("delete")}</h3>
         <p className={`max-w-[65ch] text-pretty text-mute ${isOwner ? "" : "mb-2.5"}`}>

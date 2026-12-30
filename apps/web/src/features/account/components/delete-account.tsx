@@ -3,12 +3,10 @@
 import { useTranslations } from "next-intl";
 import { authClient } from "@/features/sign-in/components/auth-client";
 import { AuthForm, field } from "@/features/sign-in/components/auth-form";
-import type { ActionResult } from "@/server/define-action";
+import type { Refusal } from "@/server/define-action";
 import { Field } from "@/ui/field";
 import { deleteAccount } from "../actions";
 import { Expandable } from "./expandable";
-
-type Refusal = Extract<ActionResult<void>, { ok: false }>["message"];
 
 /** Asks for the account's email, because a wrong click can't be undone. */
 export function DeleteAccount() {

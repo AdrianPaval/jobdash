@@ -5,6 +5,7 @@ import { render } from "vitest-browser-react";
 import { page, userEvent } from "vitest/browser";
 import { ToastProvider } from "@/ui/toast";
 import en from "../../../../messages/en.json";
+import { GitHubButton } from "@/features/sign-in/components/github-button";
 import { DeleteAccount } from "./delete-account";
 import { SignInSettings } from "./sign-in-settings";
 
@@ -12,6 +13,13 @@ const router = { refresh: vi.fn() };
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 const server = vi.hoisted(() => ({ unlinkGitHub: vi.fn(), deleteAccount: vi.fn() }));
 vi.mock("../actions", () => server);
+/** The auth client keeps the `fetch` that is there when it is made, which is at import. */
+const network = vi.hoisted(() => {
+  const fetch = vi.fn<typeof window.fetch>();
+  const real = window.fetch;
+  window.fetch = (...args) => (fetch.getMockImplementation() ? fetch(...args) : real(...args));
+  return { fetch };
+});
 
 const t = en.accountSettings;
 const button = (name: string) => page.getByRole("button", { name, exact: true });
@@ -25,7 +33,13 @@ const show = (props: Partial<Parameters<typeof SignInSettings>[0]> = {}) =>
     >
       <ToastProvider dismiss="Close">
         <main>
-          <SignInSettings methods={BOTH} isOwner={false} canLinkGitHub {...props} />
+          <h2 id="heading" tabIndex={-1}>
+            {t.signIn}
+          </h2>
+          <SignInSettings
+            {...{ methods: BOTH, isOwner: false, headingId: "heading", canLinkGitHub: true }}
+            {...props}
+          />
           <DeleteAccount />
         </main>
       </ToastProvider>
@@ -73,6 +87,34 @@ test("an unlinking that needs a new sign-in says so", async () => {
   await vi.waitFor(() => {
     expect(router.refresh).toHaveBeenCalledOnce();
   });
+  await expect.element(page.getByRole("heading", { name: t.signIn })).toHaveFocus();
+});
+
+test("a password form says when the session ended, or a password is there already", async () => {
+  const refuseWith = (status: number, code?: string) =>
+    network.fetch.mockImplementation(() => Promise.resolve(Response.json({ code }, { status })));
+  await show({ methods: { ...BOTH, hasPassword: false } });
+  await button(t.addPassword).click();
+  await userEvent.type(page.getByLabelText(en.signIn.newPassword), "another-horse-battery");
+  for (const [status, code, text] of [
+    [401, undefined, en.signIn.signInAgain],
+    [403, "SIGN_IN_AGAIN", en.signIn.signInAgain],
+    [400, "PASSWORD_ALREADY_SET", en.signIn.passwordAlreadySet],
+  ] as const) {
+    refuseWith(status, code);
+    await button(en.signIn.savePassword).click();
+    await expect.element(page.getByRole("alert")).toHaveTextContent(text);
+  }
+  network.fetch.mockReset();
+});
+
+test("signing in with a GitHub account that isn't linked says how to link it", async () => {
+  await render(
+    <NextIntlClientProvider locale="en" messages={{ signIn: en.signIn }}>
+      <GitHubButton from="/sign-in" error="account_not_linked" />
+    </NextIntlClientProvider>,
+  );
+  await expect.element(page.getByRole("alert")).toHaveTextContent(en.signIn.gitHubNotLinked);
 });
 
 test("a form opens in place on its first field, and Cancel gives the focus back", async () => {

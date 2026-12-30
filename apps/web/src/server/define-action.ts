@@ -15,6 +15,9 @@ type ErrorCode = keyof (typeof messages)["errors"];
 export type ActionResult<T> =
   { ok: true; value: T } | { ok: false; message: `errors.${ErrorCode}` };
 
+/** The key of the message for a refusal. */
+export type Refusal = Extract<ActionResult<unknown>, { ok: false }>["message"];
+
 type Options<Input extends z.ZodType> = {
   capability: Capability;
   input: Input;

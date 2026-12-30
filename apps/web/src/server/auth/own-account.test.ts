@@ -55,6 +55,15 @@ async function coreOf(visitor: Browser) {
   return app.core.as(state.actor).account;
 }
 
+const NO_KEYS = { access_token: null, refresh_token: null, id_token: null, scope: null };
+/** What is kept of GitHub's keys: nothing (ADR 0006). */
+async function storedKeys() {
+  const { results } = await app.DB.prepare(
+    "SELECT access_token, refresh_token, id_token, scope FROM account WHERE provider_id = 'github'",
+  ).all();
+  return results;
+}
+
 const changePassword = (visitor: Browser, currentPassword: string, more: object = {}) =>
   visitor.post("/change-password", { currentPassword, newPassword: NEW_PASSWORD, ...more });
 
@@ -111,11 +120,22 @@ test("GitHub can be linked with the same email, and signs in from then on", asyn
   const next = browser(app);
   await signInWithGitHub(next, EMAIL);
   expect(await stateOf(next)).toMatchObject({ ...SIGNED_IN, user: { email: EMAIL } });
-  const keys =
-    "SELECT access_token, refresh_token, id_token FROM account WHERE provider_id = 'github'";
-  expect(await app.DB.prepare(keys).first()).toEqual({
-    ...{ access_token: null, refresh_token: null, id_token: null },
-  });
+  expect(await storedKeys()).toEqual([NO_KEYS]);
+});
+
+test("linking the same GitHub account again, as from an old tab, keeps no key either", async () => {
+  const { here } = await withPassword();
+  await linkGitHub(here, EMAIL);
+  expect((await linkGitHub(here, EMAIL)).location).toBe("/account");
+  expect(await storedKeys()).toEqual([NO_KEYS]);
+});
+
+test("linking GitHub needs a recent sign-in", async () => {
+  const { here } = await withPassword();
+  await app.DB.exec("UPDATE session SET created_at = created_at - 16 * 60000");
+  const stale = await here.post("/link-social", { provider: "github" });
+  expect(stale.status).toBe(403);
+  expect(JSON.parse(stale.text)).toMatchObject({ code: "SIGN_IN_AGAIN" });
 });
 
 test("GitHub with another email, or linked to someone else, is refused", async () => {

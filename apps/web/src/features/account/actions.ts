@@ -10,6 +10,6 @@ export const unlinkGitHub = defineAction(
 );
 
 export const deleteAccount = defineAction(
-  { capability: "account:manage", input: deleteAccountSchema, fresh: true },
+  { capability: "account:delete", input: deleteAccountSchema, fresh: true },
   (core, input) => core.account.delete(input),
 );

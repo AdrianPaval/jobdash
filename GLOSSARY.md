@@ -150,14 +150,14 @@ Columns: **Term** · **Definition** · **Code** (table, column or type) · **IT 
 | Capability map | The single static mapping from role to capabilities. | `core/access` (`createAccessControl`) | | ACL, policy file |
 | Ban | The owner cutting off a user: all sessions revoked, sign-in refused. | `user.banned` | | block, suspend, disable |
 | Reset link | A one-time, 1-hour password reset URL that the owner generates and passes on by hand. | Better Auth verification token | Link di reimpostazione | |
-| Fresh session | A session signed in within the last 15 minutes, required for destructive owner actions. | | | re-auth |
+| Fresh session | A session signed in within the last 15 minutes, required for destructive owner actions, and for deleting one's own account or changing its ways in (GitHub, a first password). | | | re-auth |
 | Owner bootstrap | The one-off script that creates the owner account in an environment. The only way an owner can exist. | `db:bootstrap-owner` | | setup wizard, first-user admin |
 | Guest pool | The shared monthly AI budget for all guests together. | `app_setting` | | quota |
 | Provider override | A user's personal choice of AI provider for their own calls, over the owner's default. Set from Account or the provider chip on any AI result. Null = follow the default. ADR 0027. | `user_pref.ai_provider_override` | Fornitore AI | |
 | User preferences | The 1:1 per-user row for app preferences: active CV and the shared Remote/Italy scope toggles (both on by default). Owned by `core/account`. ADR 0026. | `user_pref` | Preferenze | settings (in code), profile |
 | Display setting | The language or the theme of the interface, kept in a cookie per browser, signed out too. Not part of the user preferences. ADR 0008. | cookies `locale`, `theme` | Lingua, Tema | user preference |
 | Invite language | The language the owner picks for an invite; it opens the invite page and, through the locale at sign-up, picks the guest's active demo CV. | `invite.lang` | Lingua dell'invito | |
-| Data export | The user's on-demand GDPR export: a ZIP of a domain-shaped `export.json` (slugs, ISO times), the JSON Schema of its CV content and, from issue 4.4, the R2 originals. Each module writes its own section. ADR 0026. | `core/account.exportData()` | Esporta i miei dati | dump, backup |
+| Data export | The user's on-demand GDPR export: a ZIP of a domain-shaped `export.json` (slugs, ISO times), the JSON Schema of its CV content and, from issue 4.4, the R2 originals. Each module writes its own section. ADR 0026. | `core/account.exportData()` | Scarica i miei dati | dump, backup |
 | Data sources page | The read-only page, open to every signed-in user, showing each source, its attribution and its last run. | route | Fonti dati | status page, admin (for this page) |
 
 ## Insights

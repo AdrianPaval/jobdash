@@ -23,12 +23,21 @@ async function endOtherSessions(ctx: GenericEndpointContext) {
   });
 }
 
+/** A new way into an account needs a recent sign-in, or an unattended browser would be enough (ADR 0021). */
+function requireFresh({ createdAt }: { createdAt: Date }) {
+  if (!isFresh({ signedInAt: createdAt }, systemClock))
+    throw new APIError("FORBIDDEN", {
+      code: "SIGN_IN_AGAIN",
+      message: "Sign in again to do this.",
+    });
+}
+
 /** What the Account page adds to Better Auth's own endpoints (ADR 0021). */
 export function accountCare() {
   return {
     id: "jobdash-account-care",
     endpoints: {
-      /** For someone who joined with GitHub. A new way in needs a recent sign-in, there being no old password to ask for. */
+      /** For someone who joined with GitHub, so there is no old password to ask for. */
       setFirstPassword: createAuthEndpoint(
         "/set-password",
         {
@@ -38,11 +47,7 @@ export function accountCare() {
         },
         async (ctx) => {
           const { user, session } = ctx.context.session;
-          if (!isFresh({ signedInAt: session.createdAt }, systemClock))
-            throw new APIError("FORBIDDEN", {
-              code: "SIGN_IN_AGAIN",
-              message: "Sign in again to do this.",
-            });
+          requireFresh(session);
           const { password, internalAdapter } = ctx.context;
           const { length } = ctx.body.newPassword;
           if (length < password.config.minPasswordLength)
@@ -83,8 +88,10 @@ export function accountCare() {
           matcher: ({ path }) => path === "/link-social",
           handler: createAuthMiddleware(async (ctx) => {
             const current = await getSessionFromCtx(ctx);
-            if (current && isOwner(current.user))
+            if (!current) return; // Better Auth refuses it
+            if (isOwner(current.user))
               throw new APIError("FORBIDDEN", { message: "The owner signs in with a password." });
+            requireFresh(current.session);
           }),
         },
       ],

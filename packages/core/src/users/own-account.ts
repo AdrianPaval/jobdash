@@ -2,6 +2,7 @@ import type { Db } from "@jobdash/db/client";
 import { account, session, user } from "@jobdash/db/schema/auth";
 import { and, asc, eq, exists, isNotNull, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
+import { ROLE_NAMES } from "../access/index";
 import type { Deps } from "../create-core";
 import { purgeUser } from "./purge";
 
@@ -96,10 +97,7 @@ export async function exportUser(db: Db, userId: string) {
   ]);
   const { role, ...rest } = found ?? { role: "user" as const };
   return {
-    account: {
-      ...rest,
-      role: ({ admin: "owner", member: "member", user: "guest" } as const)[role],
-    },
+    account: { ...rest, role: ROLE_NAMES[role] },
     signInMethods: methods.map(({ provider, accountId, ...times }) =>
       provider === PASSWORD
         ? { type: "password", ...times }

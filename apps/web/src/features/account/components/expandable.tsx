@@ -34,7 +34,7 @@ export function Expandable({ label, children }: Props) {
       role="group"
       aria-label={label}
       ref={focusFirstField}
-      className="max-w-[420px] rounded-control border border-line-soft p-3.5"
+      className="max-w-[420px] rounded-control border border-line p-3.5"
     >
       {children(close)}
       <Button

@@ -48,13 +48,13 @@ export const createAccount = (deps: Deps, actor: Actor) => {
     /** Everything the app holds about them, as a ZIP. */
     exportData: async (): Promise<Result<{ fileName: string; zip: Uint8Array }, "not_found">> =>
       mayManage ? ok(await exportData(deps, actor.userId)) : fail("not_found"),
-    /** For good, with everything in it. The owner has no such right. */
+    /** For good, with everything in it. */
     delete: async ({
       email,
     }: {
       email: string;
     }): Promise<Result<void, "not_found" | "wrong_email">> => {
-      if (!mayManage || actor.role === "admin") return fail("not_found");
+      if (!can(actor.role, "account:delete")) return fail("not_found");
       return (await deleteOwnAccount(deps, actor.userId, email))
         ? ok(undefined)
         : fail("wrong_email");

@@ -6,8 +6,7 @@ import { useTranslations } from "next-intl";
 import { useState, useTransition, type ReactNode } from "react";
 import {
   authClient,
-  errorReason,
-  reasonOfCode,
+  signedInReason,
   type ErrorReason,
 } from "@/features/sign-in/components/auth-client";
 import { AuthForm, field } from "@/features/sign-in/components/auth-form";
@@ -15,20 +14,25 @@ import { NewPasswordField, PasswordField } from "@/features/sign-in/components/f
 import { SetUpTwoFactor } from "@/features/sign-in/components/set-up-two-factor";
 import { Button } from "@/ui/button";
 import { useToast } from "@/ui/toast";
-import type { ActionResult } from "@/server/define-action";
+import type { Refusal as ActionRefusal } from "@/server/define-action";
 import { unlinkGitHub } from "../actions";
 import { Expandable } from "./expandable";
 
-/** Says that it worked, and shows the page as it is now. */
-function useDone() {
+/** Says that a change worked, and shows the page as it is now. */
+type OnChanged = (text: string) => void;
+function useOnChanged(headingId: string): OnChanged {
   const router = useRouter();
   const showToast = useToast();
-  return (text: string) => {
+  return (text) => {
     showToast(text);
-    document.getElementById("sign-in-settings")?.focus(); // the form goes away
+    document.getElementById(headingId)?.focus(); // the form goes away
     router.refresh();
   };
 }
+
+/** The key of a reason's text. Here a wrong password is only that: the email isn't asked for. */
+const textOf = (reason: ErrorReason) =>
+  reason === "wrongPassword" ? "accountSettings.wrongPassword" : (`signIn.${reason}` as const);
 
 function Part({ title, text, children }: { title: string; text: string; children?: ReactNode }) {
   return (
@@ -40,9 +44,8 @@ function Part({ title, text, children }: { title: string; text: string; children
   );
 }
 
-function Password({ hasPassword }: { hasPassword: boolean }) {
+function Password({ hasPassword, onChanged }: { hasPassword: boolean; onChanged: OnChanged }) {
   const t = useTranslations();
-  const done = useDone();
   return (
     <Part
       title={t("signIn.password")}
@@ -52,17 +55,9 @@ function Password({ hasPassword }: { hasPassword: boolean }) {
         label={t(hasPassword ? "accountSettings.changePassword" : "accountSettings.addPassword")}
       >
         {(close) => (
-          <AuthForm<ErrorReason | "signInAgain">
+          <AuthForm
             submitLabel={t("signIn.savePassword")}
-            errorText={(reason) =>
-              t(
-                reason === "wrongPassword"
-                  ? "accountSettings.wrongPassword"
-                  : reason === "signInAgain"
-                    ? "errors.sign_in_again"
-                    : `signIn.${reason}`,
-              )
-            }
+            errorText={(reason) => t(textOf(reason))}
             onSubmit={async (fields) => {
               const newPassword = field(fields, "password");
               const { error } = hasPassword
@@ -74,13 +69,9 @@ function Password({ hasPassword }: { hasPassword: boolean }) {
                     method: "POST",
                     body: { newPassword },
                   });
-              if (error) {
-                const { code } = error as { code?: string };
-                if (code === "SIGN_IN_AGAIN") return "signInAgain";
-                return reasonOfCode(code) ?? errorReason(error, "wrongPassword");
-              }
+              if (error) return signedInReason(error);
               close();
-              done(t("accountSettings.passwordSaved"));
+              onChanged(t("accountSettings.passwordSaved"));
             }}
           >
             {hasPassword && (
@@ -102,11 +93,16 @@ const refusalOf = (code: string) =>
       ? "accountSettings.gitHubTaken"
       : "accountSettings.gitHubFailed";
 
-type Refusal = ReturnType<typeof refusalOf> | Extract<ActionResult<void>, { ok: false }>["message"];
+type Refusal = ReturnType<typeof refusalOf> | ActionRefusal;
 
-function GitHub({ methods, error }: { methods: SignInMethods; error: string | undefined }) {
+type GitHubProps = {
+  methods: SignInMethods;
+  error: string | undefined;
+  onChanged: OnChanged;
+};
+
+function GitHub({ methods, error, onChanged }: GitHubProps) {
   const t = useTranslations();
-  const done = useDone();
   const [isBusy, start] = useTransition();
   const [refusal, setRefusal] = useState<Refusal | undefined>(
     error === undefined ? undefined : refusalOf(error),
@@ -120,14 +116,19 @@ function GitHub({ methods, error }: { methods: SignInMethods; error: string | un
         .linkSocial({ provider: "github", callbackURL: "/account", errorCallbackURL: "/account" })
         .catch(() => ({ error: { status: 0 } }));
       // When it worked, the browser is on its way to GitHub.
-      if (failed) setRefusal("accountSettings.gitHubFailed");
+      if (failed)
+        setRefusal(
+          signedInReason(failed) === "signInAgain"
+            ? "errors.sign_in_again"
+            : "accountSettings.gitHubFailed",
+        );
     });
   };
   const unlink = () => {
     start(async () => {
       setRefusal(undefined);
       const result = await unlinkGitHub(undefined).catch(() => null);
-      if (result?.ok) done(t("accountSettings.gitHubUnlinked"));
+      if (result?.ok) onChanged(t("accountSettings.gitHubUnlinked"));
       else setRefusal(result?.message ?? "errors.unexpected");
     });
   };
@@ -162,9 +163,10 @@ function GitHub({ methods, error }: { methods: SignInMethods; error: string | un
   );
 }
 
-function TwoFactor({ methods, isOwner }: { methods: SignInMethods; isOwner: boolean }) {
+type TwoFactorProps = { methods: SignInMethods; isOwner: boolean; onChanged: OnChanged };
+
+function TwoFactor({ methods, isOwner, onChanged }: TwoFactorProps) {
   const t = useTranslations();
-  const done = useDone();
   const { hasTwoFactor, hasPassword, hasGitHub } = methods;
   const text = isOwner
     ? "accountSettings.twoFactorOwner"
@@ -189,7 +191,7 @@ function TwoFactor({ methods, isOwner }: { methods: SignInMethods; isOwner: bool
               wrongPassword={t("accountSettings.wrongPassword")}
               onDone={() => {
                 close();
-                done(t("accountSettings.twoFactorIsOn"));
+                onChanged(t("accountSettings.twoFactorIsOn"));
               }}
             />
           )}
@@ -200,16 +202,14 @@ function TwoFactor({ methods, isOwner }: { methods: SignInMethods; isOwner: bool
           {(close) => (
             <AuthForm
               submitLabel={t("accountSettings.turnOff")}
-              errorText={(reason) =>
-                t(reason === "wrongPassword" ? "accountSettings.wrongPassword" : `signIn.${reason}`)
-              }
+              errorText={(reason) => t(textOf(reason))}
               onSubmit={async (fields) => {
                 const { error } = await authClient.twoFactor.disable({
                   password: field(fields, "password"),
                 });
-                if (error) return errorReason(error, "wrongPassword");
+                if (error) return signedInReason(error);
                 close();
-                done(t("accountSettings.twoFactorIsOff"));
+                onChanged(t("accountSettings.twoFactorIsOff"));
               }}
             >
               <PasswordField />
@@ -228,17 +228,20 @@ type Props = {
   canLinkGitHub: boolean;
   /** Why GitHub's way back failed. */
   error?: string | undefined;
+  /** The heading above, which gets the focus when a form goes away. */
+  headingId: string;
 };
 
 /** The ways to sign in: change them, add one, take one away. */
-export function SignInSettings({ methods, isOwner, canLinkGitHub, error }: Props) {
+export function SignInSettings({ methods, isOwner, canLinkGitHub, error, headingId }: Props) {
+  const onChanged = useOnChanged(headingId);
   return (
     <div className="flex flex-col gap-4">
-      <Password hasPassword={methods.hasPassword} />
+      <Password hasPassword={methods.hasPassword} onChanged={onChanged} />
       {!isOwner && (canLinkGitHub || methods.hasGitHub) && (
-        <GitHub methods={methods} error={error} />
+        <GitHub methods={methods} error={error} onChanged={onChanged} />
       )}
-      <TwoFactor methods={methods} isOwner={isOwner} />
+      <TwoFactor methods={methods} isOwner={isOwner} onChanged={onChanged} />
     </div>
   );
 }

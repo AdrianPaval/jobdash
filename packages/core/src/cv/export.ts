@@ -6,10 +6,14 @@ import { z } from "zod";
 import { activeCvIdOf } from "../account/active-cv";
 import { italianLabel } from "../labels";
 import { CvContent, parseCvContent } from "./content";
+import { CvTemplateOptions } from "./template-options";
 
 type Json = null | string | number | boolean | Json[] | { [key: string]: Json };
 
-/** An entry's `id` stays out, and its `skillIds` become `skills`, by their slugs (ADR 0026). */
+/**
+ * An entry's `id` stays out, and its `skillIds` become `skills`, by their slugs (ADR 0026). It takes
+ * content of any shape, because a CV that can't be read is exported too.
+ */
 function withoutIds(value: Json, slugOf: Map<number, string>): Json {
   if (Array.isArray(value)) return value.map((one) => withoutIds(one, slugOf));
   if (value === null || typeof value !== "object") return value;
@@ -17,10 +21,23 @@ function withoutIds(value: Json, slugOf: Map<number, string>): Json {
     Object.entries(value).flatMap(([key, inner]): [string, Json][] => {
       if (key === "id") return [];
       if (key !== "skillIds") return [[key, withoutIds(inner, slugOf)]];
-      const ids = z.array(z.number()).parse(inner);
-      return [["skills", ids.flatMap((id) => slugOf.get(id) ?? [])]];
+      const skills = [inner]
+        .flat()
+        .flatMap((id) =>
+          typeof id === "number" ? (slugOf.get(id) ?? []) : [withoutIds(id, slugOf)],
+        );
+      return [["skills", skills]];
     }),
   );
+}
+
+/** As they are stored when they can't be read: one bad CV must not stop the export. */
+function readTemplateOptions(stored: string) {
+  try {
+    return CvTemplateOptions.parse(JSON.parse(stored));
+  } catch {
+    return stored;
+  }
 }
 
 type JsonSchema = {
@@ -98,13 +115,13 @@ export async function exportCvs(db: Db, userId: string) {
       targetRole: target?.slug ? target : null,
       skills: skills.flatMap(({ cvId, ...rest }) => (cvId === row.id ? [rest] : [])),
       template: row.template,
-      templateOptions: JSON.parse(row.templateOptions) as unknown,
+      templateOptions: readTemplateOptions(row.templateOptions),
       clonedFrom: nameOf.get(row.clonedFromCvId ?? "") ?? null,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
       content: parsed.ok ? withoutIds(parsed.content, slugOf) : null,
       // It is theirs, whatever is wrong with it.
-      ...(!parsed.ok && { contentAsStored: parsed.raw }),
+      ...(!parsed.ok && { contentAsStored: withoutIds(parsed.raw as Json, slugOf) }),
     };
   });
 }

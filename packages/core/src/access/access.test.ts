@@ -20,6 +20,7 @@ const MATRIX: Record<Capability, Role[]> = {
   "ai:choose-provider": everyone,
   "source:read": everyone,
   "account:manage": everyone,
+  "account:delete": [GUEST, MEMBER],
   "sandbox:reset": [GUEST],
   "unmapped-term:review": [OWNER],
   "source:manage": [OWNER],
