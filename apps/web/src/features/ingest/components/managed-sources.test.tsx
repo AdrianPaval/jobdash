@@ -37,7 +37,7 @@ function show(feeds: ManagedSource[], boards: ManagedSource[] = [], locale: "en"
     </NextIntlClientProvider>,
   );
 }
-const toggleOf = (name: string) => page.getByRole("button", { name: `Read every day: ${name}` });
+const toggleOf = (name: string) => page.getByRole("switch", { name: `Read every day: ${name}` });
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -45,8 +45,8 @@ beforeEach(() => {
 });
 
 test.each([
-  ["en", "On · 878 open jobs · 20 of 200 requests today"],
-  ["it", "Attiva · 878 annunci aperti · 20 di 200 richieste oggi"],
+  ["en", "878 open jobs · 20 of 200 requests today"],
+  ["it", "878 annunci aperti · 20 di 200 richieste oggi"],
 ] as const)("a source says how it is doing in %s", async (locale, state) => {
   const { container } = await show([makeSource({}), adzuna], [], locale);
   expect(container.textContent).toContain(state);

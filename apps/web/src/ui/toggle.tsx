@@ -11,7 +11,7 @@ export function Toggle({
     <button
       type="button"
       aria-pressed={isPressed}
-      className="group inline-flex items-center gap-2 rounded-control border border-line bg-sheet px-3 py-2 font-semibold whitespace-nowrap text-ink enabled:hover:bg-hover disabled:opacity-60 aria-pressed:border-button-ink"
+      className="group inline-flex items-center gap-2 rounded-control border border-line bg-sheet px-3 py-2 font-semibold whitespace-nowrap text-ink hover:bg-hover aria-pressed:border-button-ink"
       {...props}
     >
       <span

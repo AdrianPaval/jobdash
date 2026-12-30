@@ -57,7 +57,7 @@ export function ManagedSourceList({ sources: { feeds, ats } }: { sources: Manage
             {waiting.map(({ key, name }) => (
               <li
                 key={key}
-                className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3 py-2.5"
+                className="flex justify-between gap-x-4 px-3 py-2.5 max-md:flex-col md:items-center"
               >
                 <h3 className="font-semibold">{name}</h3>
                 <SourceSwitch sourceKey={key} name={name} isOn={false} lockedBy={WAITING} />
@@ -83,7 +83,7 @@ function Part({ title, about, aboutId, children }: PartProps) {
   );
 }
 
-/** Its state in words, its switch, and its runs. */
+/** How it is doing, its switch, and its runs. */
 function Source({ source }: { source: ManagedSource }) {
   const { key, name, isOn, isRemoved, runs } = source;
   const t = useTranslations("runs");
@@ -105,13 +105,12 @@ function Source({ source }: { source: ManagedSource }) {
   );
 }
 
-/** Such as "On · 878 open jobs · 20 of 200 requests today". */
-function State({ source: { isOn, isRemoved, openJobs, requests } }: { source: ManagedSource }) {
+/** Such as "878 open jobs · 20 of 200 requests today". */
+function State({ source: { openJobs, requests } }: { source: ManagedSource }) {
   const t = useTranslations("runs");
   const { used, perDay } = requests;
   return (
     <p>
-      {!isRemoved && <span className="font-semibold">{t(isOn ? "on" : "off")} · </span>}
       {t("openJobs", { count: openJobs })} ·{" "}
       {perDay === null ? t("requestsOnly", { used }) : t("requests", { used, perDay })}
     </p>

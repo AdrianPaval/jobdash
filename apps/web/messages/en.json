@@ -376,7 +376,9 @@
     "readDaily": "Read every day",
     "readDailyOf": "Read every day: {name}",
     "isOn": "On. The next run reads it.",
-    "isOff": "Off. The next runs leave it out."
+    "isOff": "Off. The next runs leave it out.",
+    "on": "On",
+    "off": "Off"
   },
   "sources": {
     "about": "The jobs here come from these sites and from companies’ own job boards. New ones are fetched every day, and a job found in several places appears once.",
@@ -407,7 +409,6 @@
     "boardsAbout": "The list of companies is kept in the code, so you can’t add or remove one here. You can switch each board off.",
     "waiting": "Waiting for permission",
     "waitingAbout": "The terms of these sites ask for a written permission. None is recorded in docs/source-permissions, so they can’t be switched on.",
-    "on": "On",
     "off": "Off",
     "openJobs": "{count, plural, one {# open job} other {# open jobs}}",
     "requests": "{used} of {perDay, plural, one {# request} other {# requests}} today",

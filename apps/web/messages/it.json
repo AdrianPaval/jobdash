@@ -376,7 +376,9 @@
     "readDaily": "Leggi ogni giorno",
     "readDailyOf": "Leggi ogni giorno: {name}",
     "isOn": "Attiva. Il prossimo aggiornamento la leggerà.",
-    "isOff": "Disattivata. I prossimi aggiornamenti la salteranno."
+    "isOff": "Disattivata. I prossimi aggiornamenti la salteranno.",
+    "on": "Attiva",
+    "off": "Disattivata"
   },
   "sources": {
     "about": "Gli annunci arrivano da questi siti e dalle pagine di lavoro delle aziende stesse. Ogni giorno ne arrivano di nuovi, e un annuncio presente in più posti compare una volta sola.",
@@ -407,7 +409,6 @@
     "boardsAbout": "L’elenco delle aziende si trova nel codice, quindi qui non puoi aggiungerne né toglierne. Puoi disattivare ogni pagina.",
     "waiting": "In attesa di un permesso",
     "waitingAbout": "Le condizioni di questi siti richiedono un permesso scritto. In docs/source-permissions non ce n’è nessuno, quindi non si possono attivare.",
-    "on": "Attiva",
     "off": "Disattivata",
     "openJobs": "{count, plural, one {# annuncio aperto} other {# annunci aperti}}",
     "requests": "{used} di {perDay, plural, one {# richiesta} other {# richieste}} oggi",

@@ -104,19 +104,20 @@ test("the owner sees how each source did in the last runs", async ({
 test("the owner switches a source off and on, and its jobs stay in Search", async ({
   page,
   signInAs,
-  messages: { ingest, runs, sources },
+  messages: { ingest, sources },
 }) => {
   await signInAs("admin");
   await page.goto("/jobs?scope=global&q=");
   const found = await page.getByRole("row").count();
   await page.goto("/admin");
   const jobicy = page.getByRole("region", { name: "Jobicy" });
-  const toggle = jobicy.getByRole("button", { name: `${ingest.readDaily}: Jobicy` });
-  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  const toggle = jobicy.getByRole("switch", { name: `${ingest.readDaily}: Jobicy` });
+  await expect(toggle).toHaveAttribute("aria-checked", "true");
   await toggle.press("Space");
   await expect(jobicy.getByRole("status")).toHaveText(ingest.isOff);
-  await expect(toggle).toHaveAttribute("aria-pressed", "false");
-  await expect(jobicy).toContainText(`${runs.off} ·`);
+  await expect(toggle).toHaveAttribute("aria-checked", "false");
+  await expect(toggle.getByText(ingest.off, { exact: true })).toBeVisible();
+  await expect(toggle.getByText(ingest.on, { exact: true })).toBeHidden();
   await expectAccessible(page);
   await expectNothingCutOff(page);
   await expectBigTargets(page.getByRole("main"));
@@ -129,7 +130,7 @@ test("the owner switches a source off and on, and its jobs stay in Search", asyn
   await page.goto("/admin");
   await toggle.press("Enter");
   await expect(jobicy.getByRole("status")).toHaveText(ingest.isOn);
-  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await expect(toggle).toHaveAttribute("aria-checked", "true");
 });
 
 test("a source that waits for a permission has a disabled switch that says why", async ({
@@ -140,7 +141,7 @@ test("a source that waits for a permission has a disabled switch that says why",
   await signInAs("admin");
   await page.goto("/admin");
   for (const name of ["Adzuna", "4dayweek.io", "Remotive"]) {
-    const toggle = page.getByRole("button", { name: `${ingest.readDaily}: ${name}` });
+    const toggle = page.getByRole("switch", { name: `${ingest.readDaily}: ${name}` });
     await expect(toggle).toBeDisabled();
     await expect(toggle).toHaveAccessibleDescription(runs.waitingAbout);
   }

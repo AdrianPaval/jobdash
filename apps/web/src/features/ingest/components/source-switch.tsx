@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
-import { Toggle } from "@/ui/toggle";
+import { Switch } from "@/ui/switch";
 import { switchSource } from "../actions";
 
 type Props = {
@@ -21,9 +21,11 @@ export function SourceSwitch({ sourceKey, name, isOn, lockedBy }: Props) {
   const [isWorking, start] = useTransition();
   const [message, setMessage] = useState("");
   return (
-    <div>
-      <Toggle
-        isPressed={isOn}
+    <div className="-mx-1 md:text-right">
+      <Switch
+        isOn={isOn}
+        on={t("ingest.on")}
+        off={t("ingest.off")}
         aria-label={t("ingest.readDailyOf", { name })}
         aria-disabled={isWorking}
         aria-describedby={lockedBy}
@@ -41,8 +43,8 @@ export function SourceSwitch({ sourceKey, name, isOn, lockedBy }: Props) {
         }}
       >
         {t("ingest.readDaily")}
-      </Toggle>
-      <p role="status" className="mt-2 text-meta font-semibold empty:hidden">
+      </Switch>
+      <p role="status" className="mt-1 px-1 text-meta font-semibold empty:hidden">
         {message}
       </p>
     </div>
