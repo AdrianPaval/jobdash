@@ -13,7 +13,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => router }));
 const server = vi.hoisted(() => ({ unlinkGitHub: vi.fn(), deleteAccount: vi.fn() }));
 vi.mock("../actions", () => server);
 
-const t = en.account;
+const t = en.accountSettings;
 const button = (name: string) => page.getByRole("button", { name, exact: true });
 const BOTH = { hasPassword: true, hasGitHub: true, hasTwoFactor: false };
 
@@ -21,7 +21,7 @@ const show = (props: Partial<Parameters<typeof SignInSettings>[0]> = {}) =>
   render(
     <NextIntlClientProvider
       locale="en"
-      messages={{ account: en.account, signIn: en.signIn, errors: en.errors }}
+      messages={{ accountSettings: en.accountSettings, signIn: en.signIn, errors: en.errors }}
     >
       <ToastProvider dismiss="Close">
         <main>

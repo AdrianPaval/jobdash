@@ -14,10 +14,10 @@ type Refusal = Extract<ActionResult<void>, { ok: false }>["message"];
 export function DeleteAccount() {
   const t = useTranslations();
   return (
-    <Expandable label={t("account.delete")}>
+    <Expandable label={t("accountSettings.delete")}>
       {() => (
         <AuthForm<Refusal>
-          submitLabel={t("account.deleteConfirm")}
+          submitLabel={t("accountSettings.deleteConfirm")}
           errorText={(reason) => t(reason === "failed" ? "errors.unexpected" : reason)}
           onSubmit={async (fields) => {
             const result = await deleteAccount({ email: field(fields, "email") });
@@ -28,7 +28,7 @@ export function DeleteAccount() {
           }}
         >
           <Field
-            label={t("account.typeEmail")}
+            label={t("accountSettings.typeEmail")}
             name="email"
             type="email"
             autoComplete="off"

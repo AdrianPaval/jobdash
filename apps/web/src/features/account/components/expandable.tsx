@@ -12,7 +12,7 @@ type Props = {
 
 /** A form behind a button. It opens in place, with the focus on its first field, and Cancel closes it. */
 export function Expandable({ label, children }: Props) {
-  const t = useTranslations("account");
+  const t = useTranslations("accountSettings");
   const [isOpen, setIsOpen] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
   if (!isOpen)

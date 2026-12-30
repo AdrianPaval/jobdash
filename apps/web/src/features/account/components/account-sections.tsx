@@ -66,7 +66,7 @@ export function SignInSection(props: {
   canLinkGitHub: boolean;
   error?: string | undefined;
 }) {
-  const t = useTranslations("account");
+  const t = useTranslations("accountSettings");
   return (
     <section aria-labelledby="sign-in-settings" className={SHEET}>
       <h2 id="sign-in-settings" tabIndex={-1} className={`${SECTION_HEADING} mb-3`}>
@@ -79,7 +79,7 @@ export function SignInSection(props: {
 
 /** What the app holds about this user: a copy of it, and its end. The owner's account has no end. */
 export function YourData({ isOwner }: { isOwner: boolean }) {
-  const t = useTranslations("account");
+  const t = useTranslations("accountSettings");
   return (
     <section aria-labelledby="your-data" className={SHEET}>
       <h2 id="your-data" className={`${SECTION_HEADING} mb-2`}>

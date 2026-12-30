@@ -46,16 +46,18 @@ function Password({ hasPassword }: { hasPassword: boolean }) {
   return (
     <Part
       title={t("signIn.password")}
-      text={t(hasPassword ? "account.passwordOn" : "account.passwordOff")}
+      text={t(hasPassword ? "accountSettings.passwordOn" : "accountSettings.passwordOff")}
     >
-      <Expandable label={t(hasPassword ? "account.changePassword" : "account.addPassword")}>
+      <Expandable
+        label={t(hasPassword ? "accountSettings.changePassword" : "accountSettings.addPassword")}
+      >
         {(close) => (
           <AuthForm<ErrorReason | "signInAgain">
             submitLabel={t("signIn.savePassword")}
             errorText={(reason) =>
               t(
                 reason === "wrongPassword"
-                  ? "account.wrongPassword"
+                  ? "accountSettings.wrongPassword"
                   : reason === "signInAgain"
                     ? "errors.sign_in_again"
                     : `signIn.${reason}`,
@@ -78,11 +80,11 @@ function Password({ hasPassword }: { hasPassword: boolean }) {
                 return reasonOfCode(code) ?? errorReason(error, "wrongPassword");
               }
               close();
-              done(t("account.passwordSaved"));
+              done(t("accountSettings.passwordSaved"));
             }}
           >
             {hasPassword && (
-              <PasswordField label={t("account.currentPassword")} name="currentPassword" />
+              <PasswordField label={t("accountSettings.currentPassword")} name="currentPassword" />
             )}
             <NewPasswordField label={t("signIn.newPassword")} />
           </AuthForm>
@@ -95,10 +97,10 @@ function Password({ hasPassword }: { hasPassword: boolean }) {
 /** What GitHub's way back says in the address. Anyone can write one, so the rest gets one general text. */
 const refusalOf = (code: string) =>
   code === "email_does_not_match" || code === "unable_to_link_account"
-    ? "account.gitHubOtherEmail"
+    ? "accountSettings.gitHubOtherEmail"
     : code === "account_already_linked_to_different_user"
-      ? "account.gitHubTaken"
-      : "account.gitHubFailed";
+      ? "accountSettings.gitHubTaken"
+      : "accountSettings.gitHubFailed";
 
 type Refusal = ReturnType<typeof refusalOf> | Extract<ActionResult<void>, { ok: false }>["message"];
 
@@ -118,14 +120,14 @@ function GitHub({ methods, error }: { methods: SignInMethods; error: string | un
         .linkSocial({ provider: "github", callbackURL: "/account", errorCallbackURL: "/account" })
         .catch(() => ({ error: { status: 0 } }));
       // When it worked, the browser is on its way to GitHub.
-      if (failed) setRefusal("account.gitHubFailed");
+      if (failed) setRefusal("accountSettings.gitHubFailed");
     });
   };
   const unlink = () => {
     start(async () => {
       setRefusal(undefined);
       const result = await unlinkGitHub(undefined).catch(() => null);
-      if (result?.ok) done(t("account.gitHubUnlinked"));
+      if (result?.ok) done(t("accountSettings.gitHubUnlinked"));
       else setRefusal(result?.message ?? "errors.unexpected");
     });
   };
@@ -133,7 +135,13 @@ function GitHub({ methods, error }: { methods: SignInMethods; error: string | un
   return (
     <Part
       title="GitHub"
-      text={t(isLast ? "account.gitHubLast" : hasGitHub ? "account.gitHubOn" : "account.gitHubOff")}
+      text={t(
+        isLast
+          ? "accountSettings.gitHubLast"
+          : hasGitHub
+            ? "accountSettings.gitHubOn"
+            : "accountSettings.gitHubOff",
+      )}
     >
       {refusal && (
         <p role="alert" className="mb-2.5 max-w-[65ch] font-semibold">
@@ -147,7 +155,7 @@ function GitHub({ methods, error }: { methods: SignInMethods; error: string | un
             if (!isBusy) (hasGitHub ? unlink : link)();
           }}
         >
-          {t(hasGitHub ? "account.unlinkGitHub" : "account.linkGitHub")}
+          {t(hasGitHub ? "accountSettings.unlinkGitHub" : "accountSettings.linkGitHub")}
         </Button>
       )}
     </Part>
@@ -159,40 +167,41 @@ function TwoFactor({ methods, isOwner }: { methods: SignInMethods; isOwner: bool
   const done = useDone();
   const { hasTwoFactor, hasPassword, hasGitHub } = methods;
   const text = isOwner
-    ? "account.twoFactorOwner"
+    ? "accountSettings.twoFactorOwner"
     : hasTwoFactor
-      ? "account.twoFactorOn"
+      ? "accountSettings.twoFactorOn"
       : hasPassword
-        ? "account.twoFactorOff"
-        : "account.twoFactorNeedsPassword";
+        ? "accountSettings.twoFactorOff"
+        : "accountSettings.twoFactorNeedsPassword";
   return (
     <Part
-      title={t("account.twoFactor")}
-      text={[t(text), ...(hasGitHub && hasPassword ? [t("account.twoFactorGitHub")] : [])].join(
-        " ",
-      )}
+      title={t("accountSettings.twoFactor")}
+      text={[
+        t(text),
+        ...(hasGitHub && hasPassword ? [t("accountSettings.twoFactorGitHub")] : []),
+      ].join(" ")}
     >
       {!isOwner && hasPassword && !hasTwoFactor && (
-        <Expandable label={t("account.turnOn")}>
+        <Expandable label={t("accountSettings.turnOn")}>
           {(close) => (
             <SetUpTwoFactor
-              intro={t("account.enterPassword")}
-              wrongPassword={t("account.wrongPassword")}
+              intro={t("accountSettings.enterPassword")}
+              wrongPassword={t("accountSettings.wrongPassword")}
               onDone={() => {
                 close();
-                done(t("account.twoFactorIsOn"));
+                done(t("accountSettings.twoFactorIsOn"));
               }}
             />
           )}
         </Expandable>
       )}
       {!isOwner && hasTwoFactor && (
-        <Expandable label={t("account.turnOff")}>
+        <Expandable label={t("accountSettings.turnOff")}>
           {(close) => (
             <AuthForm
-              submitLabel={t("account.turnOff")}
+              submitLabel={t("accountSettings.turnOff")}
               errorText={(reason) =>
-                t(reason === "wrongPassword" ? "account.wrongPassword" : `signIn.${reason}`)
+                t(reason === "wrongPassword" ? "accountSettings.wrongPassword" : `signIn.${reason}`)
               }
               onSubmit={async (fields) => {
                 const { error } = await authClient.twoFactor.disable({
@@ -200,7 +209,7 @@ function TwoFactor({ methods, isOwner }: { methods: SignInMethods; isOwner: bool
                 });
                 if (error) return errorReason(error, "wrongPassword");
                 close();
-                done(t("account.twoFactorIsOff"));
+                done(t("accountSettings.twoFactorIsOff"));
               }}
             >
               <PasswordField />

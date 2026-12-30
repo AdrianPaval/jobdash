@@ -299,7 +299,9 @@
     "once": "An invite’s link is shown only when you create it. A lost one can’t be read again: revoke that invite and create a new one.",
     "open": "Create or view invites",
     "users": "See who joined",
-    "display": "Language and theme",
+    "display": "Language and theme"
+  },
+  "accountSettings": {
     "signIn": "How you sign in",
     "passwordOn": "Changing it signs you out everywhere else.",
     "passwordOff": "You don’t have one: you joined with GitHub. With a password you have a second way in.",

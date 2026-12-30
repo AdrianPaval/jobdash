@@ -299,7 +299,9 @@
     "once": "Il link di un invito si vede solo quando lo crei. Se lo perdi non si può rileggere: revoca quell’invito e creane uno nuovo.",
     "open": "Crea o vedi gli inviti",
     "users": "Vedi chi si è iscritto",
-    "display": "Lingua e tema",
+    "display": "Lingua e tema"
+  },
+  "accountSettings": {
     "signIn": "Come accedi",
     "passwordOn": "Se la cambi, verrai disconnesso ovunque tranne qui.",
     "passwordOff": "Non ne hai una: sei entrato con GitHub. Con una password hai un secondo modo di accedere.",

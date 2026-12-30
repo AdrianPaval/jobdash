@@ -47,7 +47,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/account"
     getMessages(),
     searchParams,
   ]);
-  const { sandbox, errors, signIn, account } = messages;
+  const { sandbox, errors, signIn, accountSettings } = messages;
   const isOwner = role === "admin";
   return (
     <>
@@ -61,7 +61,8 @@ export default async function AccountPage({ searchParams }: PageProps<"/account"
             <SandboxSection persona={DEMO_PERSONA} sandbox={mine} />
           </NextIntlClientProvider>
         )}
-        <NextIntlClientProvider messages={{ account, signIn, errors }}>
+        {/* Not the `account` group: it tells of the owner's pages, and the browser gets all of it. */}
+        <NextIntlClientProvider messages={{ accountSettings, signIn, errors }}>
           {methods && (
             <SignInSection
               methods={methods}
