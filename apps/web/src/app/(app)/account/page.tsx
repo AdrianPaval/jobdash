@@ -6,10 +6,12 @@ import {
   DisplaySection,
   OwnerInvites,
   SignedInAs,
+  SignInSection,
+  YourData,
 } from "@/features/account/components/account-sections";
 import { SandboxSection } from "@/features/sandbox/components/sandbox-section";
 import { PageHeader } from "@/features/shell/components/page-header";
-import { requireSignedIn } from "@/server/auth/get-auth";
+import { getGitHub, requireSignedIn } from "@/server/auth/get-auth";
 import { getTheme } from "@/server/display-settings";
 import { getActor } from "@/server/get-actor";
 import { getCore } from "@/server/get-core";
@@ -27,16 +29,26 @@ async function countActiveInvites() {
   return invites.ok ? invites.value.filter(({ status }) => status === "active").length : null;
 }
 
-/** Who is signed in, the owner's invites or a guest's sandbox, and the display. Issue 1.12 adds the settings. */
-export default async function AccountPage() {
+async function getSignInMethods() {
+  const actor = await getActor();
+  const methods = actor && (await getCore().as(actor).account.signInMethods());
+  return methods?.ok ? methods.value : null;
+}
+
+/** Who is signed in and how, the owner's invites or a guest's sandbox, their data, and the display. */
+export default async function AccountPage({ searchParams }: PageProps<"/account">) {
   const { email, role } = await requireSignedIn(); // the page and its layout are built side by side
-  const [mine, activeInvites, theme, t, { sandbox, errors }] = await Promise.all([
+  const [mine, activeInvites, methods, theme, t, messages, { error }] = await Promise.all([
     getSandbox(),
     countActiveInvites(),
+    getSignInMethods(),
     getTheme(),
     getTranslations("shell"),
     getMessages(),
+    searchParams,
   ]);
+  const { sandbox, errors, signIn, account } = messages;
+  const isOwner = role === "admin";
   return (
     <>
       <PageHeader title={t("account")} />
@@ -49,6 +61,17 @@ export default async function AccountPage() {
             <SandboxSection persona={DEMO_PERSONA} sandbox={mine} />
           </NextIntlClientProvider>
         )}
+        <NextIntlClientProvider messages={{ account, signIn, errors }}>
+          {methods && (
+            <SignInSection
+              methods={methods}
+              isOwner={isOwner}
+              canLinkGitHub={getGitHub() !== undefined}
+              error={typeof error === "string" ? error : undefined}
+            />
+          )}
+          <YourData isOwner={isOwner} />
+        </NextIntlClientProvider>
         <DisplaySection theme={theme} />
       </div>
     </>

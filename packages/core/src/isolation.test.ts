@@ -1,7 +1,9 @@
 import { env } from "cloudflare:workers";
+import { strFromU8, unzipSync } from "fflate";
 import { expect, test } from "vitest";
 import type { UserFacades } from "./facades";
 import {
+  addAccount,
   EVERY_JOB,
   listAllJobs,
   makeActor,
@@ -29,7 +31,8 @@ const NOT_FOUND = { ok: false, error: { code: "not_found" } };
 const twoOwnersOfCvs = async (world: TestCore) => {
   const withCv = async () => {
     const actor = await makeActor(world);
-    return { cv: world.core.as(actor).cv, id: await makeCv(world, actor) };
+    const { account, cv } = world.core.as(actor);
+    return { account, cv, id: await makeCv(world, actor) };
   };
   return [await withCv(), await withCv()] as const;
 };
@@ -96,6 +99,47 @@ const CASES: IsolationMap<UserFacades> = {
       await theirs.saveScope({ remote: false, italy: true });
       await mine.saveScope({ remote: true, italy: false });
       expect(await theirs.scope()).toEqual({ ok: true, value: { remote: false, italy: true } });
+    },
+    signInMethods: async (world) => {
+      const [me, them] = [await makeActor(world), await makeActor(world)];
+      await addAccount(world, them.userId);
+      expect(await world.core.as(me).account.signInMethods()).toMatchObject({
+        value: { hasPassword: false },
+      });
+    },
+    unlinkGitHub: async (world) => {
+      const [me, them] = [await makeActor(world), await makeActor(world)];
+      for (const { userId } of [me, them]) {
+        await addAccount(world, userId);
+        await addAccount(world, userId, "github");
+      }
+      expect(await world.core.as(me).account.unlinkGitHub()).toMatchObject({ ok: true });
+      expect(await world.core.as(them).account.signInMethods()).toMatchObject({
+        value: { hasGitHub: true },
+      });
+    },
+    exportData: async (world) => {
+      const [mine, theirs] = await twoOwnersOfCvs(world);
+      await theirs.cv.update({ id: theirs.id, name: "Theirs" });
+      const answer = await mine.account.exportData();
+      if (!answer.ok) throw new Error(answer.error.code);
+      const { "export.json": file = new Uint8Array() } = unzipSync(answer.value.zip);
+      expect(strFromU8(file)).toContain("Demo CV");
+      expect(strFromU8(file)).not.toContain("Theirs");
+    },
+    delete: async (world) => {
+      const [me, them] = [await makeActor(world), await makeActor(world)];
+      const { account } = world.core.as(me);
+      // The email of someone else deletes neither of the two.
+      const answer = await account.delete({ email: `${them.userId}@example.com` });
+      expect(answer).toEqual({ ok: false, error: { code: "wrong_email" } });
+      expect(await account.delete({ email: `${me.userId}@example.com` })).toMatchObject({
+        ok: true,
+      });
+      const users = await world.core.as(await makeOwner(world)).admin.users.list();
+      const ids = users.ok ? users.value.map(({ id }) => id) : [];
+      expect(ids).toContain(them.userId);
+      expect(ids).not.toContain(me.userId);
     },
   },
   applications: {

@@ -35,10 +35,21 @@ export async function changeUser(
 }
 
 /** A way for them to sign in. */
-export async function addAccount({ db, clock, ids }: World, userId: string) {
+export async function addAccount(
+  { db, clock, ids }: World,
+  userId: string,
+  providerId: "credential" | "github" = "credential",
+) {
   const now = new Date(clock.now());
+  const isPassword = providerId === "credential";
   await db.insert(account).values({
-    ...{ id: ids.new(), accountId: userId, providerId: "credential", userId, password: "hash" },
+    ...{
+      id: ids.new(),
+      accountId: isPassword ? userId : `number-of-${userId}`,
+      providerId,
+      userId,
+    },
+    password: isPassword ? "password-hash" : null,
     ...{ createdAt: now, updatedAt: now },
   });
 }

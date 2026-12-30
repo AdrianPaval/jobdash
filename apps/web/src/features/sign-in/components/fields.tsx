@@ -34,12 +34,13 @@ export function NewPasswordField({ label }: { label: string }) {
   );
 }
 
-export function PasswordField() {
+/** The password of today. Beside a new one, it needs another name and label. */
+export function PasswordField({ label, name = "password" }: { label?: string; name?: string }) {
   const t = useTranslations("signIn");
   return (
     <Field
-      label={t("password")}
-      name="password"
+      label={label ?? t("password")}
+      name={name}
       type="password"
       autoComplete="current-password"
       required

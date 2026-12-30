@@ -124,6 +124,13 @@ The `ai_usage` ledger checks every limit **before** a call, as a reservation (00
 ### Account self-service
 
 - Every user can change their password (current password required), link or unlink GitHub (at least one sign-in method must remain), export their data (0018) and delete their account (0006).
+- **As built** (2026-12-30, [#16](https://github.com/AdrianPaval/jobdash/issues/16)):
+  - Changing the password ends every other session. Better Auth's own way of doing that also replaces the current one, which would sign the owner out for lack of a code, so we end the others ourselves.
+  - Whoever joined with GitHub can add a password. As there is no old one to ask for, it needs a sign-in from the last 15 minutes. So do unlinking GitHub and deleting the account.
+  - Only a GitHub account with this account's email, verified, can be linked, and only from the Account page: signing in never links one, or an unlinked account would come back. The owner can't link one.
+  - Unlinking is one statement in core that also checks for a password. Better Auth reads first and deletes later, so two requests at once could remove both ways in.
+  - 2FA needs a password, and GitHub sign-in doesn't ask for the code. The page says so.
+  - Deleting asks for the account's email. The owner can't delete their own account: nobody could run the app after that.
 - **Email can't be changed**, by the user or the owner: a new address can't be verified, and email-bound invites and GitHub linking rely on it. The workaround is a new invite.
 - **Lost password:** there's no self-serve reset. The owner generates a **one-time reset link** (Better Auth verification token, 1-hour expiry) from the user list and passes it on like an invite: `/reset-password#<token>`. A newer link replaces an older one, and a new password ends every session (2026-12-28). The owner never sets or sees the password.
 

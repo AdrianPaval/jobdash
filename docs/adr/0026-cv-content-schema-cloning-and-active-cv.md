@@ -240,6 +240,10 @@ This is a sketch: exact helper names and messages are settled at build time. The
 - **Domain-shaped, not table rows.** Catalog references are slugs plus labels (the `skillIds` tags become `skills: ["react", …]`), times are ISO 8601 UTC, and there are no internal integer ids.
   - Top-level keys: `format: "jobdash-export"`, `version`, `generatedAt`, `preferences` (active CV, scope), `cvs[]` (with `content` upgraded to the latest version and `skills[]`), `cvSnapshots[]`, `cvImports[]` (metadata plus file path), then the other modules' sections.
 - `core/account.exportData()` builds the ZIP. Each module contributes its own section through an internal `exportFor(userId)`.
+- **As built** (2026-12-30, [#16](https://github.com/AdrianPaval/jobdash/issues/16)): `account`, `signInMethods[]`, `sessions[]`, `inviteUsed`, `preferences`, `cvs[]` and `applications[]`, without passwords, keys or tokens. Uploads, snapshots and AI data join with their features.
+  - The schema in the ZIP is `CvContent`'s, changed as the content is: no entry `id`, `skills` for `skillIds`, and no other field allowed. JSON Schema can't say that an end isn't before its start, nor the 64 KB limit, and it doesn't check that an email or a link is well formed.
+  - A CV that can't be read has `content: null` and `contentAsStored`.
+  - `export-data.test.ts` finds every table with user data in the database, and fails for one that is neither exported nor left out with a reason.
 - There is no import from an export in v1. JSON Resume output may come later as an extra.
 
 ### The import boundary

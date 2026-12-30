@@ -13,18 +13,23 @@ export const useScriptRuns = () =>
     () => false,
   );
 
-type Props = {
+type Props<Reason extends string> = {
   submitLabel: string;
   /** Returns why it was refused, or nothing when it worked. A crash counts as "failed". */
-  onSubmit: (fields: FormData) => Promise<ErrorReason | undefined>;
+  onSubmit: (fields: FormData) => Promise<Reason | undefined>;
   /** The text for a reason. Asked at every render, so it follows a change of language. */
-  errorText: (reason: ErrorReason) => string;
+  errorText: (reason: Reason | "failed") => string;
   children: ReactNode;
 };
 
 /** A form that shows one error and can't be sent twice at once. */
-export function AuthForm({ submitLabel, onSubmit, errorText, children }: Props) {
-  const [error, setError] = useState<ErrorReason>();
+export function AuthForm<Reason extends string = ErrorReason>({
+  submitLabel,
+  onSubmit,
+  errorText,
+  children,
+}: Props<Reason>) {
+  const [error, setError] = useState<Reason | "failed">();
   const [pending, setPending] = useState(false);
   const ready = useScriptRuns();
 

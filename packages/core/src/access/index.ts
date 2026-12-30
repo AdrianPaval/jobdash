@@ -76,6 +76,6 @@ export type Actor = { userId: string; signedInAt: Date } & (
 
 const FRESH_FOR_MS = 15 * 60 * 1000;
 
-/** Destructive owner actions need a sign-in from the last 15 minutes (ADR 0021). */
-export const isFresh = ({ signedInAt }: Actor, clock: Clock) =>
+/** Destructive actions, and a new way into an account, need a sign-in from the last 15 minutes (ADR 0021). */
+export const isFresh = ({ signedInAt }: Pick<Actor, "signedInAt">, clock: Clock) =>
   clock.now() - signedInAt.getTime() <= FRESH_FOR_MS;

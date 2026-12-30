@@ -1,3 +1,6 @@
+import { readFile } from "node:fs/promises";
+import { hashPassword } from "better-auth/crypto";
+import { addUser, PASSWORD, totp } from "../../src/server/auth/testing/accounts";
 import { expectAccessible, expectBigTargets, expectNothingCutOff } from "../checks";
 import { expect, test } from "../fixtures";
 
@@ -73,4 +76,98 @@ test("nobody else is told that there is a page of invites", async ({
       expect(await page.content()).not.toContain(t.account.open);
     }
   }
+});
+
+test("a member changes the password, downloads their data, deletes the account, and can't sign in", async ({
+  page,
+  app,
+  messages: t,
+}) => {
+  test.slow(); // it checks the page in both themes and at every width
+  const email = "ada@example.com";
+  const NEW_PASSWORD = "another-horse-battery";
+  await addUser(app, await hashPassword(PASSWORD), email, "member");
+  const signIn = async (password: string) => {
+    await page.getByLabel(t.signIn.email).fill(email);
+    await page.getByLabel(t.signIn.password).fill(password);
+    await page.getByRole("button", { name: t.signIn.signIn }).click();
+  };
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await page.goto("/sign-in");
+  await signIn(PASSWORD);
+  await expect(page).toHaveURL(/\/jobs\?scope=/);
+
+  await page.goto("/account");
+  await button(t.account.changePassword).click();
+  await page.getByLabel(t.account.currentPassword).fill("not-my-password");
+  await page.getByLabel(t.signIn.newPassword).fill(NEW_PASSWORD);
+  await button(t.account.delete).click();
+  await button(t.account.turnOn).click();
+  await expectAccessible(page);
+  await expectNothingCutOff(page);
+  await expectBigTargets(page.locator("main"));
+  await button(t.signIn.savePassword).click();
+  await expect(page.getByText(t.account.wrongPassword)).toBeVisible();
+  await page.getByLabel(t.account.currentPassword).fill(PASSWORD);
+  await button(t.signIn.savePassword).click();
+  await expect(page.getByRole("status").getByText(t.account.passwordSaved)).toBeVisible();
+
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("link", { name: t.account.export }).click(),
+  ]);
+  expect(download.suggestedFilename()).toMatch(/^jobdash-export-\d{4}-\d\d-\d\d\.zip$/);
+  const zip = await readFile(await download.path());
+  expect(zip.subarray(0, 2).toString()).toBe("PK");
+
+  await page.getByLabel(t.account.typeEmail).fill("grace@example.com");
+  await button(t.account.deleteConfirm).click();
+  await expect(page.getByText(t.errors.wrong_email)).toBeVisible();
+  await page.getByLabel(t.account.typeEmail).fill(email);
+  await button(t.account.deleteConfirm).click();
+  await expect(page.getByText(t.signIn.deleted)).toBeVisible();
+  await expectAccessible(page);
+  expect(await app.DB.prepare("SELECT count(*) AS n FROM user").first("n")).toBe(0);
+  await app.DB.exec("DELETE FROM rate_limit");
+  await signIn(NEW_PASSWORD);
+  await expect(page.getByText(t.signIn.wrongPassword)).toBeVisible();
+  await page.goto("/api/account/export");
+  await expect(page, "nothing left to download").toHaveURL("/sign-in");
+});
+
+test("a member turns two-factor authentication on and off", async ({ page, app, messages: t }) => {
+  const email = "ada@example.com";
+  await addUser(app, await hashPassword(PASSWORD), email, "member");
+  await page.goto("/sign-in");
+  await page.getByLabel(t.signIn.email).fill(email);
+  await page.getByLabel(t.signIn.password).fill(PASSWORD);
+  await page.getByRole("button", { name: t.signIn.signIn }).click();
+  await expect(page).toHaveURL(/\/jobs\?scope=/);
+  await page.goto("/account");
+  await page.getByRole("button", { name: t.account.turnOn }).click();
+  await page.getByLabel(t.signIn.password, { exact: true }).fill(PASSWORD);
+  await page.getByRole("button", { name: t.signIn.continue, exact: true }).click();
+  const key = await page.getByRole("link", { name: t.signIn.openApp }).getAttribute("href");
+  await expectAccessible(page);
+  await expectNothingCutOff(page);
+  await page.getByLabel(t.signIn.codesSaved).check();
+  await page.getByLabel(t.signIn.code).fill(totp(key ?? ""));
+  await page.getByRole("button", { name: t.signIn.finish }).click();
+  await expect(page.getByText(t.account.twoFactorOn)).toBeVisible();
+  await page.getByRole("button", { name: t.account.turnOff }).click();
+  await page.getByLabel(t.signIn.password, { exact: true }).fill(PASSWORD);
+  await page.getByRole("button", { name: t.account.turnOff }).click();
+  await expect(page.getByText(t.account.twoFactorOff)).toBeVisible();
+});
+
+test("the owner's account can't be deleted, nor its 2FA turned off", async ({
+  page,
+  messages: t,
+  signInAs,
+}) => {
+  await signInAs("admin");
+  await page.goto("/account?error=email_does_not_match");
+  await expect(page.getByText(t.account.deleteOwner)).toBeVisible();
+  for (const name of [t.account.delete, t.account.turnOff, t.account.linkGitHub])
+    await expect(page.getByRole("button", { name, exact: true })).toHaveCount(0);
 });
