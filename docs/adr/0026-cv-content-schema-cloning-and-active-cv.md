@@ -376,7 +376,7 @@ Decided in [Decide how a CV gets into P1](../planning/issues/34-p1-cv.md) on 202
   - ~~the conditional `INSERT … SELECT … WHERE (SELECT COUNT(*)…) < ?`, followed by `cv_skill` inserts that select from it, in one batch~~ **Yes** (2026-12-26), see Verified below;
   - ~~`z.toJSONSchema(CvContent)` output with the transforms and refinements (fallback: a hand-kept JSON Schema checked by a test)~~ **Yes** (2026-12-30, [#16](https://github.com/AdrianPaval/jobdash/issues/16)): with `io: "input"` it works, and an exported CV is checked against it in a test. It leaves the refinements out, see GDPR export above;
   - ~~a per-module schema export plus an ESLint import rule that enforces table ownership cheaply (fallback: a code-review checklist item)~~ **Yes** (2026-12-26): one `@jobdash/db/schema/<module>` entry per owner, and `jobdash/import-boundaries` lets only that core module import it. A schema file without a named owner is refused. Drizzle's `db.query` is refused in `core`, because it reaches every table without an import. Raw SQL that names another module's table isn't caught, so that part is in the review checklist (CONTRIBUTING.md);
-  - from the CV builder prototype: `@react-pdf/renderer` lazy-loaded in the OpenNext client build (chunk size, first render of a two-page CV with both registered font families on a mid-range phone, the Italian hyphenation callback): [#26](https://github.com/AdrianPaval/jobdash/issues/26); and `field-sizing: content` support with the auto-grow fallback: [#24](https://github.com/AdrianPaval/jobdash/issues/24).
+  - from the CV builder prototype: `@react-pdf/renderer` lazy-loaded in the OpenNext client build (chunk size, first render of a two-page CV with both registered font families on a mid-range phone, the Italian hyphenation callback): [#26](https://github.com/AdrianPaval/jobdash/issues/26); ~~and `field-sizing: content` support with the auto-grow fallback~~ (2026-12-31, [#24](https://github.com/AdrianPaval/jobdash/issues/24)): not needed, see Verified below.
 
 ## Verified (2026-12-26)
 
@@ -390,3 +390,11 @@ Decided in [Decide how a CV gets into P1](../planning/issues/34-p1-cv.md) on 202
 - **The skill picker on a real Android phone (Chrome): yes, upright.** The list shows in full above the keyboard, and adding a skill keeps the keyboard open and the focus in the field.
 - **Held sideways it is tight.** The keyboard leaves about 100px, so the field moves to the very top and the list shrinks to one option at a time, which scrolls. The full-screen sheet wouldn't have more room, so the fallback isn't used.
 - **Not checked yet: a real iPhone (Safari).** An emulated phone can't show it, because it has no on-screen keyboard.
+
+## Verified (2026-12-31)
+
+- **Fields that grow with their text don't use `field-sizing: content`.** Some browsers lack it, so the fallback was needed anyway, and it works in all of them: the box around a field holds the same text, unseen, and the field lies over it. One way, so one thing to test.
+- **How the text is saved ([#24](https://github.com/AdrianPaval/jobdash/issues/24)):** `cv.update` takes `text`, with only the fields that changed (`fullName`, `headline`, `email`, `phone`, `city`, `summary`), and writes them into the stored document if that is still the one it read. So two tabs only meet in the same field, where the last one wins, and what the editor doesn't show yet stays as it is.
+- **The headline rule stays on the server.** When a new role or language changes the headline, the answer to that save says so (`newHeadline`) and the page shows it, unless the user typed another one meanwhile. A headline sent in the same save wins.
+- **A document that can't be read takes no text.** Its settings and skills can still change. The "needs repair" view is [#25](https://github.com/AdrianPaval/jobdash/issues/25).
+- **Printed skills** are ordered by years, then label, until demand exists ([#20](https://github.com/AdrianPaval/jobdash/issues/20)).

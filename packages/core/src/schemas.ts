@@ -12,6 +12,7 @@ export {
   newCvSchema,
   type CvChanges,
   type CvSkillInput,
+  type CvText,
   type NewCv,
 } from "./cv/schemas";
 export { ingestPayloadSchema, type IngestPayload } from "./ingest/schemas";

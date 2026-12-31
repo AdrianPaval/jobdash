@@ -1,4 +1,4 @@
-import { cv, cvSkill } from "@jobdash/db/schema/cv";
+import { cv, cvSkill, type CV_TEMPLATES } from "@jobdash/db/schema/cv";
 import { role, skill } from "@jobdash/db/schema/skills";
 import { and, asc, desc, eq, exists, ne, sql } from "drizzle-orm";
 import { can, type Actor } from "../access/index";
@@ -7,7 +7,7 @@ import type { Deps } from "../create-core";
 import { insertCapped } from "../insert-capped";
 import { italianLabel, type Label } from "../labels";
 import { fail, ok, type Result } from "../result";
-import { emptyCvContent, type CvLanguage } from "./content";
+import { emptyCvContent, parseCvContent, type CvContent, type CvLanguage } from "./content";
 import { CV_CAPS } from "./limits";
 import { ownCv, roleLabel } from "./own-cv";
 import type { CvSkillInput, NewCv } from "./schemas";
@@ -32,6 +32,9 @@ export type CvSkill = CvSkillInput & {
 export type Cv = Omit<CvSummary, "skillCount"> & {
   targetRoleId: number | null;
   skills: CvSkill[];
+  template: (typeof CV_TEMPLATES)[number];
+  /** What is written on its page. Null when what is stored can't be read. */
+  content: CvContent | null;
 };
 
 /** Drizzle can't tell that a CV without a role has no labels either. */
@@ -78,6 +81,9 @@ export const createCv = (deps: Deps, actor: Actor) => {
             targetRoleId: cv.targetRoleId,
             role: { en: role.labelEn, it: italianLabel(role) },
             updatedAt: cv.updatedAt,
+            template: cv.template,
+            stored: cv.content,
+            version: cv.contentSchemaVersion,
           })
           .from(cv)
           .leftJoin(role, eq(role.id, cv.targetRoleId))
@@ -97,7 +103,11 @@ export const createCv = (deps: Deps, actor: Actor) => {
           .where(ownCv(userId, id))
           .orderBy(asc(skill.id)),
       ]);
-      return found ? ok({ ...found, role: labelOrNone(found.role), skills }) : fail("not_found");
+      if (!found) return fail("not_found");
+      const { stored, version, ...rest } = found;
+      const parsed = parseCvContent(stored, version);
+      const content = parsed.ok ? parsed.content : null;
+      return ok({ ...rest, role: labelOrNone(rest.role), skills, content });
     },
 
     /** The user's first CV is active at once. */

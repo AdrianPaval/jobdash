@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { createAutosave, type SaveStatus } from "./autosave";
 
 type Answer = Awaited<ReturnType<Parameters<typeof createAutosave>[0]["save"]>>;
-const OK: Answer = { ok: true, value: undefined };
+const OK: Answer = { ok: true, value: {} };
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -15,13 +15,20 @@ afterEach(() => {
 function setUp() {
   const save = vi.fn<(changes: CvChanges) => Promise<Answer>>().mockResolvedValue(OK);
   const statuses: SaveStatus["is"][] = [];
+  const onSaved = vi.fn();
   const autosave = createAutosave({
     id: "cv-1",
     save,
     onStatus: ({ is }) => statuses.push(is),
-    onSaved: () => undefined,
+    onSaved,
   });
-  return { save, statuses, autosave, saves: () => save.mock.calls.map(([changes]) => changes) };
+  return {
+    save,
+    statuses,
+    autosave,
+    onSaved,
+    saves: () => save.mock.calls.map(([changes]) => changes),
+  };
 }
 const skill = (skillId: number, years: number | null = null) =>
   new Map([[skillId, { skillId, years, level: null }]]);
@@ -107,4 +114,43 @@ test("an edit during a save waits for it, and leaving waits for both", async () 
     { id: "cv-1", name: "One" },
     { id: "cv-1", name: "Two" },
   ]);
+});
+
+test("each field of the text is saved once, as it was last typed", async () => {
+  const { autosave, save, saves } = setUp();
+  save.mockRejectedValueOnce(new Error("offline"));
+  autosave.edit({ text: { fullName: "Al", summary: "Builds boats." } });
+  await vi.advanceTimersByTimeAsync(700);
+  autosave.edit({ text: { fullName: "Alex" } });
+  await vi.advanceTimersByTimeAsync(700);
+  expect(saves()[1]).toEqual({ id: "cv-1", text: { fullName: "Alex", summary: "Builds boats." } });
+  expect(autosave.hasUnsaved()).toBe(false);
+});
+
+test("a headline typed during a save isn't replaced by the one that followed the role", async () => {
+  const { autosave, save, onSaved } = setUp();
+  const answer: Answer = { ok: true, value: { newHeadline: "Data Analyst" } };
+  save.mockResolvedValueOnce(answer).mockImplementationOnce(() => {
+    autosave.edit({ text: { headline: "Mine" } });
+    return Promise.resolve(answer);
+  });
+  const sent = expect.objectContaining({ targetRoleId: 8 }) as object;
+  autosave.edit({ targetRoleId: 8 });
+  await autosave.flush();
+  expect(onSaved).toHaveBeenLastCalledWith(sent, "Data Analyst");
+  autosave.edit({ targetRoleId: 8 });
+  await autosave.flush();
+  expect(onSaved).toHaveBeenNthCalledWith(2, sent, undefined);
+});
+
+test("what can't be saved as it is stays unsaved, and holds up nothing else", async () => {
+  const { autosave, saves } = setUp();
+  autosave.hold(true);
+  autosave.edit({ name: "New" });
+  expect(await autosave.flush()).toBe(false);
+  expect(saves()).toEqual([{ id: "cv-1", name: "New" }]);
+  expect(autosave.hasUnsaved()).toBe(true);
+  autosave.hold(false);
+  expect(await autosave.flush()).toBe(true);
+  expect(autosave.hasUnsaved()).toBe(false);
 });

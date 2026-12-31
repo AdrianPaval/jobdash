@@ -7,7 +7,7 @@ import { render } from "vitest-browser-react";
 import { page, userEvent } from "vitest/browser";
 import en from "../../../../messages/en.json";
 import it from "../../../../messages/it.json";
-import { CvForm } from "./cv-form";
+import { CvEditor } from "./cv-editor";
 
 const router = { push: vi.fn(), refresh: vi.fn() };
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
@@ -39,6 +39,8 @@ const LIMITS = {
   skills: 80,
   years: 40,
   levels: ["A1", "A2", "B1", "B2", "C1", "C2", "native"],
+  text: { fullName: 100, headline: 120, email: 254, phone: 40, city: 100, summary: 1200 },
+  email: String.raw`^[^\s@]+@[^\s@]+\.[a-z]{2,}$`,
 } as const;
 const CV: Cv = {
   id: "cv-1",
@@ -49,20 +51,38 @@ const CV: Cv = {
   targetRoleId: 7,
   role: { en: "Frontend developer", it: "Sviluppatore frontend" },
   skills: [onCv(3, 4), onCv(2)],
+  template: "letter",
+  content: {
+    basics: {
+      fullName: "Alex Rossi",
+      headline: "Frontend developer",
+      email: null,
+      phone: null,
+      location: { city: null, country: null },
+      links: [],
+    },
+    summary: null,
+    experience: [],
+    education: [],
+    projects: [],
+    certifications: [],
+    privacyConsent: false,
+  },
 };
 
-const saved = () => Promise.resolve({ ok: true, value: undefined } as const);
+const saved = () => Promise.resolve({ ok: true, value: {} } as const);
 const save = vi.fn<(changes: CvChanges) => ReturnType<typeof saved>>();
 beforeEach(() => {
   vi.clearAllMocks();
   save.mockImplementation(saved);
 });
 
-const renderForm = (cv = CV, locale: "en" | "it" = "en") => {
+const words = { en: en.cvs.letterWords, it: it.cvs.letterWords };
+const renderEditor = (cv = CV, locale: "en" | "it" = "en") => {
   const { cvs, errors } = { en, it }[locale];
   return render(
     <NextIntlClientProvider locale={locale} messages={{ cvs, errors }}>
-      <CvForm cv={cv} skills={SKILLS} roles={ROLES} limits={LIMITS} save={save} />
+      <CvEditor cv={cv} skills={SKILLS} roles={ROLES} limits={LIMITS} words={words} save={save} />
       <a href="/jobs?q=react">Search</a>
       <button type="button">Sign out</button>
     </NextIntlClientProvider>,
@@ -73,6 +93,9 @@ const years = (name: string) =>
   page.getByRole("textbox", { name: t.years.replace("{skill}", name) });
 const remove = (name: string) =>
   page.getByRole("button", { name: t.remove.replace("{skill}", name) });
+const field = (name: keyof typeof t.text) =>
+  page.getByRole("textbox", { name: t.text[name], exact: true });
+const openSettings = () => page.getByText(t.settings).click();
 const picker = () => page.getByRole("combobox", { name: t.picker.label });
 /** The changes of each save so far. */
 const saves = () => save.mock.calls.map(([changes]) => changes);
@@ -80,23 +103,30 @@ const saves = () => save.mock.calls.map(([changes]) => changes);
 function outcome() {
   const skills = new Map<number, unknown>();
   let settings = {};
-  for (const { setSkills = [], removeSkills = [], ...rest } of saves()) {
+  let text = {};
+  for (const { setSkills = [], removeSkills = [], text: typed, ...rest } of saves()) {
     settings = { ...settings, ...rest };
+    text = { ...text, ...typed };
     for (const one of setSkills) skills.set(one.skillId, one);
     for (const id of removeSkills) skills.set(id, null);
   }
-  return { ...settings, skills: Object.fromEntries(skills) };
+  return {
+    ...settings,
+    ...(Object.keys(text).length > 0 && { text }),
+    skills: Object.fromEntries(skills),
+  };
 }
 
 test("a change is saved by itself, and alone", async () => {
-  await renderForm();
+  await renderEditor();
   await years("React").fill("12");
   await expect.element(page.getByText(/^Saved \d\d:\d\d$/)).toBeVisible();
   expect(saves()).toEqual([{ id: "cv-1", setSkills: [{ skillId: 3, years: 12, level: null }] }]);
 });
 
 test("settings are saved, and a role can be taken away", async () => {
-  await renderForm();
+  await renderEditor();
+  await openSettings();
   await page.getByRole("textbox", { name: t.name }).fill("Data");
   await page.getByRole("combobox", { name: t.language }).selectOptions("it");
   await page.getByRole("combobox", { name: t.role }).selectOptions(t.noRole);
@@ -109,7 +139,8 @@ test("settings are saved, and a role can be taken away", async () => {
 });
 
 test("a CV keeps its name while the field is empty", async () => {
-  await renderForm();
+  await renderEditor();
+  await openSettings();
   const name = page.getByRole("textbox", { name: t.name });
   await name.click();
   for (let left = CV.name.length; left > 0; left--) await userEvent.keyboard("{Backspace}");
@@ -121,7 +152,7 @@ test("a CV keeps its name while the field is empty", async () => {
 });
 
 test("leaving the form saves at once, for example to sign out", async () => {
-  await renderForm();
+  await renderEditor();
   await years("React").fill("5");
   const before = performance.now();
   await page.getByRole("button", { name: "Sign out" }).click();
@@ -131,7 +162,8 @@ test("leaving the form saves at once, for example to sign out", async () => {
 
 test("a role that has left the list still shows, and can be taken away", async () => {
   const role = { en: "Webmaster", it: "Webmaster" };
-  await renderForm({ ...CV, targetRoleId: 99, role });
+  await renderEditor({ ...CV, targetRoleId: 99, role });
+  await openSettings();
   const select = page.getByRole("combobox", { name: t.role });
   await expect.element(select).toHaveDisplayValue("Webmaster");
   await select.selectOptions(t.noRole);
@@ -139,7 +171,7 @@ test("a role that has left the list still shows, and can be taken away", async (
 });
 
 test("skills are added and removed, and the focus never gets lost", async () => {
-  await renderForm();
+  await renderEditor();
   await picker().click();
   await userEvent.keyboard("typ{Enter}acc{Enter}");
   await expect.element(years("TypeScript")).toBeVisible();
@@ -164,7 +196,7 @@ test("skills are added and removed, and the focus never gets lost", async () => 
 });
 
 test("a language has a level instead of years, and a wrong number of years isn't saved", async () => {
-  await renderForm();
+  await renderEditor();
   await expect.element(years("English")).not.toBeInTheDocument();
   await years("React").fill("41");
   await expect.element(page.getByText(t.yearsWrong.replace("{max, number}", "40"))).toBeVisible();
@@ -178,7 +210,7 @@ test("a language has a level instead of years, and a wrong number of years isn't
 
 test("a save that fails says so, and the edit isn't lost", async () => {
   save.mockRejectedValueOnce(new Error("offline"));
-  await renderForm();
+  await renderEditor();
   await years("React").fill("5");
   await expect.element(page.getByRole("status").getByText(t.retrying)).toBeVisible();
   await expect.element(page.getByText(/^Saved/)).toBeVisible();
@@ -191,10 +223,10 @@ test("a link waits for the save, so that the next page is never of an older CV",
   save.mockImplementation(
     () =>
       new Promise((resolve) => {
-        finish = () => resolve({ ok: true, value: undefined });
+        finish = () => resolve({ ok: true, value: {} });
       }),
   );
-  await renderForm();
+  await renderEditor();
   await years("React").fill("5");
   await page.getByRole("link", { name: "Search" }).click();
   await expect.poll(saves, { message: "at once, not after the pause" }).toHaveLength(1);
@@ -204,7 +236,7 @@ test("a link waits for the save, so that the next page is never of an older CV",
 });
 
 test("leaving in any other way still saves, and the pages kept by the browser are read again", async () => {
-  const screen = await renderForm();
+  const screen = await renderEditor();
   await years("React").fill("5");
   await screen.unmount();
   await expect.poll(saves).toHaveLength(1);
@@ -218,7 +250,7 @@ test("the last skill that fits keeps the focus, and then the CV says it is full"
     label: { en: `Skill ${index}`, it: `Skill ${index}` },
     isRetired: index === 0,
   }));
-  await renderForm({ ...CV, skills });
+  await renderEditor({ ...CV, skills });
   await expect.element(page.getByText(t.skillsFull)).not.toBeInTheDocument();
   await picker().click();
   await userEvent.keyboard("typ{Enter}");
@@ -230,9 +262,145 @@ test("the last skill that fits keeps the focus, and then the CV says it is full"
 });
 
 test("names follow the CV's language, not the page's, and axe finds nothing", async () => {
-  const screen = await renderForm({ ...CV, language: "en", skills: [onCv(1)] }, "it");
+  const screen = await renderEditor({ ...CV, language: "en", skills: [onCv(1)] }, "it");
   await expect
     .element(page.getByRole("button", { name: it.cvs.remove.replace("{skill}", "Accessibility") }))
     .toBeVisible();
   expect((await axe.run(screen.container)).violations).toEqual([]);
+});
+
+test("the page shows what the CV says, and typing on it saves only that field", async () => {
+  await renderEditor();
+  await expect.element(field("fullName")).toHaveValue("Alex Rossi");
+  await expect.element(field("headline")).toHaveValue("Frontend developer");
+  await field("summary").fill("Builds boats.\nAnd apps.");
+  await expect.poll(saves).toEqual([{ id: "cv-1", text: { summary: "Builds boats.\nAnd apps." } }]);
+});
+
+test("typing goes on during a save, a failed one too, and no key or focus is lost", async () => {
+  const answers: (() => void)[] = [];
+  save.mockImplementation(
+    () =>
+      new Promise((resolve, reject) => {
+        answers.push(
+          answers.length === 1
+            ? () => {
+                reject(new Error("offline"));
+              }
+            : () => {
+                resolve({ ok: true, value: {} });
+              },
+        );
+      }),
+  );
+  await renderEditor();
+  await field("summary").click();
+  await userEvent.keyboard("One");
+  await expect.poll(saves).toHaveLength(1);
+  await userEvent.keyboard(" two");
+  answers[0]?.();
+  await expect.poll(saves).toHaveLength(2);
+  await userEvent.keyboard(" three");
+  answers[1]?.();
+  await expect.element(page.getByRole("status").getByText(t.retrying)).toBeVisible();
+  await userEvent.keyboard(" four");
+  await expect.element(field("summary")).toHaveFocus();
+  await expect.element(field("summary")).toHaveValue("One two three four");
+  await expect
+    .poll(() => saves().at(-1), { timeout: 5000 })
+    .toEqual({
+      id: "cv-1",
+      text: { summary: "One two three four" },
+    });
+  answers.at(-1)?.();
+  await expect.element(page.getByText(/^Saved/)).toBeVisible();
+});
+
+test("only plain text goes in, and a field of one line stays one line", async () => {
+  await renderEditor();
+  const paste = async (name: "summary" | "headline") => {
+    await field(name).fill("");
+    await field(name).click();
+    const clipboard = new DataTransfer();
+    clipboard.setData("text/html", "<b>Boats</b><br><i>and apps</i>");
+    clipboard.setData("text/plain", "Boats\nand apps");
+    const target = document.activeElement as HTMLTextAreaElement;
+    const isAllowed = target.dispatchEvent(
+      new ClipboardEvent("paste", { clipboardData: clipboard, bubbles: true, cancelable: true }),
+    );
+    expect(isAllowed, "the browser's own paste, which takes the plain text").toBe(true);
+    document.execCommand("insertText", false, clipboard.getData("text/plain"));
+  };
+  await paste("summary");
+  await expect.element(field("summary")).toHaveValue("Boats\nand apps");
+  await paste("headline");
+  await userEvent.keyboard("{Enter}!");
+  await expect.element(field("headline")).toHaveValue("Boats and apps!");
+});
+
+test("half an email address waits, says so, and holds up nothing else", async () => {
+  await renderEditor();
+  await field("email").fill("alex@exa");
+  await expect.element(page.getByText(t.emailWrong)).not.toBeInTheDocument();
+  await field("phone").fill("+39 000");
+  await expect.element(page.getByRole("status").getByText(t.emailWrong)).toBeVisible();
+  await expect.element(field("email")).toHaveAttribute("aria-invalid", "true");
+  await expect.poll(outcome).toEqual({ id: "cv-1", text: { phone: "+39 000" }, skills: {} });
+
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+  const leave = () => {
+    (page.getByRole("link", { name: "Search" }).element() as HTMLElement).click();
+  };
+  leave();
+  await expect.poll(() => confirm.mock.calls).toEqual([[t.leaveUnsaved]]);
+  expect(router.push).not.toHaveBeenCalled();
+
+  await field("email").fill("alex@example.com");
+  await expect.element(page.getByText(t.emailWrong)).not.toBeInTheDocument();
+  leave();
+  await expect.poll(() => router.push.mock.calls).toHaveLength(1);
+  expect(outcome()).toMatchObject({ text: { email: "alex@example.com" } });
+  expect(confirm).toHaveBeenCalledOnce();
+  confirm.mockRestore();
+});
+
+test("the bar names the field, and counts from 80% of its limit", async () => {
+  await renderEditor();
+  await field("phone").fill("1".repeat(31));
+  await expect.element(page.getByText(/31 of 40/)).not.toBeInTheDocument();
+  await userEvent.keyboard("1");
+  await expect.element(page.getByText(/32 of 40/)).toBeVisible();
+  await userEvent.keyboard("1".repeat(12));
+  await expect.element(field("phone")).toHaveValue("1".repeat(40));
+  await expect.element(page.getByRole("status").getByText("40 of 40")).toBeVisible();
+});
+
+test("a new role changes the headline on the page when the server says it did", async () => {
+  save.mockResolvedValue({ ok: true, value: { newHeadline: "Data analyst" } });
+  await renderEditor();
+  await openSettings();
+  await page.getByRole("combobox", { name: t.role }).selectOptions("Data analyst");
+  await expect.element(field("headline")).toHaveValue("Data analyst");
+  expect(saves()).toEqual([{ id: "cv-1", targetRoleId: 8 }]);
+});
+
+test("what the template prints follows the CV's language, and the skills beside it", async () => {
+  await renderEditor({ ...CV, language: "it", skills: [onCv(1), onCv(3, 4), onCv(2)] });
+  const paper = page.getByRole("group", { name: t.page });
+  await expect.element(paper.getByRole("heading", { name: "Profilo" })).toBeVisible();
+  await expect.element(paper.getByText("React · Accessibilità")).toBeVisible();
+  await page
+    .getByRole("combobox", { name: t.level.replace("{skill}", "Inglese") })
+    .selectOptions(t.native);
+  await expect.element(paper.getByText("Inglese (madrelingua)")).toBeVisible();
+  await remove("React").click();
+  await expect.element(paper.getByText("Accessibilità", { exact: true })).toBeVisible();
+});
+
+test("a CV that can't be read keeps its skills to edit, and offers no text", async () => {
+  await renderEditor({ ...CV, content: null });
+  await expect.element(page.getByText(t.unreadable)).toBeVisible();
+  await expect.element(field("fullName")).not.toBeInTheDocument();
+  await years("React").fill("5");
+  await expect.poll(outcome).toMatchObject({ skills: { 3: { years: 5 } } });
 });

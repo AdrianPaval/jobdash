@@ -13,6 +13,7 @@ export { systemClock, type Clock } from "./clock";
 export { createCore, type Core, type Deps } from "./create-core";
 export type { Cv, CvSkill, CvSummary } from "./cv/index";
 export { CV_LIMITS, type CvLimits } from "./cv/limits";
+export type { SavedCv } from "./cv/update";
 export type { UserFacades } from "./facades";
 export type { Scope, SignInMethods } from "./account/index";
 export type { Health } from "./health/index";

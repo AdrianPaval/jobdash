@@ -1,11 +1,12 @@
-import type { CvChanges, CvSkillInput } from "@jobdash/core/schemas";
+import type { SavedCv } from "@jobdash/core";
+import type { CvChanges, CvSkillInput, CvText } from "@jobdash/core/schemas";
 import type { ActionResult } from "@/server/define-action";
 
 type Settings = Pick<CvChanges, "name" | "language" | "targetRoleId">;
-/** What changed on the form. A skill that is null was removed. */
-export type Edits = Settings & { skills?: Map<number, CvSkillInput | null> };
+/** What changed on the CV. A skill that is null was removed. */
+export type Edits = Settings & { text?: CvText; skills?: Map<number, CvSkillInput | null> };
 
-type Refusal = Extract<ActionResult<void>, { ok: false }>["message"];
+type Refusal = Extract<ActionResult<SavedCv>, { ok: false }>["message"];
 export type SaveStatus =
   | { is: "idle" | "saving" | "retrying" }
   | { is: "saved"; at: Date }
@@ -19,6 +20,7 @@ const LAST_RETRY_MS = 30_000;
 const merge = (older: Edits, newer: Edits): Edits => ({
   ...older,
   ...newer,
+  ...((older.text ?? newer.text) && { text: { ...older.text, ...newer.text } }),
   skills: new Map([...(older.skills ?? []), ...(newer.skills ?? [])]),
 });
 
@@ -36,9 +38,10 @@ function toChanges(id: string, { skills = new Map(), ...settings }: Edits): CvCh
 
 type Options = {
   id: string;
-  save: (changes: CvChanges) => Promise<ActionResult<void>>;
+  save: (changes: CvChanges) => Promise<ActionResult<SavedCv>>;
   onStatus: (status: SaveStatus) => void;
-  onSaved: (edits: Edits) => void;
+  /** With the headline that followed a new role or language, unless it was typed over since. */
+  onSaved: (edits: Edits, newHeadline: string | null | undefined) => void;
 };
 
 /**
@@ -51,6 +54,7 @@ export function createAutosave({ id, save, onStatus, onSaved }: Options) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let failures = 0;
   let hasSaved = false;
+  let isHeld = false;
 
   const run = async () => {
     while (waiting) {
@@ -77,12 +81,13 @@ export function createAutosave({ id, save, onStatus, onSaved }: Options) {
       }
       hasSaved = true;
       onStatus({ is: "saved", at: new Date() });
-      onSaved(sent);
+      const isTypedOver = (waiting as Edits | null)?.text?.headline !== undefined;
+      onSaved(sent, isTypedOver ? undefined : result.value.newHeadline);
     }
-    return true;
+    return !isHeld;
   };
 
-  /** Saves what is waiting, now. False if that didn't work. */
+  /** Saves what is waiting, now. False if something is still unsaved after that. */
   const flush = () => {
     clearTimeout(timer);
     running ??= run().finally(() => {
@@ -99,7 +104,11 @@ export function createAutosave({ id, save, onStatus, onSaved }: Options) {
       timer = setTimeout(() => void flush(), QUIET_MS);
     },
     flush,
+    /** Something on the page can't be saved as it is, such as half an email address. */
+    hold: (value: boolean) => {
+      isHeld = value;
+    },
     hasSaved: () => hasSaved,
-    hasUnsaved: () => waiting !== null || running !== null,
+    hasUnsaved: () => waiting !== null || running !== null || isHeld,
   };
 }
