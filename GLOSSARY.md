@@ -113,7 +113,7 @@ Columns: **Term** · **Definition** · **Code** (table, column or type) · **IT 
 | External application | An application to a job not in our data, entered by hand (title, company, optional link), or left behind when its job was purged. | `application.external_*` | Candidatura esterna | manual job |
 | Apply next list | The user's ordered list of saved jobs to apply to, external ones included. Jobs no longer listed sit in a group below it. | `sort_order` + score | Da candidarsi | to-do, queue |
 | Match highlighting | Marking the skills on a job that the active CV has. | `isOnCv` | Competenze in comune | |
-| Market-fit score | How well a CV covers the skills that postings for its target role ask for: covered demand ÷ total demand over the top 30 skills. Not a comparison with other people's CVs. | ADR 0020 | Aderenza al mercato | CV comparison, ranking |
+| Market-fit score | How well a CV covers the skills that postings for its target role ask for: covered demand ÷ total demand over the top 30 skills. "Market fit" on a page. Not a comparison with other people's CVs. | ADR 0020 | Aderenza al mercato | CV comparison, ranking |
 | Match score | The share of a job's skill weight that the active CV covers, shown as a %, or "—" when the job has too little skill data. | ADR 0020 | Corrispondenza | relevance, fit (for this score) |
 | Skill weight | Importance weight × category factor, precomputed per job skill. | `job_skill.weight` | | priority |
 | Scoring version | The version of the scoring config (weights, factors, thresholds) that a job's weights were computed with. | `job.scoring_version` | | |

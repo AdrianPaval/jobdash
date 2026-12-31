@@ -9,13 +9,20 @@ import { SkillTable } from "./skill-table";
 const skill = (id: number, required: MarketSkill["required"]): MarketSkill => ({
   id,
   label: { en: `Skill ${id}`, it: `Skill ${id}` },
+  demand: 0.42,
   share: 0.42,
   required,
+  isOnCv: false,
 });
-const show = (skills: MarketSkill[], isRequiredKnown: boolean) =>
+const show = (skills: MarketSkill[], isRequiredKnown: boolean, counted?: number) =>
   render(
     <NextIntlClientProvider locale="en" messages={{ insights: messages.insights }}>
-      <SkillTable title="Skills" skills={skills} isRequiredKnown={isRequiredKnown} />
+      <SkillTable
+        title="Skills"
+        skills={skills}
+        counted={counted}
+        isRequiredKnown={isRequiredKnown}
+      />
     </NextIntlClientProvider>,
   );
 
@@ -48,4 +55,18 @@ test("while no job tells, nothing is said about required", async () => {
   const screen = await show([skill(1, { status: "insufficient", n: 0 })], false);
   await expect.element(screen.getByRole("row", { name: "1 Skill 1 42%" })).toBeVisible();
   expect(screen.container.textContent).not.toMatch(/required|too few/i);
+});
+
+test("for the CV's role each skill says whether it is on it, and a line ends those that count", async () => {
+  const unknown = { status: "insufficient", n: 0 } as const;
+  const skills = [{ ...skill(1, unknown), isOnCv: true }, skill(2, unknown), skill(3, unknown)];
+  const screen = await show(skills, false, 2);
+  const rows = screen.getByRole("row").elements();
+  expect(rows.slice(1).map((row) => row.textContent)).toEqual([
+    "1Skill 1, on your CV42%",
+    "2Skill 2, missing42%",
+    "Market fit counts the skills above this line",
+    "3Skill 3, missing42%",
+  ]);
+  expect((await axe.run(screen.container)).violations).toEqual([]);
 });

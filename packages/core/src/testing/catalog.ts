@@ -11,6 +11,7 @@ import { fingerprintOf } from "../ingest/fingerprint";
 import { companyKey, requisitionKeyOf } from "../ingest/matchable";
 import { inList } from "../in-list";
 import { refreshJobs } from "../ingest/refresh-jobs";
+import { PERSONA } from "../sandbox/persona";
 import { SCORING_VERSION, skillTotals, weightOf } from "../scoring/config";
 import { parseTaxonomy } from "../skills/taxonomy";
 import { sqlOf } from "./sql-of";
@@ -87,12 +88,21 @@ const PAST_COMPANIES = "Aurora Brezza Corallo Duna Eco Faro Golfo Isola Laguna M
     ["Labs", "Digitale", "Systems", "& Figli", "Works"].map((kind) => `${name} ${kind}`),
   );
 const FRONTEND = "front-end-developer";
-/** Half of the past's jobs are for frontend developers, so that every scope has enough of one role. */
+/**
+ * Half of the past's jobs are for frontend developers, so that every scope has enough of one role. A quarter
+ * are for software engineers, the target of the demo persona, so that a guest sees a market fit.
+ */
 const PAST_FRONTEND = [
   titled("Frontend Engineer", FRONTEND),
   titled("Senior Frontend Engineer", FRONTEND, "senior"),
   titled("React Developer", FRONTEND),
   titled("Sviluppatore front-end", FRONTEND),
+];
+const PAST_ENGINEERS = [
+  titled("Software Engineer", PERSONA.roleSlug),
+  titled("Senior Software Engineer", PERSONA.roleSlug, "senior"),
+  titled("Software Engineer, Payments", PERSONA.roleSlug),
+  titled("Ingegnere del software", PERSONA.roleSlug),
 ];
 const list = (slugs: string) => slugs.split(" ");
 /** What each kind of job may ask for, by the slugs of the curated list. */
@@ -235,7 +245,8 @@ export const buildFixtureHistory = (options: Options) =>
     firstId: FIRST_PAST_ID,
     companies: PAST_COMPANIES,
     pickTitle: (pick) => {
-      if (pick([true, false])) return { category: "software", title: pick(PAST_FRONTEND) };
+      const titles = pick([PAST_FRONTEND, PAST_FRONTEND, PAST_ENGINEERS, null]);
+      if (titles) return { category: "software", title: pick(titles) };
       const category = pick(Object.keys(TITLES) as Category[]);
       return { category, title: pick(TITLES[category]) };
     },

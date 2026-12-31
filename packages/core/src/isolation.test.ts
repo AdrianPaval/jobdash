@@ -257,10 +257,10 @@ const CASES: IsolationMap<UserFacades> = {
       await world.core.system().ingest.aggregate("2026-06-15");
       const scope = { remote: true, italy: true };
       expect(await world.core.as(theirs).insights.market({ scope })).toMatchObject({
-        value: { role: { id: targetRoleId }, targetRoleId },
+        value: { role: { id: targetRoleId }, cv: { cvId, targetRoleId } },
       });
       expect(await world.core.as(mine).insights.market({ scope })).toMatchObject({
-        value: { role: null, targetRoleId: null },
+        value: { role: null, cv: null },
       });
     },
   },
@@ -312,6 +312,15 @@ const CASES: IsolationMap<UserFacades> = {
       await theirs.sandbox.load();
       await mine.sandbox.dismissWelcome();
       expect(await theirs.sandbox.status()).toMatchObject({ value: { isWelcomeOpen: true } });
+    },
+  },
+  scoring: {
+    marketFit: async (world) => {
+      const [mine, theirs] = [await makeActor(world), await makeActor(world)];
+      const cvId = await makeCv(world, theirs);
+      const input = { cvId, scope: { remote: true, italy: true } };
+      expect(await world.core.as(mine).scoring.marketFit(input)).toEqual(NOT_FOUND);
+      expect(await world.core.as(theirs).scoring.marketFit(input)).toMatchObject({ ok: true });
     },
   },
   skills: {

@@ -2,7 +2,8 @@
 
 import type { MarketSkill } from "@jobdash/core";
 import { useLocale, useTranslations } from "next-intl";
-import { useId, useState } from "react";
+import { Fragment, useId, useState } from "react";
+import { SkillChip } from "@/features/jobs/components/skill-chips";
 import { Button } from "@/ui/button";
 import { ThinMark } from "./thin-mark";
 
@@ -17,12 +18,14 @@ const CELL = "border-b border-line-soft px-1.5 py-[7px] group-last:border-b-0 md
 type Props = {
   title: string;
   skills: MarketSkill[];
+  /** How many of them market fit counts. Without it, they aren't compared with a CV. */
+  counted?: number | undefined;
   /** Without it, nothing is said about what is required: no job of the pool tells. */
   isRequiredKnown: boolean;
 };
 
 /** The skills a role's jobs ask for, in order of demand, each with the share of jobs that do. */
-export function SkillTable({ title, skills, isRequiredKnown }: Props) {
+export function SkillTable({ title, skills, counted, isRequiredKnown }: Props) {
   const t = useTranslations("insights");
   const locale = useLocale() === "it" ? "it" : "en";
   const [showsAll, setShowsAll] = useState(false);
@@ -55,32 +58,53 @@ export function SkillTable({ title, skills, isRequiredKnown }: Props) {
         </thead>
         <tbody>
           {skills.map((skill, index) => (
-            <tr key={skill.id} className={`group ${hidden(index)}`}>
-              <td className={`${CELL} text-right text-mute`}>{index + 1}</td>
-              <th
-                scope="row"
-                className={`${CELL} text-left font-semibold [overflow-wrap:anywhere]`}
-              >
-                {skill.label[locale]}
-              </th>
-              <td className={CELL}>
-                <span className="flex items-center gap-2">
-                  <Bar skill={skill} isRequiredKnown={isRequiredKnown} />
-                  <span className="w-[3em] flex-none text-right font-bold">
-                    {t("percent", { share: skill.share })}
-                  </span>
-                </span>
-              </td>
-              {isRequiredKnown && (
-                <td className={`${CELL} text-right`}>
-                  {skill.required.status === "ok" ? (
-                    t("percent", { share: skill.required.value })
-                  ) : (
-                    <ThinMark n={skill.required.n} />
-                  )}
-                </td>
+            <Fragment key={skill.id}>
+              {index === counted && (
+                <tr className={hidden(index)}>
+                  <td
+                    colSpan={isRequiredKnown ? 4 : 3}
+                    className="border-b border-line-soft bg-hover px-1.5 py-[7px] text-meta md:px-2.5"
+                  >
+                    {t("countedAbove")}
+                  </td>
+                </tr>
               )}
-            </tr>
+              <tr className={`group ${hidden(index)}`}>
+                <td className={`${CELL} text-right text-mute`}>{index + 1}</td>
+                <th
+                  scope="row"
+                  className={`${CELL} text-left font-semibold [overflow-wrap:anywhere]`}
+                >
+                  {counted === undefined ? (
+                    skill.label[locale]
+                  ) : (
+                    <SkillChip as="span" state={skill.isOnCv ? "onCv" : "missing"}>
+                      <span>
+                        {skill.label[locale]}
+                        <span className="sr-only">, {t(skill.isOnCv ? "held" : "missing")}</span>
+                      </span>
+                    </SkillChip>
+                  )}
+                </th>
+                <td className={CELL}>
+                  <span className="flex items-center gap-2">
+                    <Bar skill={skill} isRequiredKnown={isRequiredKnown} />
+                    <span className="w-[3em] flex-none text-right font-bold">
+                      {t("percent", { share: skill.share })}
+                    </span>
+                  </span>
+                </td>
+                {isRequiredKnown && (
+                  <td className={`${CELL} text-right`}>
+                    {skill.required.status === "ok" ? (
+                      t("percent", { share: skill.required.value })
+                    ) : (
+                      <ThinMark n={skill.required.n} />
+                    )}
+                  </td>
+                )}
+              </tr>
+            </Fragment>
           ))}
         </tbody>
       </table>

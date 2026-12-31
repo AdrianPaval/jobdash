@@ -187,7 +187,7 @@ market_day
   | `source_share` | Where the data comes from | Provenienza dei dati |
   | `italy_based` / `remote_italy` | Based in Italy / Remote, open to Italy | In Italia / Da remoto, aperto all'Italia |
   | `skill_share` | Asked in (n% of jobs) | Richiesta nel (n% degli annunci) |
-  | market-fit headline | Market fit · covers 14 of the top 30 skills | Affinità con il mercato · copre 14 delle 30 competenze più richieste |
+  | market-fit headline | Market fit · covers 14 of the top 30 skills | Aderenza al mercato · copre 14 delle 30 competenze più richieste |
   | skill trend Δ | Δ vs 90 days ago (+3 pts) | Δ rispetto a 90 giorni fa (+3 pp) |
   | remote share / Italy vs Global | Remote and Italy share: Remote · Open to Italy | Quota da remoto e Italia: Da remoto · Aperti all'Italia |
   | top roles (role 0) | Top roles by demand | Ruoli più richiesti |
