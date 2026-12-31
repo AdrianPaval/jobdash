@@ -96,7 +96,11 @@ export function readDates(
   return { dates: { start, end } };
 }
 
-export const thisMonth = () => new Date().toISOString().slice(0, 7);
+/** By the user's own clock: at midnight a new month begins, also where UTC is still behind. */
+export function thisMonth() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+}
 
 export function problemOf(job: Job) {
   const read = readDates(job, thisMonth());

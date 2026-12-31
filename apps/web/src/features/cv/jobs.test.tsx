@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import {
   moveJob,
   newJob,
@@ -6,6 +6,7 @@ import {
   readDates,
   sortByDate,
   toJob,
+  thisMonth,
   toSaved,
   type Job,
 } from "./jobs";
@@ -38,6 +39,12 @@ test.each([
   ["2022-03", "2021", "endBefore"],
 ])("%j to %j can't: %s", (start, end, problem) => {
   expect(read(start, end)).toEqual({ problem });
+});
+
+test("a month begins at the user's own midnight", () => {
+  vi.useFakeTimers({ now: new Date(2027, 0, 1, 0, 30) });
+  expect(thisMonth()).toBe("2027-01");
+  vi.useRealTimers();
 });
 
 test("dates print in the CV's language", () => {
