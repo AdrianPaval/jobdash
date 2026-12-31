@@ -2,7 +2,7 @@ import { createScheduledController, introspectWorkflow } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { http as msw, HttpResponse } from "msw";
 import { afterEach, beforeEach, expect, test } from "vitest";
-import { EVERY_JOB, makeActor, makeUser, testCore } from "@jobdash/core/testing";
+import { EVERY_JOB, makeActor, makeOwner, makeUser, testCore } from "@jobdash/core/testing";
 import { companies } from "../config/companies";
 import { fictionalCompanies } from "../config/fictional-companies";
 import { boardsOf } from "./adapters/boards";
@@ -59,6 +59,7 @@ test("a run reads every page and stores the jobs, and a second one adds none", a
     status: "ok",
     sources: { jobicy: { status: "ok", fetched: 16, new: 6, updated: 0, invalid: 0 } },
     skillsRead: 6,
+    purged: {},
     guests: expect.objectContaining({ failed: 0 }) as unknown,
   });
   expect(await run(byHand)).toMatchObject({
@@ -112,6 +113,83 @@ test("the run ends by deleting guests who stayed away, and nobody else", async (
 
   expect(await run(byHand)).toMatchObject({ status: "ok", guests: { failed: 0 } });
   expect(await left()).toEqual([active.id, member.id].sort());
+});
+
+/** The owner asks for Jobicy to be purged, as its page does. */
+async function askToPurge() {
+  const { db, ids, core } = testCore(env);
+  const clock = { now: () => Date.now() };
+  const owner = await makeOwner({ db, ids, clock });
+  // `core` has the tests' clock, which is behind, so this sign-in is fresh.
+  const asked = await core.as(owner).admin.sources.purge({ key: "jobicy", name: "Jobicy" });
+  expect(asked).toMatchObject({ ok: true });
+}
+const purge = () => env.INGEST.create({ params: { kind: "purge" } });
+const jobicyHas = async () => {
+  const row = await env.DB.prepare(
+    "SELECT count(*) AS postings FROM posting WHERE source_key = 'jobicy'",
+  ).first();
+  const { objects } = await env.FILES.list({ prefix: "raw/jobicy/" });
+  return { ...row, files: objects.length };
+};
+const switchOn = () => env.DB.exec("UPDATE source SET enabled = 1 WHERE key = 'jobicy'");
+
+test("a purge deletes everything a source left, in a Workflow of its own", async () => {
+  answerWithFixture();
+  await run(byHand);
+  const before = await jobicyHas();
+  expect(before).toMatchObject({ postings: 6 });
+  expect(before.files).toBeGreaterThan(0);
+  expect(await run(purge), "nobody asked for one").toEqual({ purged: {} });
+  expect(await jobicyHas()).toEqual(before);
+
+  await askToPurge();
+  expect(await run(purge)).toEqual({ purged: { jobicy: 6 } });
+  expect(await jobicyHas()).toEqual({ postings: 0, files: 0 });
+  await switchOn();
+});
+
+test("a purge that failed is done at the end of the next run, and costs that run nothing", async () => {
+  answerWithFixture();
+  await run(byHand);
+  await askToPurge();
+  await env.DB.exec("ALTER TABLE posting RENAME COLUMN apply_url TO gone");
+  try {
+    expect(await run(purge)).toEqual({ purged: { jobicy: "failed" } });
+  } finally {
+    await env.DB.exec("ALTER TABLE posting RENAME COLUMN gone TO apply_url");
+  }
+  expect(await jobicyHas()).toMatchObject({ postings: 6 });
+
+  // It has just been at work, so a run waits, and longer than a purge that died can hold it back.
+  await using workflow = await introspectWorkflow(env.INGEST);
+  await workflow.modifyAll((instance) => instance.disableSleeps());
+  await byHand();
+  const [held] = await workflow.get();
+  expect(await held?.waitForStepResult({ name: "start run: 15" })).toMatchObject({ ok: false });
+  await held?.waitForStatus("complete");
+  expect(await held?.getOutput()).toEqual({ status: "purging" });
+  await workflow.dispose();
+
+  await env.DB.exec("UPDATE source SET purge_worked_at = 0 WHERE key = 'jobicy'");
+  expect(await run(byHand)).toMatchObject({ status: "nothing_read", purged: { jobicy: 6 } });
+  expect(await jobicyHas()).toEqual({ postings: 0, files: 0 });
+  await switchOn();
+});
+
+test("a purge asked for during a run is left to that run", async () => {
+  answerWithFixture();
+  await run(byHand);
+  await askToPurge();
+  const going = env.DB.prepare(
+    "INSERT INTO ingest_run (id, trigger, status, started_at) VALUES (90000, 'cron', 'running', ?)",
+  );
+  await going.bind(Date.now()).run();
+  expect(await run(purge)).toEqual({ purged: { jobicy: "waiting" } });
+  expect(await jobicyHas()).toMatchObject({ postings: 6 });
+  await env.DB.exec("DELETE FROM ingest_run WHERE id = 90000");
+  expect(await run(purge)).toEqual({ purged: { jobicy: 6 } });
+  await switchOn();
 });
 
 test("a dictionary step that fails costs only the skills, until the next run", async () => {
@@ -315,6 +393,7 @@ test("one broken board fails alone, and the next one of its system waits for it"
       "lever:cantiere-nove": { status: "ok", fetched: 5, new: 3, updated: 0, invalid: 0 },
     },
     skillsRead: 6,
+    purged: {},
     guests: expect.objectContaining({ failed: 0 }) as unknown,
   });
   const asksOf = (host: string) => asked.filter((ask) => ask.startsWith(host));

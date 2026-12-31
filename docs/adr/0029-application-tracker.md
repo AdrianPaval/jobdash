@@ -242,6 +242,6 @@ The delete copy drops "and the copy of the CV you sent" when no CV was recorded.
   - The caps are constants in `core/applications/limits.ts`, until the owner has a page to change them (#13), like the CV caps (0026).
   - The Undo of an unsave may save a job that has closed since. A plain save may not.
   - Until "Mark as sent" exists, the "No longer listed" line reads "These postings came down. They return to their place if they are listed again." / "Questi annunci sono stati tolti. Se tornano online, riprendono il loro posto."
-  - The dialog of an external row says "You added it by hand". The ticket that purges jobs needs other words for the rows it leaves.
+  - The dialog of an external row says that there is no other copy, which is true of a purged job too (2026-12-30, was "You added it by hand").
   - Every external row asks before it is removed, because nothing else has a copy of it.
 - **To verify in [#28](https://github.com/AdrianPaval/jobdash/issues/28):** the never-saved "Mark as sent" batch on D1: a refused cap writes no application, snapshot or event, and an accepted one writes all three (it extends 0026's batch checks; fallback: check the cap first and accept a small overshoot on a race).

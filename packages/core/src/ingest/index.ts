@@ -1,12 +1,14 @@
 import type { Deps } from "../create-core";
 import { extractSkills } from "./extract-skills";
 import { finishSource, unseenPostings } from "./finish-source";
+import { purgesToDo, purgeSource } from "./purge-source";
 import { finishRun, startRun, takeRequest } from "./runs";
 import { savePostings } from "./save-postings";
 
 export { MAX_INVALID_SHARE } from "./finish-source";
 export type { CloseReason } from "./lifecycle";
 export { eligibleCountriesIn } from "./location";
+export { rawFolderOf } from "./raw-files";
 export {
   normalizedPostingSchema,
   type Category,
@@ -24,4 +26,6 @@ export const createIngest = (deps: Deps) => ({
   finishSource: (input: Input<typeof finishSource>) => finishSource(deps, input),
   extractSkills: (input: Input<typeof extractSkills>) => extractSkills(deps, input),
   finishRun: (runId: number) => finishRun(deps, runId),
+  purgesToDo: () => purgesToDo(deps),
+  purgeSource: (input: Input<typeof purgeSource>) => purgeSource(deps, input),
 });

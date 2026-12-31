@@ -259,3 +259,69 @@ test("a source without its permission can't be switched on, and no run reads it"
   expect((await ownersList(world)).get("adzuna")).toMatchObject({ isOn: false });
   expect((await ownersList(world)).get(other)).toMatchObject({ needsPermission: false });
 });
+
+test("a purge asks for the source's name and a fresh sign-in, and only the owner may start one", async () => {
+  const world = testCore(env);
+  const key = newSource();
+  await runSource(world, key, [makePosting()]);
+  await runBoards(world, { "lever:porto-vecchio": [] });
+  const owner = await makeOwner(world);
+  const purge = (input: { key: string; name: string }, actor = owner) =>
+    world.core.as(actor).admin.sources.purge(input);
+  const refusal = (code: string) => ({ ok: false, error: { code } });
+  const isPurging = async (one = key) => (await ownersList(world)).get(one)?.isPurging;
+
+  for (const role of ["user", "member"] as const)
+    expect(await purge({ key, name: key }, { ...(await makeActor(world, role)) })).toEqual(
+      NOT_FOUND,
+    );
+  expect(await purge({ key: "nobody", name: "nobody" })).toEqual(NOT_FOUND);
+  for (const name of ["", "jobicy", key.slice(0, -1)])
+    expect(await purge({ key, name })).toEqual(refusal("wrong_name"));
+  const quarterOfAnHour = 15 * 60 * 1000;
+  const signedInAt = new Date(world.clock.now() - quarterOfAnHour - 1);
+  expect(await purge({ key, name: key }, { ...owner, signedInAt })).toEqual(
+    refusal("sign_in_again"),
+  );
+  expect(await isPurging()).toBe(false);
+  expect((await ownersList(world)).get(key), "none of these changed a thing").toMatchObject({
+    isOn: true,
+    openJobs: 1,
+  });
+
+  const justInTime = new Date(world.clock.now() - quarterOfAnHour);
+  expect(
+    await purge({ key, name: ` ${key.toUpperCase()} ` }, { ...owner, signedInAt: justInTime }),
+  ).toMatchObject({ ok: true });
+  expect(await isPurging()).toBe(true);
+  // A board goes by its company, as the page shows it.
+  const board = "lever:porto-vecchio";
+  expect(await purge({ key: board, name: board })).toEqual(refusal("wrong_name"));
+  expect(await purge({ key: board, name: "Porto-Vecchio" })).toMatchObject({ ok: true });
+});
+
+test("a source that is being purged is off, and can't be switched on before that is done", async () => {
+  const world = testCore(env);
+  const key = newSource();
+  await runSource(world, key, []);
+  const { admin } = world.core.as(await makeOwner(world));
+  await admin.sources.purge({ key, name: key });
+  expect((await ownersList(world)).get(key)).toMatchObject({ isOn: false, isPurging: true });
+  const switchOn = () => admin.sources.setEnabled({ key, isOn: true });
+  expect(await switchOn()).toEqual({ ok: false, error: { code: "purging" } });
+  await world.core.system().ingest.purgeSource({ sourceKey: key });
+  expect((await ownersList(world)).get(key)).toMatchObject({ isOn: false, isPurging: false });
+  expect(await switchOn()).toMatchObject({ ok: true });
+});
+
+test("a source whose permission was withdrawn can still be purged, by the name on the page", async () => {
+  const world = testCore(env);
+  await env.DB.exec("INSERT OR IGNORE INTO source (key, adapter) VALUES ('4dayweek', '4dayweek')");
+  const sources = await ownersList(world);
+  expect(sources.get("4dayweek")).toMatchObject({ needsPermission: true, isStored: true });
+  expect(sources.get("remotive"), "nothing to purge").toMatchObject({ isStored: false });
+  const { admin } = world.core.as(await makeOwner(world));
+  expect(await admin.sources.purge({ key: "4dayweek", name: "4dayweek.io" })).toMatchObject({
+    ok: true,
+  });
+});

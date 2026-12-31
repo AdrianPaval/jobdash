@@ -11,7 +11,9 @@
     "not_empty": "There is a CV or a saved job here already, so nothing was loaded.",
     "reset_limit": "You can reset the sandbox five times a day. Try again tomorrow.",
     "last_sign_in_method": "This is your only way to sign in. Add a password first.",
-    "wrong_email": "That isn’t this account’s email."
+    "wrong_email": "That isn’t this account’s email.",
+    "wrong_name": "That isn’t the name of this source.",
+    "purging": "This source is being purged. You can switch it on once that is done."
   },
   "signIn": {
     "signIn": "Sign in",
@@ -213,7 +215,7 @@
     "undone": "Undone.",
     "external": "External",
     "externalTitle": "Remove this job?",
-    "externalText": "You added it by hand, so this can’t be undone.",
+    "externalText": "There is no other copy of it here, so this can’t be undone.",
     "externalConfirm": "Yes, remove",
     "cancel": "Cancel",
     "goneTitle": "No longer listed",
@@ -378,7 +380,14 @@
     "isOn": "On. The next run reads it.",
     "isOff": "Off. The next runs leave it out.",
     "on": "On",
-    "off": "Off"
+    "off": "Off",
+    "purge": "Purge {name}",
+    "purgeAbout": "This switches {name} off and deletes every job we have from it, closed ones too. Jobs that another source also lists stay. Saved jobs stay in people’s lists, marked “External”. It can’t be undone.",
+    "purgeType": "Type “{name}” to confirm",
+    "purgeConfirm": "Delete its jobs",
+    "cancel": "Cancel",
+    "purgeStarted": "Switched off. Its jobs are being deleted.",
+    "purging": "Being purged. It finishes by itself within a few minutes, or at the end of the next run."
   },
   "sources": {
     "about": "The jobs here come from these sites and from companies’ own job boards. New ones are fetched every day, and a job found in several places appears once.",
@@ -410,6 +419,7 @@
     "waiting": "Waiting for permission",
     "waitingAbout": "The terms of these sites ask for a written permission. None is recorded in docs/source-permissions, so they can’t be switched on.",
     "off": "Off",
+    "purging": "being purged",
     "openJobs": "{count, plural, one {# open job} other {# open jobs}}",
     "requests": "{used} of {perDay, plural, one {# request} other {# requests}} today",
     "requestsOnly": "{used, plural, one {# request} other {# requests}} today",

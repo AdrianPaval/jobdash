@@ -36,6 +36,10 @@ export const source = sqliteTable("source", {
   /** The daily request budget: how many requests were made on which UTC day. */
   requestDay: text("request_day"),
   requestCount: integer("request_count").notNull().default(0),
+  /** When the owner asked for everything we have from it to be deleted. Null once that is done. */
+  purgeRequestedAt: integer("purge_requested_at", { mode: "timestamp_ms" }),
+  /** When the purge last did a part of its work. No run starts right after that. */
+  purgeWorkedAt: integer("purge_worked_at", { mode: "timestamp_ms" }),
 });
 
 /** One row per Workflow run, kept for a year (ADR 0018). */

@@ -12,6 +12,7 @@ Columns: **Term** · **Definition** · **Code** (table, column or type) · **IT 
 | Feed | A source that lists the jobs of many employers (Jobicy, Remote OK, We Work Remotely, iProgrammatori.it), as opposed to an ATS board. | `feeds` in `core/sources` | | job board, aggregator |
 | Adapter | The code module for one source: raw schema, mapper to `NormalizedPosting`, limits. Its interface is one `fetchPage(cursor, http)` call (ADR 0022). | `apps/ingest/src/adapters/<key>` | | connector, scraper |
 | Ingest run | One execution of the daily ingestion Workflow, by cron or by hand. | `ingest_run` | | sync job, crawl |
+| Purge | Deletes everything we have from one source: postings, descriptions and raw files. Saved jobs become external. | `purge_requested_at`, `purgeSource` | Eliminare i dati di una fonte | reset, clean-up |
 | Source run | One source's part of an ingest run, with status `ok`, `degraded` or `failed`. | `source_run` | | |
 | Posting | One source's record of a job opening, unique on (source, source id). Internal only. | `posting` | | listing, ad, vacancy |
 | Job | The canonical, deduplicated opening that users search, save and apply to. Groups one or more postings. | `job` | Annuncio | posting (in UI), listing, vacancy, offer |
