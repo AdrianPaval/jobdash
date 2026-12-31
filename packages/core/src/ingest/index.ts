@@ -1,6 +1,7 @@
 import type { Deps } from "../create-core";
 import { extractSkills } from "./extract-skills";
 import { finishSource, unseenPostings } from "./finish-source";
+import { prune } from "./prune";
 import { purgesToDo, purgeSource } from "./purge-source";
 import { finishRun, startRun, takeRequest } from "./runs";
 import { savePostings } from "./save-postings";
@@ -25,6 +26,7 @@ export const createIngest = (deps: Deps) => ({
   unseenPostings: (input: Input<typeof unseenPostings>) => unseenPostings(deps, input),
   finishSource: (input: Input<typeof finishSource>) => finishSource(deps, input),
   extractSkills: (input: Input<typeof extractSkills>) => extractSkills(deps, input),
+  prune: () => prune(deps),
   finishRun: (runId: number) => finishRun(deps, runId),
   purgesToDo: () => purgesToDo(deps),
   purgeSource: (input: Input<typeof purgeSource>) => purgeSource(deps, input),

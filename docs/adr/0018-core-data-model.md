@@ -73,7 +73,7 @@ Indexes:
 The annual EUR values are derived once at ingest from a versioned static FX and working-hours config.
 
 **`posting_description`**: kept separate, so the hot `posting` table stays narrow and pruning is a plain `DELETE`.
-`posting_id` PK/FK (cascade), `html_sanitized`, `text_plain`, `content_hash`. Deleted 90 days after the posting closes.
+`posting_id` PK/FK (cascade), `html_sanitized`, `text_plain`, `content_hash`. Deleted 90 days after the job closes ([0016](0016-daily-ingestion-sync-design.md)).
 
 **`job`**
 | group | columns |

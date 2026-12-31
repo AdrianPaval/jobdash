@@ -158,7 +158,7 @@ export const posting = sqliteTable(
   ],
 );
 
-/** Apart from `posting`, which stays small, and deleted 90 days after the posting closes. */
+/** Apart from `posting`, which stays small, and deleted 90 days after the job closes. */
 export const postingDescription = sqliteTable("posting_description", {
   postingId: integer("posting_id")
     .primaryKey()
