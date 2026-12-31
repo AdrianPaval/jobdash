@@ -43,19 +43,24 @@ test("a job on two sources is one row that links both, in the list and in its pa
   await expectNothingCutOff(page);
 });
 
-test("everybody can see where the jobs come from, from the rail and on a phone", async ({
+test("everybody can see where the jobs come from, from Account, also on a phone", async ({
   page,
   signInAs,
   messages,
 }) => {
   await signInAs("user");
   await page.goto("/jobs?scope=global");
-  await page
-    .getByRole("navigation")
-    .getByRole("link", { name: messages.shell.sources })
-    .press("Enter");
+  const rail = page.getByRole("navigation", { name: messages.shell.mainNavigation });
+  await expect(rail.getByRole("link", { name: messages.shell.sources })).toHaveCount(0);
+  // It stands at the foot of the rail, outside its list of pages.
+  const account = page.getByRole("link", { name: messages.shell.account, exact: true });
+  await account.press("Enter");
+  const section = page.getByRole("region", { name: messages.account.sources.title });
+  await section.getByRole("link", { name: messages.account.sources.open }).press("Enter");
   await expect(page).toHaveURL("/sources");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(messages.shell.sources);
+  await expect(account).toHaveAttribute("aria-current", "page");
+  expect(await page.content(), "only the owner manages them").not.toContain("/admin");
   const remoteOk = page.getByRole("link", { name: /^Remote OK/ });
   await expect(remoteOk).toHaveAttribute("href", "https://remoteok.com");
   await expect(remoteOk).toHaveAttribute("rel", "noopener");
@@ -69,9 +74,44 @@ test("everybody can see where the jobs come from, from the rail and on a phone",
   await expectBigTargets(page.getByRole("main"));
 
   await page.setViewportSize({ width: 390, height: 800 });
-  await page.goto("/more");
-  await page.getByRole("main").getByRole("link", { name: messages.shell.sources }).click();
+  await page.getByRole("link", { name: messages.shell.backToAccount }).click();
+  await expect(page).toHaveURL("/account");
+  await section.getByRole("link", { name: messages.account.sources.open }).click();
   await expect(page).toHaveURL("/sources");
+});
+
+test("the owner finds both pages of the sources together, away from the invites", async ({
+  page,
+  signInAs,
+  messages: { account, admin, ingest, shell, sources },
+}) => {
+  await signInAs("admin");
+  await page.goto("/account");
+  const section = page.getByRole("region", { name: account.sources.title });
+  await section.getByRole("link", { name: account.sources.manage }).press("Enter");
+  await expect(page).toHaveURL("/admin");
+  await expect(page).toHaveTitle(new RegExp(account.sources.manage));
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(shell.sources);
+  const tabs = page.getByRole("navigation", { name: shell.sources });
+  await expect(tabs.getByRole("link")).toHaveText([admin.sources.overview, admin.sources.manage]);
+  await expect(page.getByRole("button", { name: ingest.start })).toBeVisible();
+
+  await tabs.getByRole("link", { name: admin.sources.overview }).press("Enter");
+  await expect(page).toHaveURL("/sources");
+  await expect(page.getByText(sources.about)).toBeVisible();
+  await expect(tabs.getByRole("link", { name: admin.sources.overview })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expectAccessible(page);
+  await expectNothingCutOff(page);
+  await expectBigTargets(page.getByRole("main"));
+
+  await page.goto("/admin/invites");
+  const people = page.getByRole("navigation", { name: admin.pages });
+  await expect(people.getByRole("link")).toHaveText([admin.invites, admin.users]);
+  await page.getByRole("link", { name: shell.backToAccount }).press("Enter");
+  await expect(page).toHaveURL("/account");
 });
 
 test("the owner sees how each source did in the last runs", async ({

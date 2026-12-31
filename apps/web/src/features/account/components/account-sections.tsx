@@ -11,6 +11,7 @@ import { DeleteAccount } from "./delete-account";
 import { SignInSettings } from "./sign-in-settings";
 
 const SHEET = "max-w-[720px] rounded-sheet border border-line bg-sheet px-4 py-4 md:px-5";
+const LINK = "inline-flex min-h-6 items-center font-semibold underline underline-offset-2";
 const ABOUT = { admin: "aboutAdmin", member: "aboutMember", user: "aboutUser" } as const;
 
 /** Which account this is, and what it is for. */
@@ -48,12 +49,35 @@ export function OwnerInvites({ active }: { active: number }) {
         <Link href="/admin/invites" className={buttonClass()}>
           {t("open")}
         </Link>
-        <Link
-          href="/admin/users"
-          className="inline-flex min-h-6 items-center font-semibold underline underline-offset-2"
-        >
+        <Link href="/admin/users" className={LINK}>
           {t("users")}
         </Link>
+      </div>
+    </section>
+  );
+}
+
+/** Where the jobs come from, for everybody. The owner manages the sources there too. */
+export function JobSources({ isOwner }: { isOwner: boolean }) {
+  const t = useTranslations("account.sources");
+  return (
+    <section aria-labelledby="job-sources" className={SHEET}>
+      <h2 id="job-sources" className={`${SECTION_HEADING} mb-2`}>
+        {t("title")}
+      </h2>
+      <div className="mb-3.5 flex max-w-[65ch] flex-col gap-1 text-pretty">
+        <p>{t("about")}</p>
+        {isOwner && <p className="text-mute">{t("aboutOwner")}</p>}
+      </div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Link href="/sources" className={buttonClass()}>
+          {t("open")}
+        </Link>
+        {isOwner && (
+          <Link href="/admin" className={LINK}>
+            {t("manage")}
+          </Link>
+        )}
       </div>
     </section>
   );

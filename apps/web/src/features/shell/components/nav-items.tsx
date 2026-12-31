@@ -3,7 +3,6 @@
 import {
   ChartLine,
   CircleUser,
-  Database,
   Ellipsis,
   FileText,
   ListOrdered,
@@ -17,8 +16,7 @@ import { useTranslations } from "next-intl";
 import { Tooltip } from "@/ui/tooltip";
 
 type Item = {
-  name:
-    "search" | "applyNext" | "applications" | "insights" | "cvs" | "sources" | "account" | "more";
+  name: "search" | "applyNext" | "applications" | "insights" | "cvs" | "account" | "more";
   icon: LucideIcon;
   /** Missing while the page isn't built yet. */
   href?: string;
@@ -29,13 +27,17 @@ const APPLY_NEXT: Item = { name: "applyNext", icon: ListOrdered, href: "/apply-n
 const APPLICATIONS: Item = { name: "applications", icon: Mail };
 const INSIGHTS: Item = { name: "insights", icon: ChartLine };
 const CVS: Item = { name: "cvs", icon: FileText, href: "/cvs" };
-const SOURCES: Item = { name: "sources", icon: Database, href: "/sources" };
 const ACCOUNT: Item = { name: "account", icon: CircleUser, href: "/account" };
 const MORE: Item = { name: "more", icon: Ellipsis, href: "/more" };
 
+/** These pages have no item of their own, so Account is the current one there. */
+const REACHED_FROM_ACCOUNT = ["/sources", "/admin"];
+
 function useIsCurrent() {
   const path = usePathname();
-  return (href: string) => path === href || path.startsWith(`${href}/`);
+  const isIn = (href: string) => path === href || path.startsWith(`${href}/`);
+  return (href: string) =>
+    isIn(href) || (href === ACCOUNT.href && REACHED_FROM_ACCOUNT.some((page) => isIn(page)));
 }
 
 /** What an item is called: Apply next also says how many jobs wait there, as in "Apply next, 5". */
@@ -105,7 +107,7 @@ function RailItem({
 export function RailItems({ waiting }: { waiting: number }) {
   return (
     <ul className="flex flex-col gap-0.5">
-      {[SEARCH, APPLY_NEXT, APPLICATIONS, INSIGHTS, CVS, SOURCES].map((item) => (
+      {[SEARCH, APPLY_NEXT, APPLICATIONS, INSIGHTS, CVS].map((item) => (
         <li key={item.name}>
           <RailItem item={item} waiting={waiting} />
         </li>
@@ -142,7 +144,7 @@ export function MoreItems() {
   const t = useTranslations("shell");
   return (
     <ul className="divide-y divide-line-soft rounded-sheet border border-line bg-sheet">
-      {[ACCOUNT, SOURCES, APPLICATIONS, INSIGHTS].map(({ name, icon: Icon, href }) => (
+      {[ACCOUNT, APPLICATIONS, INSIGHTS].map(({ name, icon: Icon, href }) => (
         <li key={name}>
           {href ? (
             <Link
