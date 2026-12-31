@@ -121,6 +121,7 @@ test("a member writes on the page, and finds it again", async ({ page, messages 
     summary: `${long.trim()}\nSecond line.`,
   };
   const names = ["fullName", "headline", "email", "phone", "city", "summary"] as const;
+  const addLink = page.getByRole("button", { name: cvs.link.add });
   await expect(field("headline"), "it is there from the start").toHaveValue("");
   await field("fullName").focus();
   await page.setViewportSize({ width: 820, height: 1000 });
@@ -131,6 +132,9 @@ test("a member writes on the page, and finds it again", async ({ page, messages 
   for (const name of names) {
     await expect(field(name), "Tab follows the page").toBeFocused();
     await field(name).fill(typed[name]);
+    await page.keyboard.press("Tab");
+    if (name !== "city") continue;
+    await expect(addLink, "the links end the contact line").toBeFocused();
     await page.keyboard.press("Tab");
   }
   await expect(saved).toBeVisible();
@@ -174,36 +178,37 @@ test("a member writes on the page, and finds it again", async ({ page, messages 
 test("a member writes down where they worked, and finds it again", async ({ page, messages }) => {
   const { cvs } = messages;
   const { saved } = partsOf(page, messages);
-  const { job } = cvs;
+  const { entry } = cvs;
+  const job = cvs.section.experience;
   await makeCv(page, messages, "One");
   const box = (name: string) => page.getByRole("textbox", { name, exact: true });
   const add = page.getByRole("button", { name: job.add });
-  const entries = page.locator("[data-job]");
+  const entries = page.locator("[data-entry]");
   const long = "Ho progettato e pubblicato un'interfaccia accessibile per la logistica. ".repeat(4);
   for (const [role, start, end] of [
     ["Junior developer", "2017", "2019-03"],
     ["Lead developer", "04/2019", null],
   ] as const) {
     await add.click();
-    await expect(box(job.role).last()).toBeFocused();
+    await expect(box(job.title).last()).toBeFocused();
     await page.keyboard.type(role);
     await page.keyboard.press("Tab");
     await page.keyboard.type("Cantiere Nove (demo)");
-    await box(job.start).fill(start);
+    await box(entry.start).fill(start);
     if (end !== null) {
       await page.getByRole("checkbox", { name: job.ongoing }).press("Space");
-      await expect(box(job.end)).toBeFocused();
-      await box(job.end).fill(end);
+      await expect(box(entry.end)).toBeFocused();
+      await box(entry.end).fill(end);
     }
-    await box(job.location).fill("Genova");
-    await box(job.description).last().fill(long.trim());
-    await page.getByRole("button", { name: job.addHighlight }).click();
+    await box(entry.location).fill("Genova");
+    await box(job.text).last().fill(long.trim());
+    await page.getByRole("button", { name: entry.addHighlight }).click();
     await page.keyboard.type("One");
     await page.keyboard.press("Enter");
     await page.keyboard.type("Two");
   }
-  await page.getByRole("button", { name: job.sort }).click();
-  await expect(entries.first().getByRole("textbox", { name: job.role })).toHaveValue(
+  await page.getByRole("button", { name: entry.sort }).click();
+  await expect(entries.first().getByRole("textbox", { name: job.title })).toHaveValue(
     "Lead developer",
   );
   await expect(saved).toBeVisible();
@@ -212,15 +217,15 @@ test("a member writes down where they worked, and finds it again", async ({ page
   await expectBigTargets(page.locator("main"));
 
   // A press that closes the tray above still lands on what it started on.
-  await box(job.role).first().click();
+  await box(job.title).first().click();
   const lower = entries.nth(1).getByRole("button", { name: /2017/ });
   await lower.click();
-  await expect(box(job.start)).toBeFocused();
-  await expect(box(job.start)).toHaveValue("2017");
+  await expect(box(entry.start)).toBeFocused();
+  await expect(box(entry.start)).toHaveValue("2017");
 
   await page.reload();
-  await expect(box(job.role)).toHaveCount(2);
-  await expect(box(job.role).first()).toHaveValue("Lead developer");
+  await expect(box(job.title)).toHaveCount(2);
+  await expect(box(job.title).first()).toHaveValue("Lead developer");
   await expect(entries.nth(1).getByRole("button", { name: /2017 – mar 2019/i })).toBeVisible();
   await expect(entries.first()).toContainText("Genova");
   await expect(entries.first().getByRole("textbox", { name: "2", exact: false })).toHaveValue(
@@ -228,14 +233,84 @@ test("a member writes down where they worked, and finds it again", async ({ page
   );
 
   // Undo still works after the page is left, and shows the job again.
-  await box(job.role).first().click();
-  await page.getByRole("button", { name: job.remove, exact: true }).click();
-  await expect(box(job.role)).toHaveCount(1);
+  await box(job.title).first().click();
+  await page.getByRole("button", { name: entry.remove, exact: true }).click();
+  await expect(box(job.title)).toHaveCount(1);
   await page.getByRole("link", { name: cvs.all }).click();
   await expect(page).toHaveURL("/cvs");
-  await page.getByRole("button", { name: job.undo }).click();
+  await page.getByRole("button", { name: entry.undo }).click();
   await expect(page).toHaveURL(/\/cvs\/.+/);
-  await expect(box(job.role)).toHaveCount(2);
+  await expect(box(job.title)).toHaveCount(2);
+});
+
+test("a member fills in the rest of the page, and finds it again", async ({
+  page,
+  messages,
+  locale,
+}) => {
+  const { cvs } = messages;
+  const { entry, link, section } = cvs;
+  const { saved } = partsOf(page, messages);
+  await makeCv(page, messages, "One");
+  const paper = page.getByRole("group", { name: cvs.page });
+  const box = (name: string) => page.getByRole("textbox", { name, exact: true });
+  const add = async (name: "projects" | "education" | "certifications", values: string[]) => {
+    await page.getByRole("button", { name: section[name].add }).click();
+    await expect(box(section[name].title)).toBeFocused();
+    await page.keyboard.type(values[0] ?? "");
+    await page.keyboard.press("Tab");
+    await page.keyboard.type(values[1] ?? "");
+  };
+  await page.getByRole("button", { name: link.add }).click();
+  await page.keyboard.type("Portfolio");
+  await box(link.url).fill("alex.example/portfolio");
+  await expectAccessible(page);
+
+  await add("projects", ["Orari delle maree (demo)", "Autore"]);
+  await box(entry.start).fill("2020");
+  await box(entry.url).fill("https://maree.example/");
+  await box(section.projects.text).fill("Mostra quando salpare.");
+  await add("education", ["Laurea in Informatica", "Università di Fiordo (demo)"]);
+  await box(entry.start).fill("2014");
+  await page.getByRole("checkbox", { name: section.education.ongoing }).press("Space");
+  await box(entry.end).fill("2018");
+  await box(section.education.text).fill("110 e lode");
+  await add("certifications", ["Patente nautica", "Scuola del porto (demo)"]);
+  await box(entry.issued).fill("2019-05");
+  await expect(saved).toBeVisible();
+  await paper.getByRole("button", { name: link.edit.replace("{link}", "Portfolio") }).click();
+  await expect(box(link.label)).toBeFocused();
+  await expect(box(entry.issued), "only one tray is open").toBeHidden();
+  await expectAccessible(page);
+  await expectNothingCutOff(page);
+  await expectBigTargets(page.locator("main"));
+
+  await page.getByText(cvs.settings).click();
+  const privacy = page.getByRole("checkbox", { name: cvs.privacy });
+  const isItalian = locale?.startsWith("it") ?? false;
+  await expect(privacy, "on from the start for an Italian CV only").toBeChecked({
+    checked: isItalian,
+  });
+  if (!isItalian) await privacy.press("Space");
+  await expect(paper.getByText(cvs.letterWords.privacy)).toBeVisible();
+
+  // A link waits for the save.
+  await page.getByRole("link", { name: cvs.all }).click();
+  await expect(page).toHaveURL("/cvs");
+  await page.getByRole("link", { name: "One", exact: true }).click();
+  const edit = link.edit.replace("{link}", "Portfolio");
+  await expect(paper.getByRole("button", { name: edit })).toBeVisible();
+  await expect(box(section.projects.title)).toHaveValue("Orari delle maree (demo)");
+  await expect(paper.getByText("maree.example", { exact: true })).toBeVisible();
+  await expect(box(section.education.text)).toHaveValue("110 e lode");
+  await expect(paper.getByRole("button", { name: /2014 – 2018/ })).toBeVisible();
+  await expect(box(section.certifications.subtitle)).toHaveValue("Scuola del porto (demo)");
+  await expect(paper.getByRole("button", { name: /2019/ })).toBeVisible();
+  await expect(paper.getByText(cvs.letterWords.privacy)).toBeVisible();
+  for (const width of [1366, 1024, 820]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expectNothingCutOff(page);
+  }
 });
 
 test("on a phone a member adds skills, and changes the active CV", async ({ page, messages }) => {

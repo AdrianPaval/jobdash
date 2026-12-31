@@ -50,6 +50,8 @@ Decided in [Decide the CV content schema, cloning and the active CV](../planning
   | `cv_skill` rows per CV | at most 80 (keeps ADR 0020's `json_each` array small) |
   | serialised `content` | 64 KB |
 
+  Every field at its limit comes to more than 64 KB. A save that would pass it is refused whole, with its own message (2026-12-31, [#25](https://github.com/AdrianPaval/jobdash/issues/25)).
+
 ### One language per CV
 - `cv.language` (en | it) is the language of the user's text. Content is not tagged per field.
 - The CV's language drives everything printed or formatted for the CV: PDF headings, "present", date formats, hyphenation (research 04 §8), the privacy sentence, and **skill labels** (`label_en`/`label_it`). The UI locale ([0008](0008-cookie-based-next-intl.md)) drives only the editor's chrome.

@@ -1,6 +1,6 @@
 import { CV_LANGUAGES, LANGUAGE_LEVELS, MAX_SKILL_YEARS } from "@jobdash/db/schema/cv";
 import { z } from "zod";
-import { CvContent, CvJobs } from "./content";
+import { CvContent, CvLists } from "./content";
 import { MAX_CV_NAME, MAX_CV_SKILLS } from "./limits";
 
 const name = z.string().trim().max(MAX_CV_NAME);
@@ -23,9 +23,9 @@ export const cvSkillSchema = z.object({
 });
 export type CvSkillInput = z.infer<typeof cvSkillSchema>;
 
-const { basics, summary } = CvContent.shape;
+const { basics, summary, privacyConsent } = CvContent.shape;
 const { fullName, headline, email, phone, location } = basics.shape;
-/** What is written on the page, field by field, so that two saves only meet in the same field. The jobs are one. */
+/** What is written on the page, field by field, so that two saves only meet in the same field. A list is one. */
 const cvTextSchema = z
   .object({
     fullName,
@@ -34,7 +34,8 @@ const cvTextSchema = z
     phone,
     city: location.shape.city,
     summary,
-    experience: CvJobs,
+    privacyConsent,
+    ...CvLists.shape,
   })
   .partial();
 export type CvText = z.infer<typeof cvTextSchema>;

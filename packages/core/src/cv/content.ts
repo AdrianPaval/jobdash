@@ -1,6 +1,6 @@
 import type { CV_LANGUAGES } from "@jobdash/db/schema/cv";
 import { z } from "zod";
-import { CV_JOB_LIMITS, CV_TEXT_LIMITS, EMAIL } from "./limits";
+import { CV_ENTRY_LIMITS, CV_LINK_LIMITS, CV_TEXT_LIMITS, EMAIL } from "./limits";
 
 export type CvLanguage = (typeof CV_LANGUAGES)[number];
 
@@ -23,13 +23,13 @@ const orEmpty = <Form extends z.ZodType<string, string>>(form: Form) =>
     .transform((value) => (value === "" ? null : value))
     .pipe(form.nullable())
     .nullable();
-const url = orEmpty(z.url({ protocol: /^https?$/ }).max(500));
+const url = orEmpty(z.url({ protocol: /^https?$/ }).max(CV_ENTRY_LIMITS.url));
 /** "2023-04", or "2019" when the month isn't known. */
 const yearMonth = z.string().regex(/^\d{4}(-(0[1-9]|1[0-2]))?$/);
 const id = z.string().min(6).max(16);
 const highlights = z
-  .array(z.string().trim().min(1).max(CV_JOB_LIMITS.highlight))
-  .max(CV_JOB_LIMITS.highlights);
+  .array(z.string().trim().min(1).max(CV_ENTRY_LIMITS.highlight))
+  .max(CV_ENTRY_LIMITS.highlights);
 /** Tags: each is also one of the CV's own skills. */
 const skillIds = z.array(z.number().int().positive()).max(15).default([]);
 
@@ -45,20 +45,53 @@ const dated = <Shape extends z.ZodRawShape>(shape: Shape) =>
         context.addIssue({ code: "custom", path: ["end"], message: "The end is before the start" });
     });
 
+const { title, long, count } = CV_ENTRY_LIMITS;
 const jobText = {
-  role: text(CV_JOB_LIMITS.role),
-  organisation: text(CV_JOB_LIMITS.organisation),
-  location: text(CV_JOB_LIMITS.location),
-  description: text(CV_JOB_LIMITS.description),
+  role: text(title),
+  organisation: text(title),
+  location: text(CV_ENTRY_LIMITS.location),
+  description: text(long),
   highlights,
 };
-/** The jobs as the page saves them. Without their tags, which it doesn't show yet (issue #25). */
-export const CvJobs = z
-  .array(dated(jobText))
-  .max(CV_JOB_LIMITS.jobs)
-  .refine((jobs) => new Set(jobs.map((job) => job.id)).size === jobs.length, {
-    message: "Two jobs have the same ID",
-  });
+const projectText = {
+  name: text(title),
+  role: text(title),
+  url,
+  description: text(long),
+  highlights,
+};
+const link = z.object({ id, label: text(CV_LINK_LIMITS.label), url });
+const education = dated({
+  qualification: text(title),
+  institution: text(title),
+  notes: text(long),
+});
+const certification = z.object({
+  id,
+  name: text(title),
+  issuer: text(title),
+  issued: yearMonth.nullable(),
+  url,
+});
+
+const list = <Entry extends z.ZodType<{ id: string }>>(entry: Entry, max: number) =>
+  z
+    .array(entry)
+    .max(max)
+    .refine((entries) => new Set(entries.map(({ id }) => id)).size === entries.length, {
+      message: "Two entries have the same ID",
+    });
+/**
+ * The lists as the page saves them, each as a whole. Jobs and projects come without their tags, which
+ * it doesn't show yet (issue #25).
+ */
+export const CvLists = z.object({
+  links: list(link, CV_LINK_LIMITS.count),
+  experience: list(dated(jobText), count.experience),
+  projects: list(dated(projectText), count.projects),
+  education: list(education, count.education),
+  certifications: list(certification, count.certifications),
+});
 
 /** What a CV says, in plain text. Its skills and languages aren't here: they are `cv_skill` rows. */
 export const CvContent = z
@@ -72,30 +105,13 @@ export const CvContent = z
         city: text(CV_TEXT_LIMITS.city),
         country: z.string().length(2).nullable(),
       }),
-      links: z.array(z.object({ id, label: text(40), url })).max(6),
+      links: z.array(link).max(CV_LINK_LIMITS.count),
     }),
     summary: text(CV_TEXT_LIMITS.summary),
-    experience: z.array(dated({ ...jobText, skillIds })).max(CV_JOB_LIMITS.jobs),
-    education: z
-      .array(dated({ qualification: text(120), institution: text(120), notes: text(1500) }))
-      .max(10),
-    projects: z
-      .array(
-        dated({
-          name: text(120),
-          role: text(120),
-          url,
-          description: text(1500),
-          highlights,
-          skillIds,
-        }),
-      )
-      .max(15),
-    certifications: z
-      .array(
-        z.object({ id, name: text(120), issuer: text(120), issued: yearMonth.nullable(), url }),
-      )
-      .max(20),
+    experience: z.array(dated({ ...jobText, skillIds })).max(count.experience),
+    education: z.array(education).max(count.education),
+    projects: z.array(dated({ ...projectText, skillIds })).max(count.projects),
+    certifications: z.array(certification).max(count.certifications),
     privacyConsent: z.boolean(),
   })
   .refine((content) => new TextEncoder().encode(JSON.stringify(content)).length <= MAX_BYTES, {
