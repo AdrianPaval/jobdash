@@ -13,6 +13,9 @@ const partsOf = (page: Page, { cvs, shell }: Messages) => ({
   picker: page.getByRole("combobox", { name: cvs.picker.label }),
   years: (skill: string) => page.getByRole("textbox", { name: fill(cvs.years, { skill }) }),
   remove: (skill: string) => page.getByRole("button", { name: fill(cvs.remove, { skill }) }),
+  field: (name: keyof typeof cvs.text) =>
+    page.getByRole("textbox", { name: cvs.text[name], exact: true }),
+  details: page.getByRole("button", { name: cvs.details }),
   saved: page.getByText(new RegExp(`^${fill(cvs.saved, { time: "\\d\\d:\\d\\d" })}$`)),
   /** The rail, the page's header and the phone's bar have one each. Only one shows. */
   active: page.getByRole("combobox", { name: shell.activeCv }).filter({ visible: true }),
@@ -102,6 +105,70 @@ test("a member writes down their skills, by keyboard only", async ({ page, messa
   await page.getByRole("link", { name }).press("Enter");
   await expect(years("React")).toHaveValue("12");
   await expect(level).toHaveValue("native");
+});
+
+test("a member writes on the page, and finds it again", async ({ page, messages }) => {
+  const { cvs } = messages;
+  const { field, saved, details, picker, years } = partsOf(page, messages);
+  await makeCv(page, messages, "One");
+  const long = "Costruisco applicazioni web accessibili, dal database all'interfaccia. ".repeat(12);
+  const typed = {
+    fullName: "Alex Rossi (demo)",
+    headline: "Builds boats, and the apps that sail them",
+    email: "alex@example.com",
+    phone: "+39 000 000 0000",
+    city: "Torino",
+    summary: `${long.trim()}\nSecond line.`,
+  };
+  const names = ["fullName", "headline", "email", "phone", "city", "summary"] as const;
+  await expect(field("headline"), "it is there from the start").toHaveValue("");
+  await field("fullName").focus();
+  await page.setViewportSize({ width: 820, height: 1000 });
+  await expect(details).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(picker).toBeVisible();
+  await expect(field("fullName"), "a turned tablet leaves the focus alone").toBeFocused();
+  for (const name of names) {
+    await expect(field(name), "Tab follows the page").toBeFocused();
+    await field(name).fill(typed[name]);
+    await page.keyboard.press("Tab");
+  }
+  await expect(saved).toBeVisible();
+  await page.reload();
+  for (const name of names) await expect(field(name)).toHaveValue(typed[name]);
+
+  for (const width of [1680, 1366, 1100, 820]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const name of names) {
+      const box = await field(name).evaluate((area) => ({
+        height: area.clientHeight,
+        hidden: area.scrollHeight - area.clientHeight,
+      }));
+      expect(box.height, `${name} at ${width}px`).toBeGreaterThanOrEqual(24);
+      expect(box.hidden, `${name} shows all its text at ${width}px`).toBeLessThanOrEqual(1);
+    }
+  }
+  await expectAccessible(page);
+  await expectNothingCutOff(page);
+
+  // On a tablet the details open over the page, and keep what is typed in either.
+  await page.setViewportSize({ width: 820, height: 1000 });
+  await expect(picker, "it opens only when asked").toBeHidden();
+  await details.click();
+  const sheet = page.getByRole("dialog", { name: cvs.details });
+  await picker.fill("react");
+  await picker.press("Enter");
+  await expect(years("React")).toBeVisible();
+  await expectAccessible(page);
+  await sheet.getByRole("button", { name: cvs.closeDetails }).click();
+  await expect(details).toBeFocused();
+  await expect(page.getByRole("group", { name: cvs.page }).getByText("React")).toBeVisible();
+  await expect(field("city")).toHaveValue("Torino");
+
+  await page.setViewportSize({ width: 390, height: 800 });
+  await expect(field("city")).toBeHidden();
+  await expect(page.getByText(cvs.phoneNote)).toBeVisible();
+  await expect(years("React")).toBeVisible();
 });
 
 test("on a phone a member adds skills, and changes the active CV", async ({ page, messages }) => {

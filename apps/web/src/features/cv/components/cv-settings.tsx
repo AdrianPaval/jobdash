@@ -1,0 +1,82 @@
+import type { Cv, CvLimits, RoleOption } from "@jobdash/core";
+import { ChevronRight } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
+import { useRef } from "react";
+import { Field, SelectField } from "@/ui/field";
+import { SECTION_HEADING } from "@/ui/section-heading";
+import { RoleOptions } from "./role-options";
+
+export type Settings = { name: string; language: "en" | "it"; targetRoleId: number | null };
+
+type Props = {
+  cv: Cv;
+  settings: Settings;
+  roles: RoleOption[];
+  limits: CvLimits;
+  onChange: (settings: Partial<Settings>) => void;
+  /** The name to save, which is never empty. */
+  onName: (name: string) => void;
+};
+
+/** A CV's name, language and target role, folded behind a line that sums them up. */
+export function CvSettings({ cv, settings, roles, limits, onChange, onName }: Props) {
+  const t = useTranslations("cvs");
+  const locale = useLocale() === "it" ? "it" : "en";
+  const { name, language, targetRoleId } = settings;
+  const nameBefore = useRef(cv.name);
+  const chosen =
+    roles.find(({ id }) => id === targetRoleId)?.label ??
+    (targetRoleId === cv.targetRoleId ? cv.role : null);
+  return (
+    <details className="group">
+      <summary className="flex min-h-8 cursor-pointer list-none items-start gap-1.5 rounded-control py-1 hover:bg-hover handheld:min-h-10 [&::-webkit-details-marker]:hidden">
+        <ChevronRight aria-hidden size={18} className="mt-px flex-none group-open:rotate-90" />
+        <span className="min-w-0">
+          <span className={`${SECTION_HEADING} block`}>{t("settings")}</span>
+          <span className="block text-meta [overflow-wrap:anywhere] text-mute">
+            {[chosen?.[locale] ?? t("noRole"), language.toUpperCase(), t(cv.template)].join(" · ")}
+          </span>
+        </span>
+      </summary>
+      <div className="grid gap-4 pt-3">
+        <Field
+          label={t("name")}
+          help={t("namePrivate")}
+          error={name.trim() ? undefined : t("nameNeeded")}
+          value={name}
+          maxLength={limits.name}
+          autoComplete="off"
+          onFocus={() => {
+            nameBefore.current = name.trim() || nameBefore.current;
+          }}
+          onChange={({ target }) => {
+            onChange({ name: target.value });
+            // Deleting it letter by letter must not leave the last letter.
+            onName(target.value.trim() || nameBefore.current);
+          }}
+        />
+        <SelectField
+          label={t("language")}
+          help={t("languageNote")}
+          value={language}
+          onChange={({ target }) => {
+            onChange({ language: target.value === "it" ? "it" : "en" });
+          }}
+        >
+          <option value="en">{t("english")}</option>
+          <option value="it">{t("italian")}</option>
+        </SelectField>
+        <SelectField
+          label={t("role")}
+          help={t("roleHelp")}
+          value={targetRoleId ?? ""}
+          onChange={({ target }) => {
+            onChange({ targetRoleId: target.value ? Number(target.value) : null });
+          }}
+        >
+          <RoleOptions roles={roles} current={cv} />
+        </SelectField>
+      </div>
+    </details>
+  );
+}

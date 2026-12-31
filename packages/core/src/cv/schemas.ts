@@ -1,5 +1,6 @@
 import { CV_LANGUAGES, LANGUAGE_LEVELS, MAX_SKILL_YEARS } from "@jobdash/db/schema/cv";
 import { z } from "zod";
+import { CvContent } from "./content";
 import { MAX_CV_NAME, MAX_CV_SKILLS } from "./limits";
 
 const name = z.string().trim().max(MAX_CV_NAME);
@@ -22,11 +23,20 @@ export const cvSkillSchema = z.object({
 });
 export type CvSkillInput = z.infer<typeof cvSkillSchema>;
 
+const { basics, summary } = CvContent.shape;
+const { fullName, headline, email, phone, location } = basics.shape;
+/** What is written on the page, field by field, so that two saves only meet in the same field. */
+const cvTextSchema = z
+  .object({ fullName, headline, email, phone, city: location.shape.city, summary })
+  .partial();
+export type CvText = z.infer<typeof cvTextSchema>;
+
 /** Only what changed. It says how things should be, so sending it twice is safe. */
 export const cvChangesSchema = cvIdSchema.extend({
   name: name.min(1).optional(),
   language: language.optional(),
   targetRoleId: targetRoleId.optional(),
+  text: cvTextSchema.optional(),
   setSkills: z.array(cvSkillSchema).max(MAX_CV_SKILLS).optional(),
   removeSkills: z.array(skillId).max(MAX_CV_SKILLS).optional(),
 });

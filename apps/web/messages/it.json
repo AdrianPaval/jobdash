@@ -262,7 +262,6 @@
     "deleteConfirm": "Sì, elimina",
     "deleted": "“{name}” eliminato.",
     "deletedNewActive": "“{name}” eliminato. Ora il CV attivo è “{active}”.",
-    "matchingOnly": "Per ora bastano le competenze e il ruolo target per calcolare la corrispondenza. La scrittura e l’esportazione del CV completo arriveranno più avanti.",
     "settings": "Impostazioni del CV",
     "idle": "Le modifiche si salvano da sole.",
     "saving": "Salvataggio…",
@@ -287,6 +286,29 @@
     "removed": "{skill}: rimossa",
     "retired": "dismessa",
     "retiredHelp": "Non è più nel nostro elenco, quindi non conta più per gli annunci.",
+    "details": "Dettagli del CV",
+    "closeDetails": "Chiudi",
+    "page": "La pagina del CV",
+    "letter": "Lettera",
+    "compact": "Compatto",
+    "phoneNote": "Sul telefono puoi modificare competenze e impostazioni. Per modificare il testo usa un tablet o un computer.",
+    "unreadable": "Il testo di questo CV non è leggibile, quindi qui non si può modificare. Non è stato eliminato nulla e le competenze contano ancora per le corrispondenze.",
+    "counter": "{count, number} su {max, number}",
+    "emailWrong": "L’indirizzo email non è completo, quindi non è ancora salvato.",
+    "text": {
+      "fullName": "Nome e cognome",
+      "headline": "Titolo professionale",
+      "email": "Email",
+      "phone": "Telefono",
+      "city": "Città",
+      "summary": "Profilo"
+    },
+    "letterWords": {
+      "summary": "Profilo",
+      "skills": "Competenze",
+      "languages": "Lingue",
+      "native": "madrelingua"
+    },
     "picker": {
       "label": "Aggiungi una competenza o una lingua",
       "placeholder": "Scrivi una competenza, es. React o accessibility",

@@ -2,18 +2,26 @@ import { CV_LIMITS } from "@jobdash/core";
 import { ArrowLeft } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Source_Serif_4 } from "next/font/google";
 import { notFound } from "next/navigation";
 import { NextIntlClientProvider } from "next-intl";
 import { getMessages, getTranslations } from "next-intl/server";
 import { cache } from "react";
 import { saveCv } from "@/features/cv/actions";
-import { CvForm } from "@/features/cv/components/cv-form";
+import { CvEditor } from "@/features/cv/components/cv-editor";
 import { CvTags } from "@/features/cv/components/cv-tags";
 import { MakeActive } from "@/features/cv/components/make-active";
 import { PageHeader } from "@/features/shell/components/page-header";
 import { requireSignedIn } from "@/server/auth/get-auth";
 import { getActor } from "@/server/get-actor";
 import { getCore } from "@/server/get-core";
+import en from "../../../../../messages/en.json";
+import it from "../../../../../messages/it.json";
+
+const sourceSerif = Source_Serif_4({ subsets: ["latin"], variable: "--font-source-serif" });
+
+/** What a CV prints follows its own language, which can be changed on the page. */
+const WORDS = { en: en.cvs.letterWords, it: it.cvs.letterWords };
 
 /** For the page and its title. */
 const getCv = cache(async (id: string) => {
@@ -42,28 +50,30 @@ export default async function CvPage({ params, searchParams }: PageProps<"/cvs/[
   const { id, name, language, isActive } = cv;
   return (
     <NextIntlClientProvider messages={{ cvs: texts, errors }}>
-      <Link
-        href="/cvs"
-        className="mb-1 inline-flex min-h-8 items-center gap-1.5 font-semibold hover:underline phone:min-h-10"
-      >
-        <ArrowLeft aria-hidden size={16} />
-        {t("all")}
-      </Link>
-      <PageHeader title={name} />
-      <div className="max-w-[720px]">
-        <div className="mb-2 flex min-h-8 flex-wrap items-center gap-2">
-          <CvTags language={language} isActive={isActive} />
-          {!isActive && <MakeActive id={id} name={name} done={t("nowActive", { name })} />}
-        </div>
-        <CvForm
+      <div className={`${sourceSerif.variable} contents`}>
+        <CvEditor
           key={id}
           cv={cv}
           skills={options.value.skills}
           roles={options.value.roles}
           limits={CV_LIMITS}
+          words={WORDS}
           save={saveCv}
           startWithSkills={start === "skills"}
-        />
+        >
+          <Link
+            href="/cvs"
+            className="mb-1 inline-flex min-h-8 items-center gap-1.5 font-semibold hover:underline phone:min-h-10"
+          >
+            <ArrowLeft aria-hidden size={16} />
+            {t("all")}
+          </Link>
+          <PageHeader title={name} />
+          <div className="mb-1 flex min-h-8 flex-wrap items-center gap-2">
+            <CvTags language={language} isActive={isActive} />
+            {!isActive && <MakeActive id={id} name={name} done={t("nowActive", { name })} />}
+          </div>
+        </CvEditor>
       </div>
     </NextIntlClientProvider>
   );

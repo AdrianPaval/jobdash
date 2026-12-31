@@ -1,5 +1,6 @@
 import type { CV_LANGUAGES } from "@jobdash/db/schema/cv";
 import { z } from "zod";
+import { CV_TEXT_LIMITS, EMAIL } from "./limits";
 
 export type CvLanguage = (typeof CV_LANGUAGES)[number];
 
@@ -46,14 +47,17 @@ const dated = <Shape extends z.ZodRawShape>(shape: Shape) =>
 export const CvContent = z
   .object({
     basics: z.object({
-      fullName: text(100),
-      headline: text(120),
-      email: orEmpty(z.email().max(254)),
-      phone: text(40),
-      location: z.object({ city: text(100), country: z.string().length(2).nullable() }),
+      fullName: text(CV_TEXT_LIMITS.fullName),
+      headline: text(CV_TEXT_LIMITS.headline),
+      email: orEmpty(z.email({ pattern: EMAIL }).max(CV_TEXT_LIMITS.email)),
+      phone: text(CV_TEXT_LIMITS.phone),
+      location: z.object({
+        city: text(CV_TEXT_LIMITS.city),
+        country: z.string().length(2).nullable(),
+      }),
       links: z.array(z.object({ id, label: text(40), url })).max(6),
     }),
-    summary: text(1200),
+    summary: text(CV_TEXT_LIMITS.summary),
     experience: z
       .array(
         dated({
