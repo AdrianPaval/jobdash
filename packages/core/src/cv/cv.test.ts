@@ -207,6 +207,70 @@ test("an email address has to be one, or be taken away", () => {
   expect(["alex", "alex@", "alex@example"].map(isTaken)).toEqual([false, false, false]);
 });
 
+const JOB = {
+  id: "job-01",
+  role: "Developer",
+  organisation: "Fiordo (demo)",
+  location: null,
+  start: "2021-04",
+  end: null,
+  description: null,
+  highlights: ["Shipped the first boat"],
+};
+
+test("jobs are saved together, in their order, and keep the tags that the page doesn't send", async () => {
+  const { world, actor, cvs, get } = await signedIn();
+  const id = await makeCv(world, actor);
+  const second = { ...JOB, id: "job-02", role: null, start: null, highlights: [] };
+  await cvs.update({ id, text: { fullName: "Alex Rossi", experience: [JOB, second] } });
+  const content = await contentOf(world, id);
+  expect(content.experience).toEqual([
+    { ...JOB, skillIds: [] },
+    { ...second, skillIds: [] },
+  ]);
+  content.experience[0]?.skillIds.push(7);
+  await world.db
+    .update(cv)
+    .set({ content: JSON.stringify(content) })
+    .where(eq(cv.id, id));
+
+  await cvs.update({ id, text: { experience: [second, { ...JOB, role: "Lead" }] } });
+  expect((await get(id)).content).toMatchObject({
+    basics: { fullName: "Alex Rossi" },
+    experience: [
+      { id: "job-02", skillIds: [] },
+      { id: "job-01", role: "Lead", skillIds: [7] },
+    ],
+  });
+  await cvs.update({ id, text: { experience: [] } });
+  expect((await get(id)).content?.experience).toEqual([]);
+});
+
+// ADR 0026, "Hard limits".
+test.each([
+  ["a role of 121 characters", { role: "x".repeat(121) }],
+  ["an organisation of 121 characters", { organisation: "x".repeat(121) }],
+  ["a place of 101 characters", { location: "x".repeat(101) }],
+  ["a description of 1,501 characters", { description: "x".repeat(1501) }],
+  ["nine highlights", { highlights: Array<string>(9).fill("Shipped") }],
+  ["a highlight of 301 characters", { highlights: ["x".repeat(301)] }],
+  ["a date that is no month", { start: "2021-13" }],
+  ["an end before its start", { end: "2020" }],
+])("a job with %s is refused", (_, changes) => {
+  const isTaken = (jobs: object[]) =>
+    cvChangesSchema.safeParse({ id: "cv-1", text: { experience: jobs } }).success;
+  expect(isTaken([JOB])).toBe(true);
+  expect(isTaken([{ ...JOB, ...changes }])).toBe(false);
+});
+
+test("a CV holds 20 jobs, each with its own ID", () => {
+  const jobs = (count: number) =>
+    Array.from({ length: count }, (_, index) => ({ ...JOB, id: `job-${index + 10}` }));
+  const isTaken = (experience: object[]) =>
+    cvChangesSchema.safeParse({ id: "cv-1", text: { experience } }).success;
+  expect([jobs(20), jobs(21), [JOB, JOB]].map(isTaken)).toEqual([true, false, false]);
+});
+
 test("text and settings saved at the same moment both count", async () => {
   const { world, actor, cvs, get } = await signedIn();
   const id = await makeCv(world, actor);

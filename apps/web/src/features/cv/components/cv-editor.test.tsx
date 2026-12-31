@@ -40,6 +40,15 @@ const LIMITS = {
   years: 40,
   levels: ["A1", "A2", "B1", "B2", "C1", "C2", "native"],
   text: { fullName: 100, headline: 120, email: 254, phone: 40, city: 100, summary: 1200 },
+  job: {
+    role: 120,
+    organisation: 120,
+    location: 100,
+    description: 1500,
+    highlight: 300,
+    highlights: 8,
+    jobs: 20,
+  },
   email: String.raw`^[^\s@]+@[^\s@]+\.[a-z]{2,}$`,
 } as const;
 const CV: Cv = {
@@ -361,6 +370,43 @@ test("half an email address waits, says so, and holds up nothing else", async ()
   await expect.poll(() => router.push.mock.calls).toHaveLength(1);
   expect(outcome()).toMatchObject({ text: { email: "alex@example.com" } });
   expect(confirm).toHaveBeenCalledOnce();
+  confirm.mockRestore();
+});
+
+test("a job's half date waits, says so, and holds up nothing else", async () => {
+  const job = {
+    id: "job-01",
+    role: "Developer",
+    organisation: "Fiordo (demo)",
+    location: null,
+    start: "2021",
+    end: null,
+    description: null,
+    highlights: [],
+    skillIds: [3],
+  };
+  const content = CV.content && { ...CV.content, experience: [job] };
+  await renderEditor({ ...CV, content });
+  await page.getByRole("button", { name: /2021 – present/ }).click();
+  await page.getByRole("textbox", { name: t.job.start }).fill("20");
+  await expect.element(page.getByText(t.job.datesWrong)).not.toBeInTheDocument();
+  await page.getByRole("textbox", { name: t.job.location }).fill("Genova");
+  await expect.element(page.getByText(t.job.datesWrong)).toBeVisible();
+  await expect
+    .poll(outcome)
+    .toMatchObject({ text: { experience: [{ id: "job-01", start: "2021", location: "Genova" }] } });
+
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+  const leave = () => {
+    (page.getByRole("link", { name: "Search" }).element() as HTMLElement).click();
+  };
+  leave();
+  await expect.poll(() => confirm.mock.calls).toEqual([[t.leaveUnsaved]]);
+  await page.getByRole("textbox", { name: t.job.start }).fill("2020-02");
+  await expect.element(page.getByText(t.job.datesWrong)).not.toBeInTheDocument();
+  leave();
+  await expect.poll(() => router.push.mock.calls).toHaveLength(1);
+  expect(outcome()).toMatchObject({ text: { experience: [{ start: "2020-02" }] } });
   confirm.mockRestore();
 });
 

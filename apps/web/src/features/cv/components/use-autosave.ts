@@ -68,7 +68,7 @@ export function useAutosave({ id, save, leaveQuestion, onNewHeadline }: Options)
   const saveNow = () => {
     if (autosave.hasUnsaved()) void autosave.flush();
   };
-  return { status, edit: autosave.edit, hold: autosave.hold, saveNow };
+  return { status, edit: autosave.edit, hold: autosave.hold, flush: autosave.flush, saveNow };
 }
 
 /** Whether a click on a link replaces this page with another one of ours. */

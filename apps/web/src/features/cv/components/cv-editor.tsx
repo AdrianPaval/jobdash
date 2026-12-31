@@ -3,11 +3,14 @@
 import type { Cv, CvLimits, RoleOption, SavedCv, SkillOption } from "@jobdash/core";
 import type { CvChanges } from "@jobdash/core/schemas";
 import { useTranslations } from "next-intl";
-import { useCallback, useId, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { ActionResult } from "@/server/define-action";
+import { toJob, toSaved, type Job } from "../jobs";
 import { CvDetails, CvDetailsSheet } from "./cv-details";
 import { CvSettings, type Settings } from "./cv-settings";
 import { CvSkills } from "./cv-skills";
+import { Experience, isWaiting } from "./experience";
+import { FieldReport, type FocusedField } from "./field-report";
 import { LetterPage, type LetterWords, type PageText, type TextField } from "./letter-page";
 import { SaveStatus } from "./save-status";
 import { useAutosave } from "./use-autosave";
@@ -33,13 +36,15 @@ export function CvEditor(props: Props) {
   const [settings, setSettings] = useState<Settings>(cv);
   const [skills, setSkills] = useState(cv.skills);
   const [text, setText] = useState(() => textOf(cv));
-  const [focused, setFocused] = useState<TextField | null>(null);
+  const [focused, setFocused] = useState<FocusedField | null>(null);
+  const [jobs, setJobs] = useState(() => (cv.content?.experience ?? []).map(toJob));
+  const [isTypingDate, setIsTypingDate] = useState(false);
   const [isEmailWrong, setIsEmailWrong] = useState(false);
   const [isSheetOpen, setIsSheetOpen] = useState(startWithSkills);
   /** Until the text is touched. Later, a turned tablet must not take the focus out of it. */
   const [isNew, setIsNew] = useState(startWithSkills);
   const emailErrorId = useId();
-  const { status, edit, hold, saveNow } = useAutosave({
+  const { status, edit, hold, flush, saveNow } = useAutosave({
     id: cv.id,
     save,
     leaveQuestion: t("leaveUnsaved"),
@@ -57,16 +62,33 @@ export function CvEditor(props: Props) {
     if (field === "email") {
       // The server refuses half an address, and with it all that is saved beside it.
       const isWhole = isAddress(value);
-      hold(!isWhole);
+      hold(!isWhole || jobs.some(isWaiting));
       if (!isWhole) return;
       setIsEmailWrong(false);
     }
     edit({ text: { [field]: value } });
   };
-  const onFocus = (field: TextField | null) => {
+  const onFocus = useCallback((field: FocusedField | null) => {
     setFocused(field);
     setIsNew(false);
-    if (field === null) setIsEmailWrong(!isAddress(text.email));
+  }, []);
+
+  // Undo can come late: after more changes, or when this page has been left.
+  const latestJobs = useRef(jobs);
+  const isHere = useRef(true);
+  useEffect(() => {
+    isHere.current = true;
+    return () => {
+      isHere.current = false;
+    };
+  }, []);
+  const changeJobs = (update: (jobs: Job[]) => Job[]) => {
+    const next = update(latestJobs.current);
+    latestJobs.current = next;
+    setJobs(next);
+    hold(next.some(isWaiting) || !isAddress(text.email));
+    edit({ text: { experience: next.map(toSaved) } });
+    if (!isHere.current) void flush().then(() => window.location.assign(`/cvs/${cv.id}`));
   };
 
   const details = (
@@ -102,8 +124,7 @@ export function CvEditor(props: Props) {
       />
     </>
   );
-  const length = focused ? text[focused].length : 0;
-  const max = focused ? limits.text[focused] : Infinity;
+  const { label, length, max } = focused ?? { label: "", length: 0, max: Infinity };
   const counter = length >= max * 0.8 && t("counter", { count: length, max });
 
   return (
@@ -121,7 +142,7 @@ export function CvEditor(props: Props) {
           <div className="min-w-0 flex-1 text-meta">
             {focused && (
               <p className="handheld:hidden">
-                {t(`text.${focused}`)}
+                {label}
                 {counter && length < max && <span className="text-mute"> · {counter}</span>}
               </p>
             )}
@@ -132,6 +153,9 @@ export function CvEditor(props: Props) {
             <p id={emailErrorId} role="status" className="font-semibold empty:hidden">
               {isEmailWrong && t("emailWrong")}
             </p>
+            <p role="status" className="font-semibold empty:hidden">
+              {!isTypingDate && jobs.some(isWaiting) && t("job.datesWrong")}
+            </p>
           </div>
           <CvDetailsSheet isOpen={isSheetOpen} onOpenChange={setIsSheetOpen}>
             {details}
@@ -141,16 +165,29 @@ export function CvEditor(props: Props) {
           <>
             <p className="hidden text-meta text-mute handheld:block">{t("phoneNote")}</p>
             <div className="handheld:hidden">
-              <LetterPage
-                text={text}
-                skills={skills}
-                language={settings.language}
-                words={words[settings.language]}
-                limits={limits}
-                onChange={write}
-                onFocus={onFocus}
-                emailErrorId={isEmailWrong ? emailErrorId : undefined}
-              />
+              <FieldReport value={onFocus}>
+                <LetterPage
+                  text={text}
+                  skills={skills}
+                  language={settings.language}
+                  words={words[settings.language]}
+                  limits={limits}
+                  onChange={write}
+                  onEmailLeft={() => {
+                    setIsEmailWrong(!isAddress(text.email));
+                  }}
+                  emailErrorId={isEmailWrong ? emailErrorId : undefined}
+                >
+                  <Experience
+                    jobs={jobs}
+                    change={changeJobs}
+                    language={settings.language}
+                    words={words[settings.language]}
+                    limits={limits.job}
+                    onDateFocus={setIsTypingDate}
+                  />
+                </LetterPage>
+              </FieldReport>
             </div>
           </>
         ) : (

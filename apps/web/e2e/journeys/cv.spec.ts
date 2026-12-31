@@ -171,6 +171,73 @@ test("a member writes on the page, and finds it again", async ({ page, messages 
   await expect(years("React")).toBeVisible();
 });
 
+test("a member writes down where they worked, and finds it again", async ({ page, messages }) => {
+  const { cvs } = messages;
+  const { saved } = partsOf(page, messages);
+  const { job } = cvs;
+  await makeCv(page, messages, "One");
+  const box = (name: string) => page.getByRole("textbox", { name, exact: true });
+  const add = page.getByRole("button", { name: job.add });
+  const entries = page.locator("[data-job]");
+  const long = "Ho progettato e pubblicato un'interfaccia accessibile per la logistica. ".repeat(4);
+  for (const [role, start, end] of [
+    ["Junior developer", "2017", "2019-03"],
+    ["Lead developer", "04/2019", null],
+  ] as const) {
+    await add.click();
+    await expect(box(job.role).last()).toBeFocused();
+    await page.keyboard.type(role);
+    await page.keyboard.press("Tab");
+    await page.keyboard.type("Cantiere Nove (demo)");
+    await box(job.start).fill(start);
+    if (end !== null) {
+      await page.getByRole("checkbox", { name: job.ongoing }).press("Space");
+      await expect(box(job.end)).toBeFocused();
+      await box(job.end).fill(end);
+    }
+    await box(job.location).fill("Genova");
+    await box(job.description).last().fill(long.trim());
+    await page.getByRole("button", { name: job.addHighlight }).click();
+    await page.keyboard.type("One");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("Two");
+  }
+  await page.getByRole("button", { name: job.sort }).click();
+  await expect(entries.first().getByRole("textbox", { name: job.role })).toHaveValue(
+    "Lead developer",
+  );
+  await expect(saved).toBeVisible();
+  await expectAccessible(page);
+  await expectNothingCutOff(page);
+  await expectBigTargets(page.locator("main"));
+
+  // A press that closes the tray above still lands on what it started on.
+  await box(job.role).first().click();
+  const lower = entries.nth(1).getByRole("button", { name: /2017/ });
+  await lower.click();
+  await expect(box(job.start)).toBeFocused();
+  await expect(box(job.start)).toHaveValue("2017");
+
+  await page.reload();
+  await expect(box(job.role)).toHaveCount(2);
+  await expect(box(job.role).first()).toHaveValue("Lead developer");
+  await expect(entries.nth(1).getByRole("button", { name: /2017 – mar 2019/i })).toBeVisible();
+  await expect(entries.first()).toContainText("Genova");
+  await expect(entries.first().getByRole("textbox", { name: "2", exact: false })).toHaveValue(
+    "Two",
+  );
+
+  // Undo still works after the page is left, and shows the job again.
+  await box(job.role).first().click();
+  await page.getByRole("button", { name: job.remove, exact: true }).click();
+  await expect(box(job.role)).toHaveCount(1);
+  await page.getByRole("link", { name: cvs.all }).click();
+  await expect(page).toHaveURL("/cvs");
+  await page.getByRole("button", { name: job.undo }).click();
+  await expect(page).toHaveURL(/\/cvs\/.+/);
+  await expect(box(job.role)).toHaveCount(2);
+});
+
 test("on a phone a member adds skills, and changes the active CV", async ({ page, messages }) => {
   const { cvs } = messages;
   const { picker, years, saved, active, toast } = partsOf(page, messages);

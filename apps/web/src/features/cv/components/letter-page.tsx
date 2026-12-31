@@ -1,13 +1,16 @@
 import type { CvLimits, CvSkill } from "@jobdash/core";
 import type { CvText } from "@jobdash/core/schemas";
 import { useTranslations } from "next-intl";
-import { Fragment, type ComponentProps } from "react";
+import { Fragment, type ComponentProps, type ReactNode } from "react";
 import { PaperField } from "./paper-field";
 
-export type TextField = keyof CvText;
+export type TextField = Exclude<keyof CvText, "experience">;
 export type PageText = Record<TextField, string>;
 /** What the template prints around the user's text, in the CV's language. */
-export type LetterWords = Record<"summary" | "skills" | "languages" | "native", string>;
+export type LetterWords = Record<
+  "summary" | "experience" | "present" | "skills" | "languages" | "native",
+  string
+>;
 
 type Props = {
   text: PageText;
@@ -16,17 +19,19 @@ type Props = {
   words: LetterWords;
   limits: CvLimits;
   onChange: (field: TextField, value: string) => void;
-  onFocus: (field: TextField | null) => void;
+  onEmailLeft: () => void;
   /** Said about the email address when it isn't one. */
   emailErrorId: string | undefined;
+  /** The jobs. */
+  children: ReactNode;
 };
 
-const HEADING =
+export const HEADING =
   "mx-1 mb-1.5 border-b border-line pb-1 font-letter text-[17px] leading-[1.2] font-bold text-ink";
 
 /** The CV in the Letter template, to write on. White in the dark theme too: it is the document. */
 export function LetterPage(props: Props) {
-  const { text, skills, language, words, limits, onChange, onFocus, emailErrorId } = props;
+  const { text, skills, language, words, limits, onChange, onEmailLeft, emailErrorId } = props;
   const t = useTranslations("cvs");
   const field = (
     name: TextField,
@@ -39,17 +44,14 @@ export function LetterPage(props: Props) {
       onChange={(value) => {
         onChange(name, value);
       }}
-      onFocus={() => {
-        onFocus(name);
-      }}
-      onBlur={() => {
-        onFocus(null);
-      }}
       {...look}
     />
   );
   const contacts = [
-    ["email", field("email", { ...EMAIL_FIELD, ...describeError(emailErrorId) })],
+    [
+      "email",
+      field("email", { ...EMAIL_FIELD, onBlur: onEmailLeft, ...describeError(emailErrorId) }),
+    ],
     ["phone", field("phone", { autoComplete: "tel", inputMode: "tel" })],
     ["city", field("city", { autoComplete: "address-level2" })],
   ] as const;
@@ -95,6 +97,7 @@ export function LetterPage(props: Props) {
         <h2 className={HEADING}>{words.summary}</h2>
         {field("summary", { isLong: true, className: "!block" })}
       </section>
+      {props.children}
       {printed.length > 0 && (
         <section className="mb-5">
           <h2 className={HEADING}>{words.skills}</h2>

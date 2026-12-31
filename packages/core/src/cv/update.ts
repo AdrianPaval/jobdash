@@ -93,13 +93,17 @@ async function followRole(db: Db, stored: Stored, headline: string | null) {
 }
 
 /** The content with these texts in it. Null when what is stored can't be read, or it gets too big. */
-function write(stored: Stored, { summary, city, ...basics }: CvText) {
+function write(stored: Stored, { summary, city, experience, ...basics }: CvText) {
   const parsed = parseCvContent(stored.content, stored.contentSchemaVersion);
   if (!parsed.ok) return null;
   const { content } = parsed;
+  const tags = new Map(content.experience.map(({ id, skillIds }) => [id, skillIds]));
   const { success, data } = CvContent.safeParse({
     ...content,
     ...(summary !== undefined && { summary }),
+    ...(experience && {
+      experience: experience.map((job) => ({ ...job, skillIds: tags.get(job.id) ?? [] })),
+    }),
     basics: {
       ...content.basics,
       ...basics,
