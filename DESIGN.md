@@ -535,10 +535,12 @@ A plain semantic `<table>`: the database sorts and pages, so there is no table l
 
 The sites that host companies' own boards (Ashby, Greenhouse, Lever) come after the others, one entry each, once they have a board: the name as above, "Hosts the job boards of these companies:", then each company between Faint Ruling hairlines, with its name at weight 600, the same Meta line and the same four numbers.
 
-### Runs on the owner's page
-Under the button that starts a run, the last 14 runs of each source, to read only (2026-12-27). A table for each source on a white sheet: started (with "Daily · 95 sec" or "By hand · 95 sec" below it: what started it, and how long it took), result, and the counts right-aligned. A result that isn't OK is bold, with our code for the problem below it ("http_503"). On phone each run is a list entry, with its counts in one Meta line.
+### Sources on the owner's page
+Under the button that starts a run, one white sheet for each source (2026-12-30, was the runs alone). At its top one line says how it is doing, "878 open jobs · 20 of 200 requests today", with the switch "Read every day" at the end of the line, or below it on phone. The switch is a 40×22px slider with its state in words beside it, "On" or "Off", filled with Ink when on. Both words keep their room, so the slider never moves. What it did is said under it. Below a Faint Ruling hairline come its last 14 runs, to read only (2026-12-27): a table with started (with "Daily · 95 sec" or "By hand · 95 sec" below it: what started it, and how long it took), result, and the counts right-aligned. A result that isn't OK is bold, with our code for the problem below it ("http_503"). On phone each run is a list entry, with its counts in one Meta line.
 
-Companies' boards stand under the name of their host, on one white sheet with a line for each: a chevron, the company at weight 600, and below it the last run ("27 Dec 2026, 04:17 · Failed · http_404") and its counts. The line is a native `<details>` that opens to the board's own table of runs. A company taken off the list keeps its line, marked "no longer on the company list".
+Companies' boards stand under the name of their host, on one white sheet with a line for each: a chevron, the company at weight 600, and below it the last run ("27 Dec 2026, 04:17 · Failed · http_404") and its counts. The line is a native `<details>` that opens to the same as any source: state, switch and runs. One that is switched off says "Off" in its line. A company taken off the list keeps its line, marked "no longer on the company list", without a switch.
+
+Last, "Waiting for permission": the sources whose terms ask for a written one, each with a disabled switch. The text above them says why, and describes each switch for screen readers.
 
 ### Owner's invites and users
 `/admin/invites` and `/admin/users` (2026-12-28). A row of text links under a Ruling hairline joins the owner's pages. The current one is Letter Ink with a 2px ink underline.

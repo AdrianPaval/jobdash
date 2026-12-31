@@ -1,3 +1,4 @@
+import { BOARD_REQUESTS_PER_DAY } from "@jobdash/core";
 import type { Adapter } from "./adapter";
 import { boardKey, type Company } from "./company";
 import { readItems, type Mapped } from "./read-items";
@@ -21,7 +22,7 @@ export function boardAdapter(company: Company, ats: Ats): Adapter {
     key: boardKey(company),
     board: { ats: company.ats, company: company.name },
     // One request a day, whoever starts the run (ADR 0019), and three more tries if it fails.
-    limits: { requestsPerDay: 4, minutesBetweenRuns: 20 * 60 },
+    limits: { requestsPerDay: BOARD_REQUESTS_PER_DAY, minutesBetweenRuns: 20 * 60 },
     async fetchPage(_cursor, http) {
       const items = ats.itemsOf(await http.getJson(ats.url));
       if (!items) throw new Error("unexpected_answer");

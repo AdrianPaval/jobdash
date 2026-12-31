@@ -3,6 +3,7 @@
     "not_found": "Non trovato.",
     "sign_in_again": "Accedi di nuovo per farlo. Serve un accesso degli ultimi 15 minuti.",
     "invalid_input": "Alcuni dati inseriti non sono validi. Controllali e riprova.",
+    "needs_permission": "Per questa fonte serve prima un permesso scritto.",
     "unexpected": "Qualcosa è andato storto. Riprova.",
     "cap_reached": "Hai già raggiunto il numero massimo. Eliminane uno per aggiungerne un altro.",
     "skill_cap_reached": "Un CV può contenere fino a 80 competenze. Rimuovine una per aggiungerne un’altra.",
@@ -346,7 +347,7 @@
   "admin": {
     "title": "Pagine del proprietario",
     "pages": "Pagine del proprietario",
-    "runs": "Esecuzioni",
+    "runs": "Fonti",
     "invites": "Inviti",
     "users": "Utenti",
     "copy": "Copia",
@@ -371,7 +372,13 @@
     "title": "Fonti degli annunci",
     "about": "I nuovi annunci arrivano ogni giorno alle 03:17 UTC. Puoi anche avviare subito un aggiornamento. Ogni fonte viene letta al massimo una volta all’ora, e le pagine di lavoro delle aziende una volta al giorno.",
     "start": "Avvia un aggiornamento",
-    "started": "Aggiornamento avviato. I nuovi annunci compaiono in Cerca entro pochi minuti."
+    "started": "Aggiornamento avviato. I nuovi annunci compaiono in Cerca entro pochi minuti.",
+    "readDaily": "Leggi ogni giorno",
+    "readDailyOf": "Leggi ogni giorno: {name}",
+    "isOn": "Attiva. Il prossimo aggiornamento la leggerà.",
+    "isOff": "Disattivata. I prossimi aggiornamenti la salteranno.",
+    "on": "Attiva",
+    "off": "Disattivata"
   },
   "sources": {
     "about": "Gli annunci arrivano da questi siti e dalle pagine di lavoro delle aziende stesse. Ogni giorno ne arrivano di nuovi, e un annuncio presente in più posti compare una volta sola.",
@@ -396,9 +403,18 @@
     }
   },
   "runs": {
-    "title": "Ultimi aggiornamenti",
-    "about": "Fino a 14 per ogni fonte, dal più recente.",
-    "none": "Nessuna fonte è stata ancora letta.",
+    "list": "Fonti",
+    "switchAbout": "Una fonte disattivata non viene più letta. I suoi annunci restano in Cerca fino alla scadenza, o al massimo per 60 giorni.",
+    "boards": "Pagine di lavoro delle aziende",
+    "boardsAbout": "L’elenco delle aziende si trova nel codice, quindi qui non puoi aggiungerne né toglierne. Puoi disattivare ogni pagina.",
+    "waiting": "In attesa di un permesso",
+    "waitingAbout": "Le condizioni di questi siti richiedono un permesso scritto. In docs/source-permissions non ce n’è nessuno, quindi non si possono attivare.",
+    "off": "Disattivata",
+    "openJobs": "{count, plural, one {# annuncio aperto} other {# annunci aperti}}",
+    "requests": "{used} di {perDay, plural, one {# richiesta} other {# richieste}} oggi",
+    "requestsOnly": "{used, plural, one {# richiesta} other {# richieste}} oggi",
+    "never": "Non ancora letta.",
+    "runsOf": "Ultimi aggiornamenti di {name}",
     "removed": "non più nell’elenco delle aziende",
     "started": "Inizio",
     "result": "Esito",

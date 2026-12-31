@@ -3,6 +3,7 @@
     "not_found": "Not found.",
     "sign_in_again": "Sign in again to do this. It needs a sign-in from the last 15 minutes.",
     "invalid_input": "Some of what you entered isn't valid. Check it and try again.",
+    "needs_permission": "This source needs a written permission first.",
     "unexpected": "Something went wrong. Try again.",
     "cap_reached": "You already have as many as you can keep. Delete one to add another.",
     "skill_cap_reached": "A CV can hold up to 80 skills. Remove one to add another.",
@@ -346,7 +347,7 @@
   "admin": {
     "title": "Owner pages",
     "pages": "Owner pages",
-    "runs": "Runs",
+    "runs": "Sources",
     "invites": "Invites",
     "users": "Users",
     "copy": "Copy",
@@ -371,7 +372,13 @@
     "title": "Job sources",
     "about": "New jobs are fetched every day at 03:17 UTC. You can also start a run now. Each source is read at most once an hour, and companies’ own job boards once a day.",
     "start": "Start a run",
-    "started": "Run started. Any new jobs appear in Search within a few minutes."
+    "started": "Run started. Any new jobs appear in Search within a few minutes.",
+    "readDaily": "Read every day",
+    "readDailyOf": "Read every day: {name}",
+    "isOn": "On. The next run reads it.",
+    "isOff": "Off. The next runs leave it out.",
+    "on": "On",
+    "off": "Off"
   },
   "sources": {
     "about": "The jobs here come from these sites and from companies’ own job boards. New ones are fetched every day, and a job found in several places appears once.",
@@ -396,9 +403,18 @@
     }
   },
   "runs": {
-    "title": "Last runs",
-    "about": "Up to 14 for each source, the newest first.",
-    "none": "No source has been read yet.",
+    "list": "Sources",
+    "switchAbout": "A source that is off isn’t read any more. Its jobs stay in Search until they expire, or for 60 days at most.",
+    "boards": "Companies’ own job boards",
+    "boardsAbout": "The list of companies is kept in the code, so you can’t add or remove one here. You can switch each board off.",
+    "waiting": "Waiting for permission",
+    "waitingAbout": "The terms of these sites ask for a written permission. None is recorded in docs/source-permissions, so they can’t be switched on.",
+    "off": "Off",
+    "openJobs": "{count, plural, one {# open job} other {# open jobs}}",
+    "requests": "{used} of {perDay, plural, one {# request} other {# requests}} today",
+    "requestsOnly": "{used, plural, one {# request} other {# requests}} today",
+    "never": "Not read yet.",
+    "runsOf": "Last runs of {name}",
     "removed": "no longer on the company list",
     "started": "Started",
     "result": "Result",

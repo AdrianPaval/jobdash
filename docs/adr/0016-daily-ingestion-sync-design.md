@@ -74,7 +74,7 @@
 - `content_hash` covers title + description. A new posting, or one whose hash changed, gets `skills_status = pending`. A later Workflow step processes those (step order per [0025](0025-market-insights-catalogue-and-aggregation.md): sync → dictionary → market-stat aggregation → LLM batch → housekeeping); the method is set in [Decide the skill extraction and normalization approach](../planning/issues/08-skill-normalization.md). Fetch and normalization never call an AI model.
 
 ### Health and politeness
-- **No push alerts.** An owner-only admin page shows the last 14 runs per source: status, counts and duration. Users see a "data may be stale" notice when a source has had no `ok` run in 48 h. A source that never had one isn't named: it has no data that could be stale (2026-12-27).
+- **No push alerts.** An owner-only admin page shows the last 14 runs per source: status, counts and duration. Since 2026-12-30 it also shows the requests each source has used of its daily budget, and switches a source on or off. The budgets are in `core/sources/rules.ts`, because the web app can't import the adapters. Users see a "data may be stale" notice when a source has had no `ok` run in 48 h. A source that never had one isn't named: it has no data that could be stale (2026-12-27).
 - Requests use a generic User-Agent `JobDashboard/1.0 (+<app URL>)` with no personal details.
 - Every adapter is tested with recorded fixtures (happy path, malformed item, empty feed). The repo is public, so a fixture keeps the response's structure while company names, titles, descriptions and links are replaced with fictional ones ([0024](0024-testing-strategy.md)). Fingerprinting and close detection are pure functions with unit tests. Local development runs on fixtures only.
 

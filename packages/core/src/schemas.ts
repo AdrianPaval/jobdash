@@ -24,4 +24,5 @@ export {
   type NewInvite,
   revokeInviteSchema,
 } from "./invites/schemas";
+export { sourceSwitchSchema, type SourceSwitch } from "./sources/schemas";
 export { newRoleSchema, userTargetSchema } from "./users/schemas";

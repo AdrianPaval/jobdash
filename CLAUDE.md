@@ -25,6 +25,7 @@ A job-search dashboard on Cloudflare: Next.js 16 through OpenNext (`apps/web`) a
 - Texts live in `apps/web/messages/`. A client component's group must be listed in `app/layout.tsx`, which every visitor receives; a page that needs a large group gives its own group to a provider around the component. No Zod in client components (ADR 0015).
 - Colours, sizes and corners come from the tokens in `app/globals.css`: Tailwind's own are off.
 - An admin page calls `requireOwner()` in the page and in `generateMetadata`, not only in the layout.
+- A source's daily request budget and whether it needs a written permission are in `packages/core/src/sources/rules.ts` (ADR 0019).
 - The displayed name lives in `apps/web/src/brand.ts`, the public address in `APP_URL` in `apps/web/wrangler.jsonc`.
 - The repo is public, CI logs included. CONTRIBUTING.md lists what never enters it. `wrangler preview --json` prints the account owner's email: pipe it, never print it.
 

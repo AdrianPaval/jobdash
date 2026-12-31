@@ -19,6 +19,7 @@ import type { Deps } from "../create-core";
 import { insertIf } from "../insert-capped";
 import { repairIndex } from "../jobs/search-index";
 import { fail, ok, type Result } from "../result";
+import { needsPermission } from "../sources/rules";
 import { isBoard, isBoardSql } from "./board-key";
 import { closePostings, LIFECYCLE } from "./close-postings";
 import { inList } from "../in-list";
@@ -51,14 +52,18 @@ type StartedRun = {
   restingKeys: string[];
 };
 
-/** Opens a run and says which sources it covers. One at a time, so no source is read twice at once. */
+/**
+ * Opens a run and says which sources it covers. One at a time, so no source is read twice at once. A
+ * source whose permission isn't recorded is never one of them, whatever its row says (ADR 0019).
+ */
 export async function startRun(
   { db, clock }: Deps,
-  { instanceId, trigger, sources }: StartRun,
+  { instanceId, trigger, sources: all }: StartRun,
 ): Promise<Result<StartedRun, "already_running">> {
   const now = new Date(clock.now());
   const cutoff = new Date(clock.now() - RUN_ENDS_WITHIN_MS);
   const isRunning = eq(ingestRun.status, "running");
+  const sources = all.filter(({ key }) => !needsPermission(key));
   const keys = sources.map(({ key }) => key);
   await db.batch([
     db

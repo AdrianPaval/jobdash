@@ -7,6 +7,7 @@ const NOW = new Date("2026-06-15T10:00:00Z");
 
 test.beforeEach(async ({ app }) => {
   await removeJobs(app);
+  await app.DB.exec("UPDATE source SET enabled = 1");
   const catalog = buildFixtureCatalog({ count: 40, seed: 1, now: NOW });
   await app.DB.exec(catalogSql(createDb(app.DB), catalog));
 });
@@ -97,7 +98,53 @@ test("the owner sees how each source did in the last runs", async ({
 
   await signInAs("member");
   await page.goto("/admin");
-  expect(await page.content()).not.toContain(messages.runs.about);
+  expect(await page.content()).not.toContain(messages.runs.switchAbout);
+});
+
+test("the owner switches a source off and on, and its jobs stay in Search", async ({
+  page,
+  signInAs,
+  messages: { ingest, sources },
+}) => {
+  await signInAs("admin");
+  await page.goto("/jobs?scope=global&q=");
+  const found = await page.getByRole("row").count();
+  await page.goto("/admin");
+  const jobicy = page.getByRole("region", { name: "Jobicy" });
+  const toggle = jobicy.getByRole("switch", { name: `${ingest.readDaily}: Jobicy` });
+  await expect(toggle).toHaveAttribute("aria-checked", "true");
+  await toggle.press("Space");
+  await expect(jobicy.getByRole("status")).toHaveText(ingest.isOff);
+  await expect(toggle).toHaveAttribute("aria-checked", "false");
+  await expect(toggle.getByText(ingest.off, { exact: true })).toBeVisible();
+  await expect(toggle.getByText(ingest.on, { exact: true })).toBeHidden();
+  await expectAccessible(page);
+  await expectNothingCutOff(page);
+  await expectBigTargets(page.getByRole("main"));
+
+  await page.goto("/jobs?scope=global&q=");
+  await expect(page.getByRole("row")).toHaveCount(found);
+  await page.goto("/sources");
+  await expect(page.getByRole("main")).toContainText(sources.off);
+
+  await page.goto("/admin");
+  await toggle.press("Enter");
+  await expect(jobicy.getByRole("status")).toHaveText(ingest.isOn);
+  await expect(toggle).toHaveAttribute("aria-checked", "true");
+});
+
+test("a source that waits for a permission has a disabled switch that says why", async ({
+  page,
+  signInAs,
+  messages: { ingest, runs },
+}) => {
+  await signInAs("admin");
+  await page.goto("/admin");
+  for (const name of ["Adzuna", "4dayweek.io", "Remotive"]) {
+    const toggle = page.getByRole("switch", { name: `${ingest.readDaily}: ${name}` });
+    await expect(toggle).toBeDisabled();
+    await expect(toggle).toHaveAccessibleDescription(runs.waitingAbout);
+  }
 });
 
 test("jobs from companies' own boards and the Italian feed are found with Italy on and Remote off, and credited", async ({
