@@ -1,0 +1,96 @@
+import type { MarketInsights, Scope } from "@jobdash/core";
+import { Info } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
+import { scopeName } from "@/features/jobs/address";
+import { EmptyState } from "@/features/shell/components/empty-state";
+import { formatDate } from "@/i18n/format-date";
+import { ButtonLink } from "@/ui/button";
+import { SECTION_HEADING } from "@/ui/section-heading";
+import { addressOf } from "../address";
+import { SkillTable } from "./skill-table";
+import { ThinMark } from "./thin-mark";
+
+type Props = { data: MarketInsights; scope: Scope };
+
+/** The days of the numbers are UTC ones. Noon is the same day in Rome. */
+export const dateOf = (day: string, locale: string) =>
+  formatDate(new Date(`${day}T12:00:00Z`), locale);
+
+/** What one role's jobs ask for: a sentence, then its skills. Or why there is nothing to show. */
+export function Market({ data, scope }: Props) {
+  const t = useTranslations("insights");
+  const locale = useLocale();
+  if (data.pool.status === "insufficient") return <TooFew data={data} scope={scope} />;
+
+  const role = data.role?.label[locale === "it" ? "it" : "en"] ?? t("allRoles");
+  const said = {
+    role,
+    jobs: data.pool.n,
+    where: t(`where.${scopeName(scope)}`),
+    b: (chunks: React.ReactNode) => <b className="font-bold">{chunks}</b>,
+  };
+  const day = data.since && dateOf(data.since, locale);
+  return (
+    <>
+      <p className="max-w-[58ch] font-display text-[21px] leading-[1.35] font-semibold text-pretty">
+        {day ? t.rich("headlineSince", { ...said, day }) : t.rich("headline", said)}
+      </p>
+      <p className="mt-1 mb-5 max-w-[75ch] text-meta text-mute">{t("poolDefinition")}</p>
+      <section
+        aria-labelledby="skills"
+        className="rounded-sheet border border-line bg-sheet px-3 pt-4 pb-3.5 md:px-[18px]"
+      >
+        <h2 id="skills" className={SECTION_HEADING}>
+          {t("skills")}
+        </h2>
+        <p className="mt-1 max-w-[75ch] text-meta text-mute">
+          {t(data.isRequiredKnown ? "definitionRequired" : "definition")}
+        </p>
+        <p className="mt-1 mb-3.5 text-label text-mute">
+          {day ? t("windowSince", { day }) : t("window")} · {t("jobs")}{" "}
+          <b className="font-semibold text-ink">{t("number", { value: data.pool.n })}</b> ·{" "}
+          {t("asOf", { day: dateOf(data.asOf, locale) })}
+        </p>
+        <SkillTable
+          // Another role or scope starts folded again.
+          key={`${data.role?.id ?? 0} ${scopeName(scope)}`}
+          title={t("skills")}
+          skills={data.skills}
+          isRequiredKnown={data.isRequiredKnown}
+        />
+        {!data.isRequiredKnown && (
+          <p className="mt-3.5 flex max-w-[75ch] gap-2 text-meta text-mute">
+            <Info aria-hidden size={16} className="mt-px flex-none" />
+            {t("requiredUnknown")}
+          </p>
+        )}
+      </section>
+    </>
+  );
+}
+
+/** The buttons lead only to where there are enough jobs, and to all the roles. */
+function TooFew({ data, scope }: Props) {
+  const t = useTranslations("insights");
+  const locale = useLocale() === "it" ? "it" : "en";
+  const { role, pool, minimum, enoughIn } = data;
+  const id = role?.id ?? 0;
+  return (
+    <EmptyState
+      mark={<ThinMark n={pool.n} size="figure" />}
+      title={t("thinTitle", {
+        role: role?.label[locale] ?? t("allRoles"),
+        n: pool.n,
+        where: t(`where.${scopeName(scope)}`),
+      })}
+      text={t("thin", { minimum })}
+    >
+      {enoughIn.map((other) => (
+        <ButtonLink key={scopeName(other)} href={addressOf({ ...other, roleId: id })}>
+          {t(`tryScope.${scopeName(other)}`)}
+        </ButtonLink>
+      ))}
+      {role && <ButtonLink href={addressOf({ ...scope, roleId: 0 })}>{t("allRoles")}</ButtonLink>}
+    </EmptyState>
+  );
+}

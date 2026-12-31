@@ -20,6 +20,7 @@ export {
 } from "./factories";
 export { rowsOf, useEverything } from "./everything";
 export { sequentialIds, steppingClock } from "./fakes";
+export { insightsSql } from "./insights-sql";
 export type { IsolationCase, IsolationMap } from "./isolation";
 export { EVERY_JOB, listAllJobs } from "./list-all-jobs";
 export { extractAllSkills, newSource, runBoards, runSource } from "./run-source";

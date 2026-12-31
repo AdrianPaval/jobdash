@@ -60,6 +60,8 @@
   --color-ink-700: #3556b1;
   --color-ink-800: #233f94;
   --color-ink-900: #142a72;
+  --color-bar-required: light-dark(#3556b1, #a0bdfd);
+  --color-bar-other: light-dark(#a0bdfd, #3556b1);
   --color-outage-wash: light-dark(rgb(86 97 119 / 0.12), rgb(154 166 189 / 0.13));
 
   --color-scrim: light-dark(rgb(20 26 38 / 0.35), rgb(0 0 0 / 0.55));
