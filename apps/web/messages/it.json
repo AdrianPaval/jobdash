@@ -96,7 +96,8 @@
     "cvNotChanged": "Il CV attivo non è cambiato. Riprova.",
     "dismiss": "Chiudi",
     "account": "Account",
-    "sandboxData": "Sandbox · CV dimostrativo, annunci reali"
+    "sandboxData": "Sandbox · CV dimostrativo, annunci reali",
+    "backToAccount": "Torna all’account"
   },
   "jobs": {
     "emptyTitle": "Ancora nessun annuncio",
@@ -305,7 +306,14 @@
     "once": "Il link di un invito si vede solo quando lo crei. Se lo perdi non si può rileggere: revoca quell’invito e creane uno nuovo.",
     "open": "Crea o vedi gli inviti",
     "users": "Vedi chi si è iscritto",
-    "display": "Lingua e tema"
+    "display": "Lingua e tema",
+    "sources": {
+      "title": "Fonti degli annunci",
+      "about": "Da dove arrivano gli annunci e quando è stato letto ogni sito.",
+      "aboutOwner": "Puoi anche avviare un aggiornamento, attivare o disattivare una fonte ed eliminarne i dati.",
+      "open": "Vedi le fonti dati",
+      "manage": "Gestisci le fonti"
+    }
   },
   "accountSettings": {
     "signIn": "Come accedi",
@@ -347,9 +355,11 @@
     "cancel": "Annulla"
   },
   "admin": {
-    "title": "Pagine del proprietario",
     "pages": "Pagine del proprietario",
-    "runs": "Fonti",
+    "sources": {
+      "overview": "Panoramica",
+      "manage": "Gestione"
+    },
     "invites": "Inviti",
     "users": "Utenti",
     "copy": "Copia",

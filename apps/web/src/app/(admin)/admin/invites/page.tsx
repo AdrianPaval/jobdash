@@ -5,6 +5,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { getMessages, getTranslations } from "next-intl/server";
 import { InviteList } from "@/features/invites/components/invite-list";
 import { NewInvite } from "@/features/invites/components/new-invite";
+import { PeopleNav } from "@/features/shell/components/owner-nav";
 import { PageHeader } from "@/features/shell/components/page-header";
 import { requireOwner } from "@/server/auth/get-auth";
 import { getActor } from "@/server/get-actor";
@@ -24,6 +25,7 @@ export default async function InvitesPage() {
   const { admin, errors, invites: texts } = await getMessages();
   return (
     <>
+      <PeopleNav />
       <PageHeader title={t("invites")} />
       <NextIntlClientProvider messages={{ admin, errors, invites: texts }}>
         <NewInvite dayChoices={INVITE_DAYS} mostUses={MAX_INVITE_USES} />

@@ -96,7 +96,8 @@
     "cvNotChanged": "The active CV didn’t change. Try again.",
     "dismiss": "Dismiss",
     "account": "Account",
-    "sandboxData": "Sandbox · demo CV, real jobs"
+    "sandboxData": "Sandbox · demo CV, real jobs",
+    "backToAccount": "Back to Account"
   },
   "jobs": {
     "emptyTitle": "No jobs yet",
@@ -305,7 +306,14 @@
     "once": "An invite’s link is shown only when you create it. A lost one can’t be read again: revoke that invite and create a new one.",
     "open": "Create or view invites",
     "users": "See who joined",
-    "display": "Language and theme"
+    "display": "Language and theme",
+    "sources": {
+      "title": "Job sources",
+      "about": "Where the jobs come from, and when each site was last read.",
+      "aboutOwner": "You can also start a run, switch a source on or off, and purge one.",
+      "open": "See data sources",
+      "manage": "Manage sources"
+    }
   },
   "accountSettings": {
     "signIn": "How you sign in",
@@ -347,9 +355,11 @@
     "cancel": "Cancel"
   },
   "admin": {
-    "title": "Owner pages",
     "pages": "Owner pages",
-    "runs": "Sources",
+    "sources": {
+      "overview": "Overview",
+      "manage": "Manage"
+    },
     "invites": "Invites",
     "users": "Users",
     "copy": "Copy",

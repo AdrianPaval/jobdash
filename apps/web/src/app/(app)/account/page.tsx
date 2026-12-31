@@ -4,6 +4,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { getMessages, getTranslations } from "next-intl/server";
 import {
   DisplaySection,
+  JobSources,
   OwnerInvites,
   SignedInAs,
   SignInSection,
@@ -35,7 +36,7 @@ async function getSignInMethods() {
   return methods?.ok ? methods.value : null;
 }
 
-/** Who is signed in and how, the owner's invites or a guest's sandbox, their data, and the display. */
+/** Who is signed in and how, the owner's invites or a guest's sandbox, the sources, their data, and the display. */
 export default async function AccountPage({ searchParams }: PageProps<"/account">) {
   const { email, role } = await requireSignedIn(); // the page and its layout are built side by side
   const [mine, activeInvites, methods, theme, t, messages, { error }] = await Promise.all([
@@ -61,6 +62,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/account"
             <SandboxSection persona={DEMO_PERSONA} sandbox={mine} />
           </NextIntlClientProvider>
         )}
+        <JobSources isOwner={isOwner} />
         {/* Not the `account` group: it tells of the owner's pages, and the browser gets all of it. */}
         <NextIntlClientProvider messages={{ accountSettings, signIn, errors }}>
           {methods && (

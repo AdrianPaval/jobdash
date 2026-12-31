@@ -159,7 +159,7 @@ Columns: **Term** · **Definition** · **Code** (table, column or type) · **IT 
 | Display setting | The language or the theme of the interface, kept in a cookie per browser, signed out too. Not part of the user preferences. ADR 0008. | cookies `locale`, `theme` | Lingua, Tema | user preference |
 | Invite language | The language the owner picks for an invite; it opens the invite page and, through the locale at sign-up, picks the guest's active demo CV. | `invite.lang` | Lingua dell'invito | |
 | Data export | The user's on-demand GDPR export: a ZIP of a domain-shaped `export.json` (slugs, ISO times), the JSON Schema of its CV content and, from issue 4.4, the R2 originals. Each module writes its own section. ADR 0026. | `core/account.exportData()` | Scarica i miei dati | dump, backup |
-| Data sources page | The read-only page, open to every signed-in user, showing each source, its attribution and its last run. | route | Fonti dati | status page, admin (for this page) |
+| Data sources page | The read-only page, open to every signed-in user and reached from Account, showing each source, its attribution and its last run. | route | Fonti dati | status page, admin (for this page) |
 
 ## Insights
 
