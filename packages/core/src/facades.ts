@@ -4,6 +4,7 @@ import { createApplications } from "./applications/index";
 import type { Deps } from "./create-core";
 import { createCv } from "./cv/index";
 import { readActiveProfile, type CvProfile } from "./cv/profile";
+import { createInsights } from "./insights/index";
 import { createInvites } from "./invites/index";
 import { createJobs } from "./jobs/index";
 import { createSandbox } from "./sandbox/index";
@@ -30,6 +31,7 @@ export function createFacades(deps: Deps, actor: Actor) {
     },
     applications: createApplications(deps, actor, activeProfile),
     cv: createCv(deps, actor),
+    insights: createInsights(deps, actor, activeProfile),
     jobs: createJobs(deps, actor, activeProfile),
     sandbox: createSandbox(deps, actor),
     skills: createSkills(deps, actor),

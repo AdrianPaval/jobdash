@@ -16,8 +16,23 @@ export const SCORING_VERSION = 1;
  */
 export const MIN_SKILLS = 3;
 
-const IMPORTANCE_WEIGHT: Record<Importance, number> = { required: 2, preferred: 1, unspecified: 1 };
-const CATEGORY_FACTOR: Record<SkillCategory, number> = {
+/**
+ * The least that a market number must be worked out from. Below it, `core` says how many there were and
+ * keeps the number to itself (ADR 0025). The insights and market fit share these.
+ */
+export const MIN_SAMPLE = {
+  /** Requisitions in a pool. */
+  pool: 30,
+  /** Requisitions that name the skill and whose importance was read. */
+  requiredShare: 10,
+} as const;
+
+export const IMPORTANCE_WEIGHT: Record<Importance, number> = {
+  required: 2,
+  preferred: 1,
+  unspecified: 1,
+};
+export const CATEGORY_FACTOR: Record<SkillCategory, number> = {
   programming_language: 1,
   framework_library: 1,
   cloud_platform: 1,

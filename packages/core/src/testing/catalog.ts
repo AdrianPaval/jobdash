@@ -19,7 +19,10 @@ const FIRST_ID = 1_000_000;
 /** Every so many jobs, a second source has the job too. Its postings' ids start here. */
 const ALSO_ON_EVERY = 6;
 const FIRST_OTHER_ID = 1_500_000;
+/** The year of closed jobs has ids of its own too. */
+const FIRST_PAST_ID = 2_000_000;
 const HOUR = 60 * 60 * 1000;
+const DAY = 24 * HOUR;
 
 const COMPANIES = [
   ..."Cantiere Nove|Brightwave Harbour|Fiordo|Scirocco Pay|Orsa Logistica|Quadro Lab|Velaria".split(
@@ -76,6 +79,20 @@ const TITLES: Record<(typeof posting.$inferInsert)["category"], Title[]> = {
     titled("Analista di sicurezza informatica", "security-analyst"),
   ],
 };
+/** More companies for the past, because insights count a title only once for each company. */
+const PAST_COMPANIES = "Aurora Brezza Corallo Duna Eco Faro Golfo Isola Laguna Marea Nebbia Onda"
+  .split(" ")
+  .flatMap((name) =>
+    ["Labs", "Digitale", "Systems", "& Figli", "Works"].map((kind) => `${name} ${kind}`),
+  );
+const FRONTEND = "front-end-developer";
+/** Half of the past's jobs are for frontend developers, so that every scope has enough of one role. */
+const PAST_FRONTEND = [
+  titled("Frontend Engineer", FRONTEND),
+  titled("Senior Frontend Engineer", FRONTEND, "senior"),
+  titled("React Developer", FRONTEND),
+  titled("Sviluppatore front-end", FRONTEND),
+];
 const list = (slugs: string) => slugs.split(" ");
 /** What each kind of job may ask for, by the slugs of the curated list. */
 const SKILLS: Record<keyof typeof TITLES, string[]> = {
@@ -181,24 +198,69 @@ function randomFrom(seed: number) {
 }
 
 type Options = { count: number; seed: number; now: Date };
+type Category = keyof typeof TITLES;
+/** What tells the jobs of today from those of the past. */
+type Kind = {
+  firstId: number;
+  companies: string[];
+  pickTitle: (pick: <T>(values: readonly T[]) => T) => { category: Category; title: Title };
+  /** They were published over this many days before `now`. */
+  days: number;
+  areClosed: boolean;
+};
 
 /**
  * Fictional jobs, some of them on two sources, published over the 30 days before `now`. It stands in for a
  * month of runs in local databases, previews and journeys (ADR 0024).
  */
-export function buildFixtureCatalog({ count, seed, now }: Options) {
+export const buildFixtureCatalog = (options: Options) =>
+  buildRows(options, {
+    firstId: FIRST_ID,
+    companies: COMPANIES,
+    pickTitle: (pick) => {
+      const category = pick(Object.keys(TITLES) as Category[]);
+      return { category, title: pick(TITLES[category]) };
+    },
+    days: 30,
+    areClosed: false,
+  });
+
+/**
+ * Fictional jobs of the year before `now`, all closed, so that Search never shows them and the insights
+ * count them (ADR 0025).
+ */
+export const buildFixtureHistory = (options: Options) =>
+  buildRows(options, {
+    firstId: FIRST_PAST_ID,
+    companies: PAST_COMPANIES,
+    pickTitle: (pick) => {
+      if (pick([true, false])) return { category: "software", title: pick(PAST_FRONTEND) };
+      const category = pick(Object.keys(TITLES) as Category[]);
+      return { category, title: pick(TITLES[category]) };
+    },
+    days: 365,
+    areClosed: true,
+  });
+
+function buildRows({ count, seed, now }: Options, kind: Kind) {
   const random = randomFrom(seed);
   const pick = <T>(values: readonly T[]) => values[Math.floor(random() * values.length)] as T;
   return Array.from({ length: count }, (_, n) => {
-    const id = FIRST_ID + n;
-    const companyName = pick(COMPANIES);
-    const category = pick(Object.keys(TITLES) as (keyof typeof TITLES)[]);
-    const { title, role: roleSlug, seniority } = pick(TITLES[category]);
+    const id = kind.firstId + n;
+    const companyName = pick(kind.companies);
+    const { category, title: picked } = kind.pickTitle(pick);
+    const { title, role: roleSlug, seniority } = picked;
     const place = pick(PLACES);
-    const postedAt = new Date(now.getTime() - Math.floor(random() * 30 * 24) * HOUR);
+    const postedAt = new Date(now.getTime() - Math.floor(random() * kind.days * 24) * HOUR);
     const nameKey = companyKey(companyName);
     const eligibleCountries = JSON.parse(place.eligibleCountries ?? "null") as string[] | null;
-    const seen = { firstSeenAt: postedAt, lastSeenAt: now, updatedAt: postedAt };
+    // Open for up to 45 days, and closed by now.
+    const openFor = kind.areClosed
+      ? Math.min((1 + random() * 44) * DAY, (now.getTime() - postedAt.getTime()) * 0.9)
+      : null;
+    const closedAt =
+      openFor === null ? null : new Date(postedAt.getTime() + Math.floor(openFor / HOUR) * HOUR);
+    const seen = { firstSeenAt: postedAt, lastSeenAt: closedAt ?? now, updatedAt: postedAt };
     const url = `https://jobicy.example/jobs/${id}`;
     const contentHash = `catalog-${id}`;
     const html = descriptionOf(companyName);
@@ -255,10 +317,11 @@ export function buildFixtureCatalog({ count, seed, now }: Options) {
         sourceKey: "jobicy",
         url,
         applyUrl: `${url}/apply`,
-        expiresAt: new Date(postedAt.getTime() + 60 * 24 * HOUR),
+        expiresAt: new Date(postedAt.getTime() + 60 * DAY),
+        ...(closedAt && { closedAt, closeReason: "status_closed" as const }),
       },
       otherPosting:
-        n % ALSO_ON_EVERY === 0
+        !kind.areClosed && n % ALSO_ON_EVERY === 0
           ? {
               ...listed,
               id: FIRST_OTHER_ID + n,
@@ -268,12 +331,15 @@ export function buildFixtureCatalog({ count, seed, now }: Options) {
               expiresAt: null,
             }
           : null,
-      description: {
-        postingId: id,
-        htmlSanitized: html,
-        textPlain: plainText(html).replaceAll("\n", " "),
-        contentHash,
-      },
+      // Nobody can open a closed job, and the texts are most of the catalog.
+      description: kind.areClosed
+        ? null
+        : {
+            postingId: id,
+            htmlSanitized: html,
+            textPlain: plainText(html).replaceAll("\n", " "),
+            contentHash,
+          },
     };
   });
 }
@@ -314,11 +380,26 @@ const skillStatements = (db: Db, catalog: FixtureCatalog) =>
     ];
   });
 
+function describe(db: Db, rows: FixtureCatalog) {
+  const descriptions = rows.flatMap(({ description }) => description ?? []);
+  if (descriptions.length === 0) return [];
+  return [
+    db
+      .insert(postingDescription)
+      .values(descriptions)
+      .onConflictDoUpdate({
+        target: postingDescription.postingId,
+        set: replaceAllBut(postingDescription, ["postingId"]),
+      }),
+  ];
+}
+
 /** Writes the catalog, or brings an older copy of it up to date. */
 export function catalogStatements(db: Db, catalog: FixtureCatalog): Statements {
   const companyIdOf = (row: FixtureCatalog[number]) =>
     sql<number>`(select ${company.id} from ${company} where ${company.nameKey} = ${row.company.nameKey})`;
   const companies = [...new Map(catalog.map((row) => [row.company.nameKey, row.company])).values()];
+  const ids = catalog.map((row) => row.job.id);
   const lastOkRunAt = new Date(Math.max(...catalog.map((row) => row.job.lastSeenAt.getTime())));
   return [
     db
@@ -354,18 +435,12 @@ export function catalogStatements(db: Db, catalog: FixtureCatalog): Statements {
             ]
           : [],
       ),
-      db
-        .insert(postingDescription)
-        .values(rows.map((row) => row.description))
-        .onConflictDoUpdate({
-          target: postingDescription.postingId,
-          set: replaceAllBut(postingDescription, ["postingId"]),
-        }),
+      ...describe(db, rows),
     ]),
     ...skillStatements(db, catalog),
     ...refreshJobs(
       db,
-      sql`(select ${job.id} from ${job} where ${job.id} >= ${FIRST_ID} and ${job.id} < ${FIRST_ID + catalog.length})`,
+      sql`(select ${job.id} from ${job} where ${job.id} between ${Math.min(...ids)} and ${Math.max(...ids)})`,
       lastOkRunAt,
     ),
   ];

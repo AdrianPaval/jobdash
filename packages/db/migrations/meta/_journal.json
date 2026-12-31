@@ -99,6 +99,13 @@
       "when": 1798648534779,
       "tag": "0013_add_source_purge",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1798722741265,
+      "tag": "0014_add_market_stats",
+      "breakpoints": true
     }
   ]
 }

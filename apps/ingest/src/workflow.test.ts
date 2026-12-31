@@ -20,6 +20,7 @@ const realCompanies = [...companies];
 const realLimits = jobicy.limits;
 const realItalianLimits = iprogrammatori.limits;
 const FEED = "https://jobicy.com/api/jobs";
+const today = () => new Date().toISOString().slice(0, 10);
 
 /** Starts a run through its binding, without the real waits, and gives what it reports at the end. */
 async function run(start: () => Promise<unknown>) {
@@ -59,6 +60,7 @@ test("a run reads every page and stores the jobs, and a second one adds none", a
     status: "ok",
     sources: { jobicy: { status: "ok", fetched: 16, new: 6, updated: 0, invalid: 0 } },
     skillsRead: 6,
+    aggregated: [today()],
     pruned: { descriptions: 0, postings: 0, runs: 0 },
     purged: {},
     guests: expect.objectContaining({ failed: 0 }) as unknown,
@@ -143,6 +145,45 @@ test("the run prunes what is no longer kept, and a failure there costs it nothin
 
   expect(await run(byHand)).toMatchObject({ status: "ok", pruned: { descriptions: 0, runs: 1 } });
   expect(await isLeft()).toBeNull();
+});
+
+test("insights that fail make the run partial, leave the sources alone, and are caught up", async () => {
+  answerWithFixture();
+  await run(byHand);
+  const isComplete = async () => {
+    const day = env.DB.prepare("SELECT completed_at FROM market_day WHERE day = ?").bind(today());
+    return (await day.first("completed_at")) !== null;
+  };
+  expect(await isComplete()).toBe(true);
+
+  await env.DB.exec("ALTER TABLE market_stat RENAME COLUMN sample_size TO gone");
+  try {
+    expect(await run(byHand)).toMatchObject({
+      status: "partial",
+      sources: { jobicy: { status: "ok" } },
+      aggregated: null,
+      pruned: { descriptions: 0 },
+    });
+  } finally {
+    await env.DB.exec("ALTER TABLE market_stat RENAME COLUMN gone TO sample_size");
+  }
+  const last = await env.DB.prepare(
+    `SELECT r.status AS run, s.status AS source FROM ingest_run r
+     JOIN source_run s ON s.ingest_run_id = r.id ORDER BY r.id DESC`,
+  ).first();
+  expect(last).toEqual({ run: "partial", source: "ok" });
+  expect(await isComplete(), "a day that is half written").toBe(false);
+
+  // The job was already there yesterday, and nobody has worked that day out.
+  const yesterday = Date.now() - 24 * 60 * 60_000;
+  await env.DB.prepare("UPDATE job SET first_seen_at = ? WHERE id = (SELECT min(id) FROM job)")
+    .bind(yesterday)
+    .run();
+  expect(await run(byHand)).toMatchObject({
+    status: "ok",
+    aggregated: [new Date(yesterday).toISOString().slice(0, 10), today()],
+  });
+  expect(await isComplete()).toBe(true);
 });
 
 /** The owner asks for a source to be purged, as its page does. */
@@ -426,6 +467,7 @@ test("one broken board fails alone, and the next one of its system waits for it"
       "workable:altopiano": { status: "ok", fetched: 4, new: 2, updated: 0, invalid: 0 },
     },
     skillsRead: 10,
+    aggregated: [today()],
     pruned: { descriptions: 0, postings: 0, runs: 0 },
     purged: {},
     guests: expect.objectContaining({ failed: 0 }) as unknown,

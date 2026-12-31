@@ -108,6 +108,11 @@ test("everything arrives, nothing is written in between, and there is a way back
       "INSERT INTO ingest_run (id, trigger, status, started_at) VALUES (7000, 'manual', 'ok', 1)",
     ),
     app.DB.prepare("DELETE FROM ingest_run WHERE id = 7000"),
+    // The one table without a rowid.
+    app.DB.prepare(
+      `INSERT INTO market_stat (metric, scope, day, skill_id, value, sample_size, version)
+       VALUES ('skill_share', 'remote', '2026-12-27', 2, 0.25, 40, 1), ('pool_size', 'remote', '2026-12-27', 0, 40, 40, 1)`,
+    ),
   ]);
 
   const early = await move("copy", ...BOTH);
@@ -143,6 +148,11 @@ test("everything arrives, nothing is written in between, and there is a way back
   expect(await read(fresh, texts)).toEqual([{ text_plain: AWKWARD }]);
   const weight = `SELECT skill_weight_total AS w FROM job WHERE id = ${first?.job.id}`;
   expect(await read(fresh, weight)).toEqual([{ w: 0.1 + 0.2 }]);
+  const stats = "SELECT metric, value FROM market_stat ORDER BY metric";
+  expect(await read(fresh, stats)).toEqual([
+    { metric: "pool_size", value: 40 },
+    { metric: "skill_share", value: 0.25 },
+  ]);
   expect(await read(fresh, "SELECT id FROM user")).toContainEqual({ id });
   expect(await read(fresh, "SELECT count(*) AS n FROM session")).toEqual([{ n: 1 }]);
   await fresh.exec(

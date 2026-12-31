@@ -13,6 +13,7 @@ import {
   makePosting,
   makeUser,
   newSource,
+  roleId,
   runSource,
   testCore,
   type IsolationCase,
@@ -244,6 +245,23 @@ const CASES: IsolationMap<UserFacades> = {
       delete: ownerOnly(({ users }, { userId }) => users.delete({ id: userId })),
       setRole: ownerOnly(({ users }, { userId }) => users.setRole({ id: userId, role: "member" })),
       createResetLink: ownerOnly(({ users }, { userId }) => users.createResetLink({ id: userId })),
+    },
+  },
+  insights: {
+    // The numbers are the same for everyone. Only the role it opens on comes from one's own CV.
+    market: async (world) => {
+      const [mine, theirs] = [await makeActor(world), await makeActor(world)];
+      const cvId = await makeCv(world, theirs);
+      const targetRoleId = await roleId(world, "data-engineer");
+      await world.core.as(theirs).cv.update({ id: cvId, targetRoleId });
+      await world.core.system().ingest.aggregate("2026-06-15");
+      const scope = { remote: true, italy: true };
+      expect(await world.core.as(theirs).insights.market({ scope })).toMatchObject({
+        value: { role: { id: targetRoleId }, targetRoleId },
+      });
+      expect(await world.core.as(mine).insights.market({ scope })).toMatchObject({
+        value: { role: null, targetRoleId: null },
+      });
     },
   },
   jobs: {

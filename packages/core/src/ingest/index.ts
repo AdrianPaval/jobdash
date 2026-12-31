@@ -1,4 +1,5 @@
 import type { Deps } from "../create-core";
+import { aggregate, aggregateScope, closeDay, daysToAggregate, openDay } from "./aggregate";
 import { extractSkills } from "./extract-skills";
 import { finishSource, unseenPostings } from "./finish-source";
 import { prune } from "./prune";
@@ -6,6 +7,7 @@ import { purgesToDo, purgeSource } from "./purge-source";
 import { finishRun, startRun, takeRequest } from "./runs";
 import { savePostings } from "./save-postings";
 
+export { STAT_SCOPES } from "@jobdash/db/schema/insights";
 export { MAX_INVALID_SHARE } from "./finish-source";
 export type { CloseReason } from "./lifecycle";
 export { eligibleCountriesIn } from "./location";
@@ -26,8 +28,14 @@ export const createIngest = (deps: Deps) => ({
   unseenPostings: (input: Input<typeof unseenPostings>) => unseenPostings(deps, input),
   finishSource: (input: Input<typeof finishSource>) => finishSource(deps, input),
   extractSkills: (input: Input<typeof extractSkills>) => extractSkills(deps, input),
+  daysToAggregate: () => daysToAggregate(deps),
+  openDay: (day: string) => openDay(deps, day),
+  aggregateScope: (input: Input<typeof aggregateScope>) => aggregateScope(deps, input),
+  closeDay: (day: string) => closeDay(deps, day),
+  /** The four calls above in one, for whoever has no steps. */
+  aggregate: (day: string) => aggregate(deps, day),
   prune: () => prune(deps),
-  finishRun: (runId: number) => finishRun(deps, runId),
+  finishRun: (runId: number, input?: { isAggregated: boolean }) => finishRun(deps, runId, input),
   purgesToDo: () => purgesToDo(deps),
   purgeSource: (input: Input<typeof purgeSource>) => purgeSource(deps, input),
 });
