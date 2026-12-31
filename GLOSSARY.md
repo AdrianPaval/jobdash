@@ -25,7 +25,7 @@ Columns: **Term** · **Definition** · **Code** (table, column or type) · **IT 
 | Closed | A posting the source no longer offers, or a job whose postings are all closed. Kept for insights, hidden from search. | `closed_at`, `close_reason` | Chiuso | expired (except as a close reason), deleted |
 | New | A job first seen in the last 24 hours, unless it came with a source's backlog. | `JobRow.isNew` | nuovo | recent, latest |
 | Reopened | A closed posting that reappeared in its source. | `reopened_count` | | |
-| Pruning | Removing a description 90 days after its posting closed. | `posting_description` | | archiving |
+| Pruning | Removing a description 90 days after its job closed. | `posting_description` | | archiving |
 | Attribution | The credit and link to a job's sources, computed when displayed. | `core/jobs/attribution.ts` | Fonte: … | |
 | ATS | An applicant tracking system that hosts employers' job boards. | `ats`, `KNOWN_ATS` | | system, platform |
 | ATS board | One employer's public job board on an applicant tracking system (Ashby, Greenhouse, Lever, …). Each board is its own source, keyed `<ats>:<slug>`. ADR 0019. | `source.key`, `source.adapter`, `source.name` | | company feed, career scraper |

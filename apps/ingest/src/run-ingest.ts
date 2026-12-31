@@ -75,6 +75,8 @@ export async function runIngest(
     }),
   );
   const skillsRead = await readSkills(env, step);
+  // Before the run is over, so that no other run and no purge is at work.
+  const pruned = await prune(env, step);
   const status = await step.do("finish run", () => ingestIn(env).finishRun(runId));
   // Those asked for while this run was going, and any that stopped halfway.
   const purged = await purgeSources(env, step);
@@ -85,6 +87,7 @@ export async function runIngest(
     status: sourceKeys.length > 0 ? status : "nothing_read",
     sources: Object.fromEntries([...reports.flat(), ...resting]) as Record<string, unknown>,
     skillsRead,
+    pruned,
     purged,
     guests,
   };
@@ -123,6 +126,27 @@ async function purgeSource(env: IngestEnv, step: WorkflowStep, sourceKey: string
   } catch (error) {
     console.error(`The purge of ${sourceKey} stopped`, error);
     return "failed";
+  }
+}
+
+/** Deletes what we no longer keep (ADR 0016). When it fails, the run stands and the next one goes on. */
+async function prune(env: IngestEnv, step: WorkflowStep) {
+  const pruned = { descriptions: 0, postings: 0, runs: 0 };
+  try {
+    for (let part = 1; ; part++) {
+      const done = await step.do(
+        `prune: ${part}`,
+        { retries: { limit: 2, delay: "10 seconds" } },
+        () => ingestIn(env).prune(),
+      );
+      pruned.descriptions += done.descriptions;
+      pruned.postings += done.postings;
+      pruned.runs += done.runs;
+      if (done.isDone) return pruned;
+    }
+  } catch (error) {
+    console.error("The pruning stopped", error);
+    return null;
   }
 }
 

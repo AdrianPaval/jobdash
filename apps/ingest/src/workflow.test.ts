@@ -59,6 +59,7 @@ test("a run reads every page and stores the jobs, and a second one adds none", a
     status: "ok",
     sources: { jobicy: { status: "ok", fetched: 16, new: 6, updated: 0, invalid: 0 } },
     skillsRead: 6,
+    pruned: { descriptions: 0, postings: 0, runs: 0 },
     purged: {},
     guests: expect.objectContaining({ failed: 0 }) as unknown,
   });
@@ -113,6 +114,35 @@ test("the run ends by deleting guests who stayed away, and nobody else", async (
 
   expect(await run(byHand)).toMatchObject({ status: "ok", guests: { failed: 0 } });
   expect(await left()).toEqual([active.id, member.id].sort());
+});
+
+test("the run prunes what is no longer kept, and a failure there costs it nothing", async () => {
+  answerWithFixture();
+  await run(byHand);
+  const long = Date.now() - 400 * 24 * 60 * 60_000;
+  const old = env.DB.prepare(
+    "INSERT INTO ingest_run (id, trigger, status, started_at) VALUES (80000, 'cron', 'ok', ?)",
+  );
+  await old.bind(long).run();
+  const isLeft = () => env.DB.prepare("SELECT id FROM ingest_run WHERE id = 80000").first();
+
+  await env.DB.exec("ALTER TABLE posting_description RENAME COLUMN posting_id TO gone");
+  try {
+    // The jobs themselves can't be saved without that column either, so nothing is read.
+    await env.DB.exec("UPDATE source SET enabled = 0");
+    expect(await run(byHand)).toMatchObject({ status: "nothing_read", pruned: null, purged: {} });
+  } finally {
+    await env.DB.exec("ALTER TABLE posting_description RENAME COLUMN gone TO posting_id");
+    await switchOn();
+  }
+  expect(await isLeft()).not.toBeNull();
+  const last = await env.DB.prepare(
+    "SELECT status FROM ingest_run WHERE id <> 80000 ORDER BY id DESC",
+  ).first();
+  expect(last, "it is over all the same").not.toEqual({ status: "running" });
+
+  expect(await run(byHand)).toMatchObject({ status: "ok", pruned: { descriptions: 0, runs: 1 } });
+  expect(await isLeft()).toBeNull();
 });
 
 /** The owner asks for Jobicy to be purged, as its page does. */
@@ -393,6 +423,7 @@ test("one broken board fails alone, and the next one of its system waits for it"
       "lever:cantiere-nove": { status: "ok", fetched: 5, new: 3, updated: 0, invalid: 0 },
     },
     skillsRead: 6,
+    pruned: { descriptions: 0, postings: 0, runs: 0 },
     purged: {},
     guests: expect.objectContaining({ failed: 0 }) as unknown,
   });

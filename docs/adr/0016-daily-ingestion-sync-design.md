@@ -66,7 +66,8 @@
 - The whole app sends **`X-Robots-Tag: noindex`**, with no JobPosting schema, RSS or public API.
 
 ### Retention
-- Open postings are kept in full. **90 days after closing, the description is removed.** Metadata stays indefinitely (title, company, dates, salary, location, skills) for insights. A weekly pruning step runs in the same Workflow.
+- Open postings are kept in full. **90 days after closing, the description is removed.** Metadata stays indefinitely (title, company, dates, salary, location, skills) for insights. A pruning step runs in the same Workflow, every night (2026-12-31, was weekly: a night that fails is caught up on by the next).
+- **An open job is never pruned** (2026-12-31, [#17](https://github.com/AdrianPaval/jobdash/issues/17)). The 90 days count from the day the job closed, which is when the last of its postings did, so a closed posting keeps its text while another one is open. A posting that is listed again after its text went gets it back from the feed.
 - `ingest_run` rows are kept 1 year. Raw R2 files expire at 14 days.
 - **Amended by [0025](0025-market-insights-catalogue-and-aggregation.md):** each adapter has a `closedRetentionDays` setting (**Himalayas 100**, others unlimited). Pruning hard-deletes that source's closed postings first seen longer ago than that. A job left with no postings is handled the way purge-source handles it. Postings created in a source's first successful run are flagged `is_backlog`.
 
