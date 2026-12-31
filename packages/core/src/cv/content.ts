@@ -1,6 +1,6 @@
 import type { CV_LANGUAGES } from "@jobdash/db/schema/cv";
 import { z } from "zod";
-import { CV_TEXT_LIMITS, EMAIL } from "./limits";
+import { CV_JOB_LIMITS, CV_TEXT_LIMITS, EMAIL } from "./limits";
 
 export type CvLanguage = (typeof CV_LANGUAGES)[number];
 
@@ -27,7 +27,9 @@ const url = orEmpty(z.url({ protocol: /^https?$/ }).max(500));
 /** "2023-04", or "2019" when the month isn't known. */
 const yearMonth = z.string().regex(/^\d{4}(-(0[1-9]|1[0-2]))?$/);
 const id = z.string().min(6).max(16);
-const highlights = z.array(z.string().trim().min(1).max(300)).max(8);
+const highlights = z
+  .array(z.string().trim().min(1).max(CV_JOB_LIMITS.highlight))
+  .max(CV_JOB_LIMITS.highlights);
 /** Tags: each is also one of the CV's own skills. */
 const skillIds = z.array(z.number().int().positive()).max(15).default([]);
 
@@ -42,6 +44,21 @@ const dated = <Shape extends z.ZodRawShape>(shape: Shape) =>
       if (end.slice(0, shared) < start.slice(0, shared))
         context.addIssue({ code: "custom", path: ["end"], message: "The end is before the start" });
     });
+
+const jobText = {
+  role: text(CV_JOB_LIMITS.role),
+  organisation: text(CV_JOB_LIMITS.organisation),
+  location: text(CV_JOB_LIMITS.location),
+  description: text(CV_JOB_LIMITS.description),
+  highlights,
+};
+/** The jobs as the page saves them. Without their tags, which it doesn't show yet (issue #25). */
+export const CvJobs = z
+  .array(dated(jobText))
+  .max(CV_JOB_LIMITS.jobs)
+  .refine((jobs) => new Set(jobs.map((job) => job.id)).size === jobs.length, {
+    message: "Two jobs have the same ID",
+  });
 
 /** What a CV says, in plain text. Its skills and languages aren't here: they are `cv_skill` rows. */
 export const CvContent = z
@@ -58,18 +75,7 @@ export const CvContent = z
       links: z.array(z.object({ id, label: text(40), url })).max(6),
     }),
     summary: text(CV_TEXT_LIMITS.summary),
-    experience: z
-      .array(
-        dated({
-          role: text(120),
-          organisation: text(120),
-          location: text(100),
-          description: text(1500),
-          highlights,
-          skillIds,
-        }),
-      )
-      .max(20),
+    experience: z.array(dated({ ...jobText, skillIds })).max(CV_JOB_LIMITS.jobs),
     education: z
       .array(dated({ qualification: text(120), institution: text(120), notes: text(1500) }))
       .max(10),

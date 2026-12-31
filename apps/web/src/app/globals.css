@@ -159,9 +159,13 @@
   --color-sheet: #ffffff;
   --color-ink: #141a26;
   --color-mute: #566177;
+  --color-ground: #eef2f7;
   --color-line: #d9dfe8;
+  --color-line-soft: #edf0f5;
   --color-hover: #f5f8fc;
   --color-focus: #17306b;
+  --color-button-ink: #17306b;
+  --color-on-button-ink: #ffffff;
   background: var(--color-sheet);
   color: var(--color-ink);
 }

@@ -1,8 +1,9 @@
-import type { ComponentProps } from "react";
+import { useContext, type ComponentProps } from "react";
+import { FieldReport } from "./field-report";
 
 type Props = Pick<
   ComponentProps<"textarea">,
-  "autoComplete" | "inputMode" | "aria-invalid" | "aria-describedby" | "onFocus" | "onBlur"
+  "id" | "autoComplete" | "inputMode" | "aria-invalid" | "aria-describedby" | "onBlur" | "onKeyDown"
 > & {
   label: string;
   value: string;
@@ -26,8 +27,14 @@ export function PaperField({
   isLong = false,
   onChange,
   className = "",
+  onBlur,
+  onKeyDown,
   ...field
 }: Props) {
+  const report = useContext(FieldReport);
+  const tell = (text: string) => {
+    report({ label, length: text.length, max });
+  };
   return (
     <span
       data-text={value || label}
@@ -40,11 +47,21 @@ export function PaperField({
         maxLength={max}
         value={value}
         onChange={({ target }) => {
-          onChange(isLong ? target.value : target.value.replace(/\s*\n\s*/g, " "));
+          const typed = isLong ? target.value : target.value.replace(/\s*\n\s*/g, " ");
+          tell(typed);
+          onChange(typed);
+        }}
+        onFocus={() => {
+          tell(value);
+        }}
+        onBlur={(event) => {
+          report(null);
+          onBlur?.(event);
         }}
         onKeyDown={(event) => {
           if (event.key === "Enter" && !isLong && !event.nativeEvent.isComposing)
             event.preventDefault();
+          onKeyDown?.(event);
         }}
         className="absolute inset-0 size-full scroll-mt-20 resize-none overflow-hidden rounded-hair bg-transparent px-1 py-0.5 [overflow-wrap:anywhere] whitespace-pre-wrap placeholder:text-mute hover:bg-hover hover:outline-1 hover:outline-line focus-visible:bg-transparent focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-focus aria-invalid:outline-1 aria-invalid:outline-ink aria-invalid:outline-dashed aria-invalid:focus-visible:outline-2 aria-invalid:focus-visible:outline-solid"
         {...field}
