@@ -428,7 +428,7 @@ Breakpoints:
 - **After Create CV,** the new CV opens with focus in the skill picker.
 - **<768px:** the same column, fully editable.
 - **In P2** the market-fit card joins the column, between CV settings and Skills, and the CVs list gains its fit line.
-- **In P3** the page editor takes the main column, and settings and skills move into the plane.
+- **In P3** the page editor takes the main column, and settings and skills move into the plane. Built with issue #24 (2026-12-31): from then on this column is what a phone shows, with one Meta line, "On a phone you can edit your skills and settings. To edit the text, use a tablet or computer.", until issue #25 adds the read-only page. CV settings are folded there too.
 
 **View sent CV** ("V2 · Full page"): its own page, reached from an application.
 - **Header:** "← Back to the application", the title "Sent CV" with a dashed "Read-only" tag, and a Meta line naming the job, the company and "Sent on 20 December 2026". The page is reached from the CV sent card.
@@ -702,7 +702,7 @@ When a user has no CV, or none is active, every surface still works. Match vocab
 ### Paper editor
 The CV page as the editing surface. What prints is what you edit; everything that won't print is visibly not paper.
 - **Page:** the template's page on a white sheet with a Ruling border, at 780px. It sits in the main column with its own colours (Near Black text on white in both themes, because it is the document).
-- **Inline fields:** borderless inputs and textareas sized to their content (`field-sizing: content`, with an auto-grow fallback), in the template's own type. Hover shows a Ruling border on Hover Wash, and focus shows the 2px ink ring. An empty field shows its label as placeholder text in `#8A93A6`. A field with a completeness warning gets a dashed `#8A93A6` border.
+- **Inline fields:** borderless text areas sized to their content, in the template's own type and at least 24px high. The box around each holds the same text, unseen, so they grow in every browser (2026-12-31, was `field-sizing: content` with a fallback). A field of one line takes no line break. Hover shows a Ruling border on Hover Wash, and focus shows the 2px ink ring. An empty field shows its label as placeholder text in Franking Grey (2026-12-31, was `#8A93A6`, which has only 3:1 on white). A field with a completeness warning gets a dashed `#8A93A6` border.
 - **Entries:** an entry is a block with a transparent border. Hover shows Faint Ruling; selection draws a 1px ink border on `#FAFBFE` and opens the tray. The dates are a button with a dashed border on hover or selection, and pressing it selects the entry and focuses Start.
 - **Add rows:** "+ Add experience" and the other sections' add rows are full-width dashed rows that are always visible. The first field of a new entry takes focus.
 - **Placeholders that never print:** an empty description, "Add highlight" and empty sections render only in the editor. The thumbnail, the proof sheet and the PDF use the static render.
@@ -715,6 +715,8 @@ Non-printing controls under the selected entry, on the airmail ground with a Rul
 
 ### Save status and field status line
 - **Autosave:** no Save button. Edits save after 700ms of quiet; accepting an AI suggestion saves at once. The status reads "Changes save by themselves." until the first edit, then "Saving…" and "Saved 18:40", or, on failure, "Not saved, retrying…" in Letter Ink at weight 600 until a retry succeeds. What the server refuses says why ("Not saved. …") and goes again with the next edit (2026-12-28). Leaving the form saves at once. Leaving the page is guarded while a save is pending or failed: a link in the app first waits for the save, so the next page never shows matches of an older CV (2026-12-28). Only a problem is read out by a screen reader, because a message after every change would be noise.
+- **Half an email address:** the server would refuse it, and with it everything saved beside it. So it waits, the rest is saved, the field gets a dashed ink outline and the bar says "The email address isn't complete, so it isn't saved yet." once the field is left. It counts as unsaved when the page is left (2026-12-31).
+- **The bar keeps its height** when a message comes or goes, so that the page doesn't move under the mouse. It holds two lines (2026-12-31).
 - **Field status line:** in the bar, for the focused field: its label, then the counter from 80% of its Zod limit ("1,140 of 1,200"; weight 700 at the limit), then its warning.
 - **Things to check:** "N things to check" is a ghost button that moves focus to the next warning field, selecting its entry if needed. Warnings never block saving or export.
 
@@ -876,7 +878,6 @@ A CV whose saved content still fails validation after upgrading ("R2 · Readable
 None of these block the production build.
 - On phone, Apply next rows wrap their metadata to two or three lines.
 - At 1024px in Italian, the plane's language rows overflow by about 30px (found in the AI features prototype; from the CV builder). Let the CEFR Select shrink or wrap.
-- The contact and location fields on the CV page are under the 24px target size. Give them more height or spacing.
 - The Apply next nav item's accessible name must be "Apply next, 5" and match its visible text (WCAG 2.5.3). Built on 2026-12-28 as one screen-reader-only text beside the label and the badge, which are both `aria-hidden`: in a flex row browsers put a space before a comma of its own.
 - Native date fields follow the browser's language, not the app's. If that looks wrong in Italian, use a shadcn date picker.
 - On phone, a quick typo fix in a CV's text needs a tablet or computer (decided in the CV builder prototype). Skills and settings can be edited there. Revisit if real use asks for it.

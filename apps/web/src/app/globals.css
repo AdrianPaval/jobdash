@@ -4,6 +4,18 @@
 @custom-variant phone (@media (width < 48rem) or (height < 30rem));
 
 /*
+ * Where a CV's text isn't edited, and where its details open over the page. A low window on a computer,
+ * such as one zoomed in, isn't a phone: it keeps the text.
+ */
+@custom-variant handheld (@media (width < 48rem) or ((height < 30rem) and (pointer: coarse)));
+@custom-variant tablet (@media (48rem <= width < 64rem) and ((height >= 30rem) or (not (pointer: coarse))));
+
+/* The Letter template's serif. Only the pages that show a CV load it. */
+@theme inline {
+  --font-letter: var(--font-source-serif), Georgia, serif;
+}
+
+/*
  * DESIGN.md's tokens. `light-dark()` picks the value for the theme: the browser's preference, or the
  * choice in `data-theme`. Tailwind's own colours, sizes, corners and shadows are off, so a class that
  * isn't in DESIGN.md does nothing. Spacing keeps Tailwind's 4px scale.
@@ -139,6 +151,19 @@
   --color-focus: light-dark(#ffffff, #ffcb05);
   background: var(--color-rail);
   color: var(--color-rail-text);
+}
+
+/* A CV's page: the document itself, so it is white in the dark theme too. */
+@utility paper {
+  color-scheme: light;
+  --color-sheet: #ffffff;
+  --color-ink: #141a26;
+  --color-mute: #566177;
+  --color-line: #d9dfe8;
+  --color-hover: #f5f8fc;
+  --color-focus: #17306b;
+  background: var(--color-sheet);
+  color: var(--color-ink);
 }
 
 /* A job's description: the few tags that `sanitizeDescription` keeps. */

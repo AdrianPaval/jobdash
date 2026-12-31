@@ -59,7 +59,7 @@ Columns: **Term** · **Definition** · **Code** (table, column or type) · **IT 
 | Term | Definition | Code | IT UI label | Avoid |
 |---|---|---|---|---|
 | CV | A user's structured CV, in exactly one language (EN or IT), usually aimed at one target role. ADR 0026. | `cv` | CV | resume, profile |
-| CV form | The fields matching needs: CV name, language, target role, skills with years, and language levels. The whole CV screen in P1; from P3 it sits beside the page editor. Never edits CV content directly. ADR 0026. | `cv` columns, `cv_skill` | | minimal CV, mini CV, quick CV |
+| CV form | The fields matching needs: CV name, language, target role, skills with years, and language levels. The whole CV screen in P1; since #24 it sits beside the page editor, and on a phone it is what can be edited. Its two parts never edit CV content directly. ADR 0026. | `cv` columns, `cv_skill` | | minimal CV, mini CV, quick CV |
 | CV language | The language a CV's text is written in. It drives the CV's printed headings, dates and skill labels, not the UI. | `cv.language` | Lingua del CV | locale (for this) |
 | Active CV | The one CV a user's match %, ✓/✗ chips, Apply next reasons and insights ✓/✗ are computed against. The first CV becomes active automatically; deleting it hands over to the newest CV in the same language. | `user_pref.active_cv_id` | CV attivo | current CV, default CV, primary CV |
 | CV content | The CV's plain-text structured document: basics, summary, experience, education, projects, certifications and the privacy-consent flag. Validated by the `CvContent` Zod schema, upgraded on read. Holds no skills except tags. ADR 0026. | `cv.content`, `CvContent` | | body, data, resume JSON |

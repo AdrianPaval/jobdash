@@ -262,7 +262,6 @@
     "deleteConfirm": "Yes, delete",
     "deleted": "Deleted “{name}”.",
     "deletedNewActive": "Deleted “{name}”. “{active}” is now your active CV.",
-    "matchingOnly": "Your skills and target role are all matching needs for now. Writing and exporting the full CV comes later.",
     "settings": "CV settings",
     "idle": "Changes save by themselves.",
     "saving": "Saving…",
@@ -287,6 +286,29 @@
     "removed": "{skill} removed",
     "retired": "retired",
     "retiredHelp": "No longer in our skill list, so it no longer matches jobs.",
+    "details": "CV details",
+    "closeDetails": "Close",
+    "page": "The CV’s page",
+    "letter": "Letter",
+    "compact": "Compact",
+    "phoneNote": "On a phone you can edit your skills and settings. To edit the text, use a tablet or computer.",
+    "unreadable": "The text of this CV can’t be read, so it can’t be edited here. Nothing was deleted, and its skills still count for your matches.",
+    "counter": "{count, number} of {max, number}",
+    "emailWrong": "The email address isn’t complete, so it isn’t saved yet.",
+    "text": {
+      "fullName": "Full name",
+      "headline": "Headline",
+      "email": "Email",
+      "phone": "Phone",
+      "city": "City",
+      "summary": "Profile"
+    },
+    "letterWords": {
+      "summary": "Profile",
+      "skills": "Skills",
+      "languages": "Languages",
+      "native": "native"
+    },
     "picker": {
       "label": "Add a skill or language",
       "placeholder": "Type a skill, e.g. React or accessibilità",
