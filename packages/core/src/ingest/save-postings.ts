@@ -83,9 +83,10 @@ type Run = { id: number; sourceKey: string; seenAt: Date; now: Date; isBacklog: 
 
 async function saveBatch(db: Db, run: Run, items: Prepared[]) {
   const known = await db
-    .select({ posting, nameKey: company.nameKey })
+    .select({ posting, nameKey: company.nameKey, describedId: postingDescription.postingId })
     .from(posting)
     .innerJoin(company, eq(company.id, posting.companyId))
+    .leftJoin(postingDescription, eq(postingDescription.postingId, posting.id))
     .where(
       and(
         eq(posting.sourceKey, run.sourceKey),
@@ -93,10 +94,9 @@ async function saveBatch(db: Db, run: Run, items: Prepared[]) {
       ),
     );
   const knownById = new Map(known.map((row) => [row.posting.sourceId, row]));
-  const added = items.filter(
-    ({ posting: { sourceId, expiresAt } }) =>
-      !knownById.has(sourceId) && (!expiresAt || expiresAt > run.now),
-  );
+  const hasExpired = ({ posting: { expiresAt } }: Prepared) =>
+    expiresAt !== null && expiresAt <= run.now;
+  const added = items.filter((item) => !knownById.has(item.posting.sourceId) && !hasExpired(item));
   const changed = items.flatMap((item) => {
     const row = knownById.get(item.posting.sourceId);
     // A feed can hold one posting twice, not quite the same. The first one in a run counts.
@@ -104,7 +104,9 @@ async function saveBatch(db: Db, run: Run, items: Prepared[]) {
     const same = (Object.keys(item.posting) as (keyof Prepared["posting"])[]).every((key) =>
       isSame(item.posting[key], row.posting[key]),
     );
-    return same && item.company.nameKey === row.nameKey ? [] : [{ item, known: row }];
+    // One that was pruned and is listed again needs its text back. An expired one stays closed.
+    const lacksText = row.describedId === null && !hasExpired(item);
+    return same && item.company.nameKey === row.nameKey && !lacksText ? [] : [{ item, known: row }];
   });
 
   const touched = [...added, ...changed.map(({ item }) => item)].map(
@@ -227,6 +229,11 @@ type Change = { item: Prepared; known: { posting: typeof posting.$inferSelect; n
 
 function updatePosting(db: Db, run: Run, { item, known }: Change): BatchItem<"sqlite">[] {
   const { id } = known.posting;
+  const description = {
+    htmlSanitized: item.html,
+    textPlain: plainText(item.html),
+    contentHash: item.posting.contentHash,
+  };
   return [
     ...(isSameOpening(item, known) ? [] : leaveJob(db, run, { item, known })),
     db
@@ -234,13 +241,9 @@ function updatePosting(db: Db, run: Run, { item, known }: Change): BatchItem<"sq
       .set({ ...item.posting, companyId: companyIdOf(item), updatedAt: run.now })
       .where(eq(posting.id, id)),
     db
-      .update(postingDescription)
-      .set({
-        htmlSanitized: item.html,
-        textPlain: plainText(item.html),
-        contentHash: item.posting.contentHash,
-      })
-      .where(eq(postingDescription.postingId, id)),
+      .insert(postingDescription)
+      .values({ postingId: id, ...description })
+      .onConflictDoUpdate({ target: postingDescription.postingId, set: description }),
   ];
 }
 

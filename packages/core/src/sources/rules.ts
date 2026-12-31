@@ -24,6 +24,12 @@ export const budgetOf = (sourceKey: string): number | null =>
     ? BOARD_REQUESTS_PER_DAY
     : (new Map<string, number>(Object.entries(REQUESTS_PER_DAY)).get(sourceKey) ?? null);
 
+/**
+ * How long after we first saw it we may keep a closed posting, where a source limits that (ADR 0025).
+ * There is no adapter for Himalayas yet: its limit is here so that it can't be forgotten.
+ */
+export const CLOSED_RETENTION_DAYS: Record<string, number> = { himalayas: 100 };
+
 type OnPermission = {
   key: string;
   name: string;
