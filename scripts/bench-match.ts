@@ -83,7 +83,7 @@ async function bench(DB: D1Database) {
   // The search reads no descriptions, and they are most of the catalog.
   const catalog = buildFixtureCatalog({ count: JOBS, seed: 1, now: new Date() }).map((row) => ({
     ...row,
-    description: { ...row.description, htmlSanitized: "", textPlain: "" },
+    description: null,
   }));
   const lines = catalogSql(world.db, catalog).split("\n");
   // Wrangler's proxy is slow per call and not per statement.

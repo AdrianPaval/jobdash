@@ -4,9 +4,12 @@ import { expect, test } from "vitest";
 import { parseTaxonomy } from "../skills/taxonomy";
 import {
   buildFixtureCatalog,
+  buildFixtureHistory,
   catalogStatements,
   extractAllSkills,
   listAllJobs,
+  makeActor,
+  roleId,
   testCore,
 } from "./index";
 
@@ -53,4 +56,22 @@ test("the same seed gives the same catalog, another one doesn't", () => {
   const build = (seed: number) => buildFixtureCatalog({ count: 20, seed, now: NOW });
   expect(build(1)).toEqual(build(1));
   expect(build(1)).not.toEqual(build(2));
+});
+
+test("the past year is closed: Search doesn't show it, and the insights have enough of it", async () => {
+  const world = testCore(env, { now: NOW });
+  const history = buildFixtureHistory({ count: 2_400, seed: 2, now: NOW });
+  for (let from = 0; from < history.length; from += 400)
+    await world.db.batch(catalogStatements(world.db, history.slice(from, from + 400)));
+  const past = new Set(history.map(({ job }) => job.id));
+  expect((await listAllJobs(world)).filter(({ id }) => past.has(id))).toEqual([]);
+
+  const { ingest } = world.core.system();
+  const role = await roleId(world, "front-end-developer");
+  const { insights } = world.core.as(await makeActor(world));
+  for (const day of ["2025-10-01", "2026-06-15"]) {
+    await ingest.aggregate(day);
+    const answer = await insights.market({ roleId: role, scope: { remote: true, italy: true } });
+    expect(answer, day).toMatchObject({ value: { asOf: day, pool: { status: "ok" } } });
+  }
 });

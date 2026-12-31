@@ -1,6 +1,6 @@
 # 0025. Market insights: a role-first catalogue counted in requisitions, an as-of daily aggregation, capped long-format storage
 
-- Status: Accepted, pending verification in later build tickets (amended by [Prototype the market insights page](../planning/issues/24-prototype-market-insights-page.md): a fourth count scope, `skill_share`, weekly sums for `new_jobs`, page copy; the shared scope setting's storage settled by [0026](0026-cv-content-schema-cloning-and-active-cv.md))
+- Status: Accepted, D1 verified 2026-12-31 (see Verified below), the rest pending verification in later build tickets (amended by [Prototype the market insights page](../planning/issues/24-prototype-market-insights-page.md): a fourth count scope, `skill_share`, weekly sums for `new_jobs`, page copy; the shared scope setting's storage settled by [0026](0026-cv-content-schema-cloning-and-active-cv.md))
 - Date: 2026-12-23
 
 ## Context
@@ -87,7 +87,7 @@ Salary uses two salary markets instead (below).
 ### Storage
 
 ```
-market_stat                         -- WITHOUT ROWID if 2.2 (#19) confirms
+market_stat                         -- WITHOUT ROWID
   metric       TEXT    -- catalogue code above
   scope        TEXT    -- remote | italy | global | remote_italy_ok | italy_based | remote_italy
   role_id      INT     NOT NULL DEFAULT 0   -- 0 = all tech roles
@@ -149,12 +149,12 @@ market_day
   It is a pure function of the data and the day, so it serves the daily run, a version recompute, catch-up and fixtures.
 - **Position:** an isolated step **right after the dictionary step** ([0017](0017-skill-extraction-and-normalization.md)) and before the LLM batch's sleep and poll. The step order is: … sync → dictionary → **aggregate** → LLM batch → housekeeping. Stats arrive the same morning. Today's jobs count as dictionary-only for `skill_required_share` until tomorrow's run.
 - **Shape:**
-  - one Workflow step per metric × scope;
-  - each step is one `db.batch([DELETE … WHERE metric = ? AND scope = ? AND day = ?, INSERT INTO market_stat SELECT …])`, with no bound parameters beyond the codes and the day;
+  - one Workflow step per scope (amended 2026-12-31, was per metric × scope: the three skill metrics come from one statement, so they are about the same 50 skills and the expensive part runs once);
+  - each step is one `db.batch()` of a `DELETE` and an `INSERT INTO market_stat SELECT …` for `pool_size` and for the skill metrics. The `DELETE` names every role, so that the primary key finds the day without reading the others;
   - `market_day` is written first with `completed_at` null and stamped at the end.
 - **Full recompute every day.** Incremental updates would save only reads, which are not the binding cost.
 - **Idempotent:** a rerun replaces the day atomically, per metric × scope.
-- **Catch-up:** the run also aggregates any day in the last 7 that has no completed `market_day`.
+- **Catch-up:** the run also aggregates every day in the last 90 that has no completed `market_day`, from the first day we saw a job on (amended 2026-12-31, was the last 7 days). So the first run fills in the days before this step existed.
 - **Failure isolation:** an aggregation failure marks the `ingest_run` `partial` and never changes any `source_run` status. The page keeps showing the last completed day.
 - **`version`:** each metric has an integer version in the code config. A bump makes the next run **recompute the last 90 days** through `aggregate(day)`, as far as the underlying rows still exist. Older days keep their old version, and the trend marks the break ("method changed on …").
 - **Percentiles** use window functions in SQL if [#22](https://github.com/AdrianPaval/jobdash/issues/22) confirms them. Otherwise the salary values are read (at most a few thousand per role × market) and the percentiles are computed in TypeScript, then written in a chunked `db.batch()`.
@@ -238,6 +238,22 @@ market_day
 - `skill_demand(React)` = (2 for R1 at its highest importance, + 1 for R2) ÷ 2 × 1.0 = **1.5**.
 - `skill_required_share(React)` = 1 of 1 `done` requisitions with React = **1.0**, n = 1, so the reader returns `insufficient`.
 
+## Verified (2026-12-31)
+
+[#19](https://github.com/AdrianPaval/jobdash/issues/19) ran the real statements with `pnpm bench:insights` on a D1 database in WEUR, made for this and deleted. The jobs were made up, with 19 skills each.
+
+- **`WITHOUT ROWID` works on D1: yes.** `market_stat` uses it. Drizzle can't write it, so its migration was edited by hand.
+- **Window functions work on D1: yes,** `ROW_NUMBER() OVER` and a named `WINDOW` alike. The fallbacks aren't needed.
+- **Each batch stays far below the 30-second limit:**
+
+  | Jobs in 90 days | `job_skill` rows | Slowest batch | Rows read, all four scopes | Batches D1 refused |
+  |---|---|---|---|---|
+  | 20,000 (we expect about 13,000) | 380,540 | 0.8 s (`global`) | 5.0M | 0 of 12 |
+  | 80,000 (research 22's worst case) | 1,522,160 | 3.5 s (`global`) | about 16.9M | 3 of 12 |
+
+  D1 refuses work for ten seconds after too much of it ("overloaded"), so each step is tried up to five times.
+- **Rows written:** at most 24,166 a day, so 8.8M a year, of 50M included each month. A second run on the same day writes twice as many, because it deletes the first ones.
+
 ## Alternatives considered
 
 - **Metric-first page** (a grid of market-wide charts with role as a filter). Rejected: market-fit and the 90-day pool are role-centred, and the stored grain follows the page.
@@ -275,5 +291,4 @@ market_day
 - **New task:** [Ask Himalayas about keeping closed postings for statistics](../planning/issues/25-himalayas-closed-postings-permission.md).
 - **Approximations accepted for as-of recomputes:** reopened jobs lose their earlier close (`closed_at` is cleared), and skills and roles are today's classification. Only each run's own day is fully authoritative.
 - **To verify in [#19](https://github.com/AdrianPaval/jobdash/issues/19)** (percentiles in [#22](https://github.com/AdrianPaval/jobdash/issues/22)):
-  - `pnpm bench:insights` on remote D1: the duration of each per-metric × scope batch against the 30 s limit, plus `rows_read` and `rows_written`;
-  - `WITHOUT ROWID` and window functions (`ROW_NUMBER() OVER`, used for top-K and percentiles) on D1. Fallbacks: a rowid table, a correlated `LIMIT`, percentiles in TypeScript.
+  - done, see Verified above. Percentiles are still open.

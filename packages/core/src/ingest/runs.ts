@@ -150,12 +150,17 @@ export async function takeRequest(
 }
 
 /**
- * Closes the run: `ok` when every source was, `failed` when none stored a usable result. It also
+ * Closes the run: `ok` when every source was and the insights were worked out, `failed` when no source
+ * stored a usable result. It also
  * leaves the search index as it should be, whatever happened before. At the sources that weren't part
  * of it, it closes what has expired or gone stale, and everything a company had that was taken off the
  * list.
  */
-export async function finishRun({ db, clock }: Deps, runId: number) {
+export async function finishRun(
+  { db, clock }: Deps,
+  runId: number,
+  { isAggregated } = { isAggregated: true },
+) {
   const parts = await db
     .select({ sourceKey: sourceRun.sourceKey, status: sourceRun.status })
     .from(sourceRun)
@@ -183,11 +188,12 @@ export async function finishRun({ db, clock }: Deps, runId: number) {
     ({ removedAt }) => ({ isSeen: false, saidClosed: removedAt && "stale" }),
     { now, isOk: false, closeAfterMissedRuns: null },
   );
-  const status = parts.every((part) => part.status === "ok")
+  const read = parts.every((part) => part.status === "ok")
     ? "ok"
     : parts.every((part) => part.status === "failed")
       ? "failed"
       : "partial";
+  const status = read === "ok" && !isAggregated ? "partial" : read;
   await db.batch([
     db
       .update(ingestRun)

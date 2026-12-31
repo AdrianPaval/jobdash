@@ -1,5 +1,11 @@
 /** For tests only, in every tier. Lint refuses it anywhere else. */
-export { buildFixtureCatalog, catalogSql, catalogStatements, type FixtureCatalog } from "./catalog";
+export {
+  buildFixtureCatalog,
+  buildFixtureHistory,
+  catalogSql,
+  catalogStatements,
+  type FixtureCatalog,
+} from "./catalog";
 export {
   addAccount,
   changeUser,

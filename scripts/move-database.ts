@@ -154,8 +154,10 @@ async function inspect(database: string) {
   for (const { table, column } of columns)
     columnsOf.set(String(table), [...(columnsOf.get(String(table)) ?? []), String(column)]);
   const isCopied = (table: string) => table !== MIGRATIONS && !table.startsWith(INDEX);
+  const hasNoRowid = objects.filter(({ sql }) => /WITHOUT ROWID\s*$/i.test(String(sql)));
   return {
     tables: [...columnsOf.keys()].filter(isCopied),
+    withoutRowid: new Set(hasNoRowid.map((table) => String(table.name))),
     columnsOf,
     schema: JSON.stringify([objects, migrations]),
     triggers: triggers.map((trigger) => String(trigger.name)),
@@ -168,10 +170,18 @@ async function inspect(database: string) {
 type Key = z.infer<typeof keySchema>;
 type State = Awaited<ReturnType<typeof inspect>>;
 
-type Table = { table: string; columns: string[]; count: number; widest: number; bytes: string };
+type Table = {
+  table: string;
+  columns: string[];
+  /** What its pages are read in order of: every column, where there is no `rowid`. */
+  order: string;
+  count: number;
+  widest: number;
+  bytes: string;
+};
 
 /** How many rows each table has and how many bytes each of its columns holds, counted by the database. */
-async function measure(database: string, { columnsOf }: State, tables: string[]) {
+async function measure(database: string, { columnsOf, withoutRowid }: State, tables: string[]) {
   const measured = await query(
     database,
     ...tables.flatMap((table) => {
@@ -191,6 +201,9 @@ async function measure(database: string, { columnsOf }: State, tables: string[])
     return {
       table,
       columns: columnsOf.get(table) ?? [],
+      order: withoutRowid.has(table)
+        ? (columnsOf.get(table) ?? []).map((column) => name(column)).join(", ")
+        : "rowid",
       count: number.parse(counted?.[0]?.n),
       widest: Object.values(widths?.[0] ?? {}).reduce<number>((sum, w) => sum + number.parse(w), 0),
       bytes: JSON.stringify(bytes),
@@ -203,7 +216,7 @@ async function measure(database: string, { columnsOf }: State, tables: string[])
  * as it was. Starting Wrangler takes longer than reading, so it reads as many pages at once as fit.
  */
 async function readRows(database: string, tables: Table[]): Promise<string[][][]> {
-  const pages = tables.flatMap(({ table, columns, count, widest }, n) => {
+  const pages = tables.flatMap(({ table, columns, order, count, widest }, n) => {
     // Room for the names of the columns too, which the answer repeats in each row.
     const width = widest + columns.length * 10;
     const limit = Math.max(1, Math.floor(PAGE_BYTES / width));
@@ -212,7 +225,7 @@ async function readRows(database: string, tables: Table[]): Promise<string[][][]
       n,
       bytes: width * Math.min(limit, count - page * limit),
       // Nothing is written meanwhile, so a page starts where the one before it ended.
-      sql: `SELECT ${values} FROM ${name(table)} ORDER BY rowid LIMIT ${limit} OFFSET ${page * limit}`,
+      sql: `SELECT ${values} FROM ${name(table)} ORDER BY ${order} LIMIT ${limit} OFFSET ${page * limit}`,
     }));
   });
   const calls: (typeof pages)[] = [];

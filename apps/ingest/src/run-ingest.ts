@@ -1,5 +1,5 @@
 import type { WorkflowStep } from "cloudflare:workers";
-import { createCore, randomIds, rawFolderOf, systemClock } from "@jobdash/core";
+import { createCore, randomIds, rawFolderOf, STAT_SCOPES, systemClock } from "@jobdash/core";
 import { createDb } from "@jobdash/db/client";
 import { companies } from "../config/companies";
 import { fictionalCompanies } from "../config/fictional-companies";
@@ -76,8 +76,11 @@ export async function runIngest(
   );
   const skillsRead = await readSkills(env, step);
   // Before the run is over, so that no other run and no purge is at work.
+  const aggregated = await aggregate(env, step);
   const pruned = await prune(env, step);
-  const status = await step.do("finish run", () => ingestIn(env).finishRun(runId));
+  const status = await step.do("finish run", () =>
+    ingestIn(env).finishRun(runId, { isAggregated: aggregated !== null }),
+  );
   // Those asked for while this run was going, and any that stopped halfway.
   const purged = await purgeSources(env, step);
   const guests = await deleteAwayGuests(env, step);
@@ -87,6 +90,7 @@ export async function runIngest(
     status: sourceKeys.length > 0 ? status : "nothing_read",
     sources: Object.fromEntries([...reports.flat(), ...resting]) as Record<string, unknown>,
     skillsRead,
+    aggregated,
     pruned,
     purged,
     guests,
@@ -126,6 +130,30 @@ async function purgeSource(env: IngestEnv, step: WorkflowStep, sourceKey: string
   } catch (error) {
     console.error(`The purge of ${sourceKey} stopped`, error);
     return "failed";
+  }
+}
+
+/**
+ * Works out the market insights of today, and of every day that is still missing (ADR 0025). Gives those
+ * days. When it fails, the jobs stand, the page stays with the last complete day and the next run goes on.
+ */
+async function aggregate(env: IngestEnv, step: WorkflowStep) {
+  // D1 refuses work for ten seconds after too much of it, so more tries than elsewhere (ADR 0025).
+  const options = { retries: { limit: 4, delay: "10 seconds", backoff: "exponential" } } as const;
+  try {
+    const days = await step.do("insights: days", options, () => ingestIn(env).daysToAggregate());
+    for (const day of days) {
+      await step.do(`insights ${day}: open`, options, () => ingestIn(env).openDay(day));
+      for (const scope of STAT_SCOPES)
+        await step.do(`insights ${day}: ${scope}`, options, () =>
+          ingestIn(env).aggregateScope({ day, scope }),
+        );
+      await step.do(`insights ${day}: close`, options, () => ingestIn(env).closeDay(day));
+    }
+    return days;
+  } catch (error) {
+    console.error("The insights stopped", error);
+    return null;
   }
 }
 
