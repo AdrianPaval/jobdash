@@ -1,6 +1,18 @@
 /** For tests only, in every tier. Lint refuses it anywhere else. */
 export { buildFixtureCatalog, catalogSql, catalogStatements, type FixtureCatalog } from "./catalog";
-export { makeActor, makeCv, makeOwner, makePosting, makeUser, roleId, skillIds } from "./factories";
+export {
+  addAccount,
+  changeUser,
+  makeActor,
+  makeCv,
+  makeExternal,
+  makeOwner,
+  makePosting,
+  makeUser,
+  roleId,
+  skillIds,
+} from "./factories";
+export { rowsOf, useEverything } from "./everything";
 export { sequentialIds, steppingClock } from "./fakes";
 export type { IsolationCase, IsolationMap } from "./isolation";
 export { EVERY_JOB, listAllJobs } from "./list-all-jobs";

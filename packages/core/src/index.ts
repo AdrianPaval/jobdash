@@ -8,25 +8,34 @@ export {
   type Capability,
   type Role,
 } from "./access/index";
+export type { ApplyNext, ApplyNextRow, SavedJobs, UndoRemove } from "./applications/index";
 export { systemClock, type Clock } from "./clock";
 export { createCore, type Core, type Deps } from "./create-core";
 export type { Cv, CvSkill, CvSummary } from "./cv/index";
 export { CV_LIMITS, type CvLimits } from "./cv/limits";
 export type { UserFacades } from "./facades";
-export type { Scope } from "./account/index";
+export type { Scope, SignInMethods } from "./account/index";
 export type { Health } from "./health/index";
 export { randomIds, type Ids } from "./ids";
 export {
   eligibleCountriesIn,
   MAX_INVALID_SHARE,
   normalizedPostingSchema,
+  rawFolderOf,
   type Category,
   type CloseReason,
   type NormalizedPosting,
 } from "./ingest/index";
+export type { InviteListItem, InviteStatus } from "./invites/index";
 export { KNOWN_ATS, type Attribution } from "./jobs/attribution";
 export type { JobDetail, JobList, JobRow, JobSearch, JobSkill, JobSort } from "./jobs/index";
 export type { Label } from "./labels";
 export { fail, ok, type Result } from "./result";
+export { DEMO_PERSONA } from "./sandbox/persona";
+export type { SandboxStatus } from "./sandbox/index";
 export type { RoleOption, SkillOption } from "./skills/index";
-export type { RunList, SourceList, SourceRuns, SourceState } from "./sources/index";
+export type { SourceList, SourceState } from "./sources/index";
+export type { ManagedSource, ManagedSources } from "./sources/manage";
+export { BOARD_REQUESTS_PER_DAY, requestsPerDay, SOURCES_ON_PERMISSION } from "./sources/rules";
+export type { UserListItem } from "./users/index";
+export type { Visitor } from "./visitor";

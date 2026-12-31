@@ -1,6 +1,6 @@
 import type { Db } from "@jobdash/db/client";
 import { job, jobSkill } from "@jobdash/db/schema/jobs";
-import { inArray, sql } from "drizzle-orm";
+import { eq, inArray, sql, type SQLWrapper } from "drizzle-orm";
 import type { CvProfile } from "../cv/profile";
 import { inList } from "../in-list";
 import { MIN_SKILLS } from "./config";
@@ -34,7 +34,7 @@ export function matchOf(
  * The same share for every job, to sort by. Left join `covered` on its `jobId`. The index on
  * `(skill_id, job_id, weight)` holds all it reads.
  */
-export function matchShare(db: Db, { skills }: CvProfile) {
+export function matchShare(db: Db, { skills }: { skills: { skillId: number }[] }) {
   const covered = db
     .select({
       jobId: jobSkill.jobId,
@@ -48,4 +48,14 @@ export function matchShare(db: Db, { skills }: CvProfile) {
     when ${job.skillsStatus} <> 'pending' and ${job.skillCount} >= ${MIN_SKILLS}
     then coalesce(${covered.coveredWeight}, 0) / ${job.skillWeightTotal} end`;
   return { covered, share };
+}
+
+/** The same share again, of some jobs only and not rounded. `jobIds` is a subquery. */
+export function sharesOf(db: Db, profile: CvProfile, jobIds: SQLWrapper) {
+  const { covered, share } = matchShare(db, profile);
+  return db
+    .select({ jobId: job.id, share })
+    .from(job)
+    .leftJoin(covered, eq(covered.jobId, job.id))
+    .where(inArray(job.id, jobIds));
 }

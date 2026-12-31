@@ -12,6 +12,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
+import { ToastOutlet } from "@/ui/toast";
 import { focusRow } from "./job-rows";
 import { useSearchNavigation } from "./search-navigation";
 
@@ -51,16 +52,20 @@ export function DetailPanel({ title, children }: Props) {
   };
 
   // Opening a job moves the focus into it, to read on by keyboard. Loading a page with one doesn't.
+  // A closed job goes when it is removed from Apply next, and the pressed button with it: then too.
   const lastJob = useRef(job);
+  const lastTitle = useRef(title);
   const lastRead = useRef(job);
   useEffect(() => {
-    if (job !== null && job !== lastJob.current) {
+    const isReplaced = title !== lastTitle.current && document.activeElement === document.body;
+    if (job !== null && (job !== lastJob.current || isReplaced)) {
       panel.current?.scrollTo(0, 0);
       panel.current?.focus();
     }
     lastJob.current = job;
+    lastTitle.current = title;
     if (job !== null) lastRead.current = job;
-  }, [job]);
+  }, [job, title]);
 
   // Beside the list, Back closes the job without a key or button of ours. A sheet does this by itself.
   const wentBack = useRef(false);
@@ -136,6 +141,7 @@ export function DetailPanel({ title, children }: Props) {
           </Dialog.Close>
           <Dialog.Title className={TITLE}>{title}</Dialog.Title>
           {children}
+          <ToastOutlet />
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

@@ -3,7 +3,6 @@
 import * as Radix from "@radix-ui/react-toggle-group";
 import { createContext, useContext, type ReactNode } from "react";
 
-// Styled by `aria-checked`: a tooltip around an item replaces its `data-state`.
 const TONES = {
   rail: {
     group: "border-rail-line",
@@ -23,7 +22,6 @@ type GroupProps<Value extends string> = {
   /** Gets the `value` of one of the items. */
   onValueChange: (value: Value) => void;
   tone?: keyof typeof TONES;
-  className?: string;
   children: ReactNode;
 };
 
@@ -33,7 +31,6 @@ export function ToggleGroup<Value extends string>({
   value,
   onValueChange,
   tone = "sheet",
-  className = "",
   children,
 }: GroupProps<Value>) {
   return (
@@ -45,7 +42,7 @@ export function ToggleGroup<Value extends string>({
         onValueChange={(next) => {
           if (next) onValueChange(next as Value); // empty: the current choice was pressed again
         }}
-        className={`inline-flex w-fit rounded-control border ${TONES[tone].group} ${className}`}
+        className={`inline-flex w-fit rounded-control border ${TONES[tone].group}`}
       >
         {children}
       </Radix.Root>

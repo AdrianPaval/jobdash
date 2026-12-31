@@ -12,6 +12,7 @@ Columns: **Term** · **Definition** · **Code** (table, column or type) · **IT 
 | Feed | A source that lists the jobs of many employers (Jobicy, Remote OK, We Work Remotely, iProgrammatori.it), as opposed to an ATS board. | `feeds` in `core/sources` | | job board, aggregator |
 | Adapter | The code module for one source: raw schema, mapper to `NormalizedPosting`, limits. Its interface is one `fetchPage(cursor, http)` call (ADR 0022). | `apps/ingest/src/adapters/<key>` | | connector, scraper |
 | Ingest run | One execution of the daily ingestion Workflow, by cron or by hand. | `ingest_run` | | sync job, crawl |
+| Purge | Deletes everything we have from one source: postings, descriptions and raw files. Saved jobs become external. | `purge_requested_at`, `purgeSource` | Eliminare i dati di una fonte | reset, clean-up |
 | Source run | One source's part of an ingest run, with status `ok`, `degraded` or `failed`. | `source_run` | | |
 | Posting | One source's record of a job opening, unique on (source, source id). Internal only. | `posting` | | listing, ad, vacancy |
 | Job | The canonical, deduplicated opening that users search, save and apply to. Groups one or more postings. | `job` | Annuncio | posting (in UI), listing, vacancy, offer |
@@ -24,7 +25,7 @@ Columns: **Term** · **Definition** · **Code** (table, column or type) · **IT 
 | Closed | A posting the source no longer offers, or a job whose postings are all closed. Kept for insights, hidden from search. | `closed_at`, `close_reason` | Chiuso | expired (except as a close reason), deleted |
 | New | A job first seen in the last 24 hours, unless it came with a source's backlog. | `JobRow.isNew` | nuovo | recent, latest |
 | Reopened | A closed posting that reappeared in its source. | `reopened_count` | | |
-| Pruning | Removing a description 90 days after its posting closed. | `posting_description` | | archiving |
+| Pruning | Removing a description 90 days after its job closed. | `posting_description` | | archiving |
 | Attribution | The credit and link to a job's sources, computed when displayed. | `core/jobs/attribution.ts` | Fonte: … | |
 | ATS | An applicant tracking system that hosts employers' job boards. | `ats`, `KNOWN_ATS` | | system, platform |
 | ATS board | One employer's public job board on an applicant tracking system (Ashby, Greenhouse, Lever, Recruitee, Workable). Each board is its own source, keyed `<ats>:<slug>`. ADR 0019. | `source.key`, `source.adapter`, `source.name` | | company feed, career scraper |
@@ -124,40 +125,41 @@ Columns: **Term** · **Definition** · **Code** (table, column or type) · **IT 
 
 | Term | Definition | Code | IT UI label | Avoid |
 |---|---|---|---|---|
-| Owner | The app's single admin: the portfolio author. | `user.role = 'admin'` | | admin (in UI), superuser |
+| Owner | The app's single admin: the portfolio author. | `user.role = 'admin'` | Proprietario | admin (in UI), superuser |
 | Guest | An invited recruiter or interviewer. Has every non-admin feature on their own data, within guest AI caps. ADR 0021. | `user.role = 'user'` | Ospite | demo user, viewer |
 | Member | An invited user who uses the app for real. Same capabilities as a guest, with higher AI caps and exempt from guest lifetime rules. ADR 0021. | `user.role = 'member'` | Membro | friend, power user, premium |
 | Sandbox | A guest's own isolated account data, seeded with the demo persona at signup. Not a separate concept in the schema. ADR 0023. | | Sandbox | tenant, workspace |
 | Demo persona | The fictional candidate whose CVs (EN plus an IT clone), saved jobs and applications are seeded into every new guest's sandbox. Never the owner's real CV. ADR 0023. | seed fixture | | demo user, sample profile |
 | Seed | The versioned fixture plus the `seedSandbox` function that writes the demo persona into an account. Also used by the preview seed script and tests. Jobs are picked when it runs, never fixed IDs. | `seedSandbox` | | template data, mock data (for this) |
 | Seed version | The version of the seed an account received; bumped when the fixture changes. Null = never seeded. | `user.sandbox_seed_version` | | |
-| Reset sandbox | A guest's action that deletes their own CVs, imports and applications and reseeds with the latest seed. Keeps auth rows and the AI ledger. | `core/sandbox`, capability `sandbox:reset` | Reimposta sandbox | restore, wipe |
+| Reset sandbox | A guest's action that deletes their own CVs, imports and applications and reseeds with the latest seed. Keeps auth rows and the AI ledger. Five a day at most. Not the same as **Load demo data**, which fills an empty sandbox and never deletes. | `core/sandbox`, capability `sandbox:reset` | Reimposta sandbox | restore, wipe |
 | Last active | When a user last made a signed-in request, recorded at most once a day; drives guest expiry and the user list. | `user.last_active_at` | Ultima attività | last login, last seen |
-| Guest expiry | Hard deletion of a guest account 30 days after its last activity. Members and the owner are exempt; banned guests are not. | housekeeping step | | cleanup, retention job |
-| Housekeeping step | The isolated step at the end of the daily ingest run that deletes expired guests (and reconciles invite use counts). | ingest Workflow | | cron job, janitor |
-| Purge user | The one deletion path for an account: R2 objects, then the user row with cascade. Used by self-delete, owner delete and guest expiry. Different from purging a source. | `purgeUser` | | wipe, erase |
+| Guest expiry | Hard deletion of a guest account 30 days after its last activity, plus a day because that is recorded once a day. Members and the owner are exempt; banned guests are not. | `expireGuests`, in the housekeeping step | | cleanup, retention job |
+| Housekeeping step | The isolated step at the end of the daily ingest run that deletes expired guests. | ingest Workflow | | cron job, janitor |
+| Purge user | The one deletion path for an account: the user row with cascade, rows without a foreign key, then R2 objects (from issue 4.4). Used by self-delete, owner delete and guest expiry. Different from purging a source. | `purgeUser` | | wipe, erase |
 | Welcome note | The dismissible first-visit sheet on Search for guests. No tour. | `user.welcome_dismissed_at` | Benvenuto | tour, onboarding wizard |
 | Invite | Permission to create an account, redeemed with a code. Open by default, single use, expires in 7 days by default; never grants owner. ADR 0021. | `invite` | Invito | referral, token |
 | Invite code | The secret shown once to the invitee: 20 Crockford base32 characters (100 bits). Only its SHA-256 hash is stored. | `code_hash` | Codice invito | password, token |
-| Redemption | One use of an invite by a new user. | `invite_redemption` | | activation |
+| Redemption | One use of an invite by a new user. Outlives the user, without their ID. | `invite_redemption` | | activation |
 | Invite link | The copyable URL that carries an invite code in its fragment (`/invite#<code>`), so the code never reaches the server's logs. | invite route | Link di invito | magic link |
-| Invite status | Derived state of an invite: active, used up, expired or revoked. | derived from `used_count`, `expires_at`, `revoked_at` | Attivo · Esaurito · Scaduto · Revocato | |
+| Invite status | Derived state of an invite: active, used up, expired or revoked. | derived from the redemptions, `expires_at`, `revoked_at` | Attivo · Esaurito · Scaduto · Revocato | |
 | Revoke | Stopping an invite from being redeemed again. Doesn't affect accounts already created. | `invite.revoked_at` | Revoca | cancel, delete (for invites) |
 | Invite ticket | The short-lived signed cookie set after a valid code check, read when the account is created. | cookie | | session, token |
-| Claim | Taking one use of an invite with a single conditional update at account creation; released if creation fails. | `used_count` | | reserve, consume |
+| Claim | Taking one use of an invite with a single conditional insert just before the account is created; released if creation fails, and void after 10 minutes without a user. | `invite_redemption.claimed_at` | | reserve, consume |
+| Settle (a sign-up) | Clearing up after a sign-up, however it ended: a user without a way to sign in is removed, and a claim without a user is released. | `visitor.settle()` | | reconcile, clean up |
 | Capability | A named permission (e.g. `invite:create`) granted to a role in the one capability map in code. Checked in every Server Function and data-access call. | capability map | | permission (in code), right, scope |
 | Capability map | The single static mapping from role to capabilities. | `core/access` (`createAccessControl`) | | ACL, policy file |
 | Ban | The owner cutting off a user: all sessions revoked, sign-in refused. | `user.banned` | | block, suspend, disable |
 | Reset link | A one-time, 1-hour password reset URL that the owner generates and passes on by hand. | Better Auth verification token | Link di reimpostazione | |
-| Fresh session | A session signed in within the last 15 minutes, required for destructive owner actions. | | | re-auth |
+| Fresh session | A session signed in within the last 15 minutes, required for destructive owner actions, and for deleting one's own account or changing its ways in (GitHub, a first password). | | | re-auth |
 | Owner bootstrap | The one-off script that creates the owner account in an environment. The only way an owner can exist. | `db:bootstrap-owner` | | setup wizard, first-user admin |
 | Guest pool | The shared monthly AI budget for all guests together. | `app_setting` | | quota |
 | Provider override | A user's personal choice of AI provider for their own calls, over the owner's default. Set from Account or the provider chip on any AI result. Null = follow the default. ADR 0027. | `user_pref.ai_provider_override` | Fornitore AI | |
 | User preferences | The 1:1 per-user row for app preferences: active CV and the shared Remote/Italy scope toggles (both on by default). Owned by `core/account`. ADR 0026. | `user_pref` | Preferenze | settings (in code), profile |
 | Display setting | The language or the theme of the interface, kept in a cookie per browser, signed out too. Not part of the user preferences. ADR 0008. | cookies `locale`, `theme` | Lingua, Tema | user preference |
 | Invite language | The language the owner picks for an invite; it opens the invite page and, through the locale at sign-up, picks the guest's active demo CV. | `invite.lang` | Lingua dell'invito | |
-| Data export | The user's on-demand GDPR export: a ZIP of a domain-shaped `export.json` (slugs, ISO times), the R2 originals and the `CvContent` JSON Schema. Each module writes its own section. ADR 0026. | `core/account.exportData()` | Esporta i miei dati | dump, backup |
-| Data sources page | The read-only page, open to every signed-in user, showing each source, its attribution and its last run. | route | Fonti dati | status page, admin (for this page) |
+| Data export | The user's on-demand GDPR export: a ZIP of a domain-shaped `export.json` (slugs, ISO times), the JSON Schema of its CV content and, from issue 4.4, the R2 originals. Each module writes its own section. ADR 0026. | `core/account.exportData()` | Scarica i miei dati | dump, backup |
+| Data sources page | The read-only page, open to every signed-in user and reached from Account, showing each source, its attribution and its last run. | route | Fonti dati | status page, admin (for this page) |
 
 ## Insights
 
@@ -235,6 +237,7 @@ Decided in [ADR 0022](docs/adr/0022-module-boundaries-and-folder-layout.md). Int
 | Actor | The verified session a request acts as: user ID, role, 2FA passed, sign-in time. | `Actor`, `getActor()` | | principal, current user (in code), ctx.user |
 | Facade | The actor-scoped object `core.as(actor)` returns; every method checks a capability and scopes queries to the actor's user ID. | `core.as(actor)` | | DAL object, client |
 | System context | The ingest-only entry to `core`, for work no user performs. | `core.system()` | | admin mode, root |
+| Visitor | The entry to `core` for someone without an account: checking a code, claiming a use, settling the sign-up, giving a new guest the demo data. | `core.visitor()` | | anonymous actor |
 | Deps | The record of injected dependencies: D1, R2, rate limiter, AI model resolver, clock, ID generator. | `Deps` | | container, ctx |
 | Import route | One of the two route handlers (upload, read) CV import uses instead of Actions, with the same checks plus a same-origin check. ADR 0028. | `defineRoute` | | API endpoint |
 | Action | A Server Function built with `defineAction`: actor, capability, fresh-session and input checks before the handler. | `defineAction` | | endpoint, handler (for these) |

@@ -1,5 +1,5 @@
 import type { WorkflowStep } from "cloudflare:workers";
-import { createCore, randomIds, systemClock } from "@jobdash/core";
+import { createCore, randomIds, rawFolderOf, systemClock } from "@jobdash/core";
 import { createDb } from "@jobdash/db/client";
 import { companies } from "../config/companies";
 import { fictionalCompanies } from "../config/fictional-companies";
@@ -13,19 +13,23 @@ type IngestEnv = ReturnType<typeof parseEnv>;
 type Run = { env: IngestEnv; step: WorkflowStep; runId: number };
 
 /** Built in every step: a client can't be kept while the Workflow sleeps. */
-const ingestIn = (env: IngestEnv) =>
+const systemIn = (env: IngestEnv) =>
   createCore({
     db: createDb(env.DB),
     files: env.FILES,
     clock: systemClock,
     ids: randomIds,
-  }).system().ingest;
+  }).system();
+const ingestIn = (env: IngestEnv) => systemIn(env).ingest;
 
 /** Every source a run covers: the feeds, and the boards of the companies on the list. */
 export const sourcesIn = (appEnv: IngestEnv["APP_ENV"]) => [
   ...adapters,
   ...boardsOf(appEnv === "production" ? companies : fictionalCompanies),
 ];
+
+/** Longer than a purge that has died can hold a run back. */
+const WAITS_FOR_PURGE = 15;
 
 /**
  * One daily run: the sources side by side, and one that fails costs only itself (ADR 0016). The boards
@@ -37,7 +41,7 @@ export async function runIngest(
   { instanceId, trigger }: { instanceId: string; trigger: "cron" | "manual" },
 ) {
   const sources = sourcesIn(env.APP_ENV);
-  const started = await step.do("start run", () =>
+  const start = () =>
     ingestIn(env).startRun({
       instanceId,
       trigger,
@@ -48,8 +52,13 @@ export async function runIngest(
         // The recorded pages can be read as often as we like.
         ...(env.APP_ENV === "production" && { minutesBetweenRuns: limits.minutesBetweenRuns }),
       })),
-    }),
-  );
+    });
+  let started = await step.do("start run", start);
+  // A purge takes a few minutes at most. Without the wait, it could cost the day its run.
+  for (let n = 1; !started.ok && started.error.code === "purging" && n <= WAITS_FOR_PURGE; n++) {
+    await step.sleep(`wait for the purge: ${n}`, "1 minute");
+    started = await step.do(`start run: ${n}`, start);
+  }
   if (!started.ok) return { status: started.error.code };
   const { runId, sourceKeys, restingKeys } = started.value;
 
@@ -66,24 +75,103 @@ export async function runIngest(
     }),
   );
   const skillsRead = await readSkills(env, step);
+  // Before the run is over, so that no other run and no purge is at work.
+  const pruned = await prune(env, step);
   const status = await step.do("finish run", () => ingestIn(env).finishRun(runId));
+  // Those asked for while this run was going, and any that stopped halfway.
+  const purged = await purgeSources(env, step);
+  const guests = await deleteAwayGuests(env, step);
   const resting = restingKeys.map((key) => [key, { status: "resting" }] as const);
   return {
     // So that a run which asked nobody can't pass for one that worked.
     status: sourceKeys.length > 0 ? status : "nothing_read",
     sources: Object.fromEntries([...reports.flat(), ...resting]) as Record<string, unknown>,
     skillsRead,
+    pruned,
+    purged,
+    guests,
   };
 }
 
+/**
+ * Does every purge that the owner has asked for, and gives how many postings each deleted. "waiting"
+ * means that a run is going, which does it at its end. The next run goes on with one that failed.
+ */
+export async function purgeSources(env: IngestEnv, step: WorkflowStep) {
+  const purged: Record<string, number | "waiting" | "failed"> = {};
+  try {
+    for (const key of await step.do("purges to do", () => ingestIn(env).purgesToDo()))
+      purged[key] = await purgeSource(env, step, key);
+  } catch (error) {
+    console.error("The purges couldn't be read", error);
+    return null;
+  }
+  // A job that is shown from another source now has another text.
+  if (Object.values(purged).some((result) => typeof result === "number"))
+    await readSkills(env, step, "skills after the purge");
+  return purged;
+}
+
+async function purgeSource(env: IngestEnv, step: WorkflowStep, sourceKey: string) {
+  let postings = 0;
+  try {
+    for (let part = 1; ; part++) {
+      const done = await step.do(`purge ${sourceKey}: ${part}`, () =>
+        ingestIn(env).purgeSource({ sourceKey }),
+      );
+      postings += done.postings;
+      if (done.state === "waiting") return done.state;
+      if (done.state === "done") return postings;
+    }
+  } catch (error) {
+    console.error(`The purge of ${sourceKey} stopped`, error);
+    return "failed";
+  }
+}
+
+/** Deletes what we no longer keep (ADR 0016). When it fails, the run stands and the next one goes on. */
+async function prune(env: IngestEnv, step: WorkflowStep) {
+  const pruned = { descriptions: 0, postings: 0, runs: 0 };
+  try {
+    for (let part = 1; ; part++) {
+      const done = await step.do(
+        `prune: ${part}`,
+        { retries: { limit: 2, delay: "10 seconds" } },
+        () => ingestIn(env).prune(),
+      );
+      pruned.descriptions += done.descriptions;
+      pruned.postings += done.postings;
+      pruned.runs += done.runs;
+      if (done.isDone) return pruned;
+    }
+  } catch (error) {
+    console.error("The pruning stopped", error);
+    return null;
+  }
+}
+
+/** Housekeeping (ADR 0023). The run is finished and saved by now, so a failure here costs it nothing. */
+async function deleteAwayGuests(env: IngestEnv, step: WorkflowStep) {
+  try {
+    return await step.do(
+      "housekeeping: guests",
+      { retries: { limit: 2, delay: "10 seconds" } },
+      () => systemIn(env).users.expireGuests(),
+    );
+  } catch (error) {
+    console.error("The housekeeping step stopped", error);
+    return null;
+  }
+}
+
 /** How many jobs got their skills. Null when that failed: the sync stands, and the next run goes on. */
-async function readSkills(env: IngestEnv, step: WorkflowStep) {
+async function readSkills(env: IngestEnv, step: WorkflowStep, name = "skills") {
   let read = 0;
   let after: number | null = null;
   try {
     for (let batch = 1; batch === 1 || after !== null; batch++) {
       const from: number | null = after;
-      const done: { read: number; next: number | null } = await step.do(`skills: ${batch}`, () =>
+      const done: { read: number; next: number | null } = await step.do(`${name}: ${batch}`, () =>
         ingestIn(env).extractSkills({ after: from }),
       );
       read += done.read;
@@ -160,7 +248,7 @@ const askSource = <T extends Rpc.Serializable<T>>(
         clock: systemClock,
         appUrl: env.APP_URL,
         files: env.FILES,
-        rawKey: `raw/${key}/${runId}/${name}`,
+        rawKey: `${rawFolderOf(key)}${runId}/${name}`,
         takeRequest: () =>
           ingestIn(env).takeRequest({ sourceKey: key, perDay: limits.requestsPerDay }),
         // Only production reads the live sources, so real postings stay out of everything else.

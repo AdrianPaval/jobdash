@@ -1,4 +1,4 @@
-import { eligibleCountriesIn } from "@jobdash/core";
+import { eligibleCountriesIn, requestsPerDay } from "@jobdash/core";
 import { z } from "zod";
 import type { Adapter } from "../adapter";
 import { readItems, type Mapped } from "../read-items";
@@ -78,7 +78,7 @@ function mapItem(raw: unknown): Mapped {
 export const weworkremotely: Adapter = {
   key: "weworkremotely",
   // The feeds say that they are good for an hour (`ttl`).
-  limits: { requestsPerDay: 30, minutesBetweenRuns: 60 },
+  limits: { requestsPerDay: requestsPerDay("weworkremotely"), minutesBetweenRuns: 60 },
   async fetchPage(cursor, http) {
     const feed = cursor ?? FEEDS[0];
     const items = xmlItems(await http.getXml(`https://weworkremotely.com/categories/${feed}.rss`), {

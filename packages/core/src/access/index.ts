@@ -12,7 +12,7 @@ const statements = {
   insight: ["read"],
   ai: ["use", "choose-provider"],
   source: ["read", "manage"],
-  account: ["manage"],
+  account: ["manage", "delete"],
   sandbox: ["reset"],
   "unmapped-term": ["review"],
   company: ["manage"],
@@ -50,8 +50,12 @@ const roles = {
     invite: ["create", "list", "revoke"],
     user: ["list", "get", "ban", "delete", "set-role", "create-reset-link"],
   }),
-  member: accessControl.newRole(everyone),
-  user: accessControl.newRole({ ...everyone, sandbox: ["reset"] }),
+  member: accessControl.newRole({ ...everyone, account: ["manage", "delete"] }),
+  user: accessControl.newRole({
+    ...everyone,
+    account: ["manage", "delete"],
+    sandbox: ["reset"],
+  }),
 } satisfies Record<Role, unknown>;
 
 /** The same map, in the form Better Auth's admin plugin takes. */
@@ -62,6 +66,13 @@ export function can(role: Role, capability: Capability): boolean {
   const [resource = "", action = ""] = capability.split(":");
   return roles[role].authorize({ [resource]: [action] }).success;
 }
+
+/** What we call each role (GLOSSARY.md), for whoever reads a data export. */
+export const ROLE_NAMES = {
+  admin: "owner",
+  member: "member",
+  user: "guest",
+} as const satisfies Record<Role, string>;
 
 export const isOwner = (user: object) => "role" in user && user.role === "admin";
 
@@ -76,6 +87,6 @@ export type Actor = { userId: string; signedInAt: Date } & (
 
 const FRESH_FOR_MS = 15 * 60 * 1000;
 
-/** Destructive owner actions need a sign-in from the last 15 minutes (ADR 0021). */
-export const isFresh = ({ signedInAt }: Actor, clock: Clock) =>
+/** Destructive actions, and a new way into an account, need a sign-in from the last 15 minutes (ADR 0021). */
+export const isFresh = ({ signedInAt }: Pick<Actor, "signedInAt">, clock: Clock) =>
   clock.now() - signedInAt.getTime() <= FRESH_FOR_MS;

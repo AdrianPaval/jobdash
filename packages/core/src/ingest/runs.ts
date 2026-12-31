@@ -3,7 +3,6 @@ import { posting } from "@jobdash/db/schema/jobs";
 import {
   and,
   eq,
-  gte,
   inArray,
   isNotNull,
   isNull,
@@ -11,6 +10,8 @@ import {
   lte,
   max,
   ne,
+  not,
+  notExists,
   notInArray,
   or,
   sql,
@@ -19,13 +20,12 @@ import type { Deps } from "../create-core";
 import { insertIf } from "../insert-capped";
 import { repairIndex } from "../jobs/search-index";
 import { fail, ok, type Result } from "../result";
+import { needsPermission } from "../sources/rules";
 import { isBoard, isBoardSql } from "./board-key";
 import { closePostings, LIFECYCLE } from "./close-postings";
 import { inList } from "../in-list";
 import { STALE_AFTER_MS } from "./lifecycle";
-
-/** Longer than any run takes, waits included. One that is still going by then has died. */
-const RUN_ENDS_WITHIN_MS = 6 * 60 * 60 * 1000;
+import { purgeIsGoing, RUN_ENDS_WITHIN_MS, runIsGoing } from "./one-at-a-time";
 
 type StartRun = {
   /** The Workflow instance: asking again for the same one gives the same run. */
@@ -51,14 +51,18 @@ type StartedRun = {
   restingKeys: string[];
 };
 
-/** Opens a run and says which sources it covers. One at a time, so no source is read twice at once. */
+/**
+ * Opens a run and says which sources it covers. One at a time, so no source is read twice at once, and
+ * never beside a purge: that one is done within minutes, so ask again. A source whose permission isn't
+ * recorded is never one of them, whatever its row says (ADR 0019).
+ */
 export async function startRun(
   { db, clock }: Deps,
-  { instanceId, trigger, sources }: StartRun,
-): Promise<Result<StartedRun, "already_running">> {
+  { instanceId, trigger, sources: all }: StartRun,
+): Promise<Result<StartedRun, "already_running" | "purging">> {
   const now = new Date(clock.now());
   const cutoff = new Date(clock.now() - RUN_ENDS_WITHIN_MS);
-  const isRunning = eq(ingestRun.status, "running");
+  const sources = all.filter(({ key }) => !needsPermission(key));
   const keys = sources.map(({ key }) => key);
   await db.batch([
     db
@@ -83,22 +87,35 @@ export async function startRun(
     db
       .update(ingestRun)
       .set({ status: "failed", finishedAt: now })
-      .where(and(isRunning, lt(ingestRun.startedAt, cutoff))),
+      .where(and(eq(ingestRun.status, "running"), lt(ingestRun.startedAt, cutoff))),
     insertIf(
       db,
       ingestRun,
       { instanceId, trigger, status: "running", startedAt: now },
-      sql`not exists (select 1 from ${ingestRun} where ${or(
-        eq(ingestRun.instanceId, instanceId),
-        and(isRunning, gte(ingestRun.startedAt, cutoff)),
-      )})`,
+      sql`${and(
+        notExists(
+          db
+            .select({ id: ingestRun.id })
+            .from(ingestRun)
+            .where(eq(ingestRun.instanceId, instanceId)),
+        ),
+        not(runIsGoing(db, clock.now())),
+        not(purgeIsGoing(db, clock.now())),
+      )}`,
     ),
   ]);
   const [run] = await db
     .select({ id: ingestRun.id })
     .from(ingestRun)
     .where(eq(ingestRun.instanceId, instanceId));
-  if (!run) return fail("already_running");
+  if (!run) {
+    const [running] = await db
+      .select({ id: ingestRun.id })
+      .from(ingestRun)
+      .where(runIsGoing(db, clock.now()))
+      .limit(1);
+    return fail(running ? "already_running" : "purging");
+  }
   const enabled = await db
     .select({ key: source.key, lastPass: max(ingestRun.startedAt) })
     .from(source)

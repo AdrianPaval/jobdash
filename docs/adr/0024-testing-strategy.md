@@ -101,10 +101,12 @@ Decided in [Decide the testing strategy](../planning/issues/21-testing-strategy.
   3. **Save → Apply next:** save (postmark appears), reorder with ▲▼, "Re-sort by match".
   4. **Reset sandbox:** confirm → data reseeded, AI usage unchanged.
   5. **Account:** data export downloads JSON; after deleting the account, sign-in gives the generic failure.
-  6. **Owner admin:** TOTP sign-in → review queue (map one term) → issue an invite (code shown once) → user list shows "deletes on". A guest on `/admin` gets 404.
+  6. **Owner admin:** TOTP sign-in → review queue (map one term) → issue an invite (code shown once) → user list shows "deletes on". A guest on `/admin` gets 404. (2026-12-28: built from the invite on, in `invites.spec.ts`. "Deletes on" joined on 2026-12-29. The review queue joins with its page.)
   7. **Language and theme:** the EN/IT switch and the theme persist through their cookies; both themes pass axe; nothing is cut off at DESIGN.md's five widths; the rail and the tab bar work by keyboard.
   8. **CV form, as a member:** no CV, so Search shows "—" → create a CV → it becomes active → add skills with the picker, by keyboard → match % and ✓/✗ chips appear on Search. Repeated once at phone width.
   9. **CV form, as a guest:** remove a skill from the demo CV → a job that asks for it shows a lower match % and a ✗ chip → Reset sandbox brings the skill back.
+
+  Journeys 1, 4 and 9 are in `sandbox.spec.ts` (2026-12-29). Journey 4 checks AI usage once #13 adds it.
 - Each later-phase implementation ticket (insights, CV builder, tracker, AI) adds its own journey.
 - **Signing in:**
   - **Changed 2026-12-26:** there is no `setup` project and no `storageState`. Each Playwright worker starts its own harness with its own empty database, so a saved session would belong to another one. A `signInAs(role)` fixture calls the test route instead, and the setup below applies to it.
@@ -223,7 +225,7 @@ Details and sources: [research for build 0.3](../planning/research/build-0.3-tes
 - **Built 2026-12-27** ([#9](https://github.com/AdrianPaval/jobdash/issues/9)): `pnpm check:fixtures`, in the lint job. The boards' fixtures are written by hand in the shape of the real answers, not recorded. In the labelled postings of `skills:eval` a company's name may stand when it is also a skill, such as Datadog; its website may not.
 - **Built 2026-12-27:** `buildFixtureCatalog`, `db:seed`, `fixtures:record`, `@msw/cloudflare` and Jobicy's fixtures.
   - The catalog holds companies, jobs, postings and FTS rows. Since 2026-12-27 also roles, levels and `job_skill` rows.
-  - `db:seed` writes only the catalog, over fixed ids, so running it again moves the dates up to today and never touches the preview's owner. It refuses production.
+  - `db:seed` writes only the catalog, over fixed ids, so running it again moves the dates up to today and never touches the preview's owner. It refuses production. Since 2026-12-29 it also replaces a guest, with the demo data, and a member.
   - `fixtures:record` works from a saved response or a raw copy in R2, never from the source. It writes nothing if real text is left, or if the source has a field it doesn't know.
   - Two journeys cover the list: with the catalog, and after a run that the owner starts, which reads the recorded fixtures.
-- **Not here yet:** the preview smoke's sign-in as a seeded owner and guest. Until then the browser smoke checks the sign-in page, a refused password and the security policy, and `pnpm smoke` checks the headers. The coverage summary is in the CI job summary; the README badge is not built. The matching map for owner-only facades comes with the first of them.
+- **Not here yet:** the preview smoke's sign-in as a seeded owner and guest. Until then the browser smoke checks the sign-in page, a refused password and the security policy, and `pnpm smoke` checks the headers. The coverage summary is in the CI job summary; the README badge is not built. The matching map for owner-only facades comes with the first of them. (2026-12-28: it came with `admin.invites` and `admin.users`, as the `ownerOnly` cases of the same map.)

@@ -1,4 +1,4 @@
-import { eligibleCountriesIn, type Category } from "@jobdash/core";
+import { eligibleCountriesIn, requestsPerDay, type Category } from "@jobdash/core";
 import { z } from "zod";
 import type { Adapter } from "../adapter";
 import { readItems, type Mapped } from "../read-items";
@@ -128,9 +128,7 @@ function mapItem(raw: unknown): Mapped {
 
 export const jobicy: Adapter = {
   key: "jobicy",
-  // A week of jobs is 10 to 20 pages, and a month of open ones up to 30 questions about them. This
-  // leaves room for a few runs by hand.
-  limits: { requestsPerDay: 200, minutesBetweenRuns: 60 },
+  limits: { requestsPerDay: requestsPerDay("jobicy"), minutesBetweenRuns: 60 },
   async fetchPage(cursor, http) {
     const url = cursor ? `${FEED}&cursor=${encodeURIComponent(cursor)}` : FEED;
     const answer = answerSchema.safeParse(await http.getJson(url));

@@ -1,4 +1,5 @@
-import { user, type Role } from "@jobdash/db/schema/auth";
+import { application } from "@jobdash/db/schema/application";
+import { account, user, type Role } from "@jobdash/db/schema/auth";
 import { cvSkill } from "@jobdash/db/schema/cv";
 import { role, skill } from "@jobdash/db/schema/skills";
 import { eq, sql } from "drizzle-orm";
@@ -10,8 +11,11 @@ import type { TestCore } from "./test-core";
 type World = Pick<Deps, "db" | "clock" | "ids">;
 
 /** A user row. Better Auth writes real ones, so `core` has no operation for it. */
-export async function makeUser({ db, clock, ids }: World, values: { role?: Role } = {}) {
-  const id = ids.new();
+export async function makeUser(
+  { db, clock, ids }: World,
+  values: { id?: string; role?: Role } = {},
+) {
+  const { id } = { id: ids.new(), ...values };
   const now = new Date(clock.now());
   const [row] = await db
     .insert(user)
@@ -19,6 +23,35 @@ export async function makeUser({ db, clock, ids }: World, values: { role?: Role 
     .returning();
   if (!row) throw new Error("The user wasn't created");
   return row;
+}
+
+/** Changes a user from outside, as Better Auth or the owner would. */
+export async function changeUser(
+  { db }: Pick<Deps, "db">,
+  id: string,
+  change: Partial<Pick<typeof user.$inferInsert, "role" | "lastActiveAt">>,
+) {
+  await db.update(user).set(change).where(eq(user.id, id));
+}
+
+/** A way for them to sign in. */
+export async function addAccount(
+  { db, clock, ids }: World,
+  userId: string,
+  providerId: "credential" | "github" = "credential",
+) {
+  const now = new Date(clock.now());
+  const isPassword = providerId === "credential";
+  await db.insert(account).values({
+    ...{
+      id: ids.new(),
+      accountId: isPassword ? userId : `number-of-${userId}`,
+      providerId,
+      userId,
+    },
+    password: isPassword ? "password-hash" : null,
+    ...{ createdAt: now, updatedAt: now },
+  });
 }
 
 /** A user who has just signed in, the owner with a code. */
@@ -100,4 +133,29 @@ export async function roleId({ db }: World, slug: string) {
   const [found] = await db.select({ id: role.id }).from(role).where(eq(role.slug, slug));
   if (!found) throw new Error(`No role "${slug}"`);
   return found.id;
+}
+
+type ExternalValues = Partial<
+  Pick<
+    typeof application.$inferInsert,
+    "externalTitle" | "externalCompany" | "externalUrl" | "externalClosedOn"
+  >
+>;
+
+/** A saved job that isn't in our data. Until issue #30, users can't add one. */
+export async function makeExternal(world: World, actor: Actor, values: ExternalValues = {}) {
+  const id = world.ids.new();
+  const now = new Date(world.clock.now());
+  await world.db.insert(application).values({
+    id,
+    userId: actor.userId,
+    externalTitle: "Lighthouse Engineer",
+    externalCompany: "Fiordo",
+    status: "saved",
+    sortOrder: sql`(select coalesce(max(${application.sortOrder}), 0) + 1 from ${application} where ${application.userId} = ${actor.userId})`,
+    createdAt: now,
+    updatedAt: now,
+    ...values,
+  });
+  return id;
 }

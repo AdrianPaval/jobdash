@@ -344,7 +344,7 @@ Breakpoints:
 - **1280–1599px:** company and location fold under the title as a meta sub-line.
 - **1024–1279px:** the rail collapses to a 72px icon rail, which stays down to 768px, with the wordmark shortened to "jd" and the count badge pinned to the icon. Each icon shows its name in a tooltip on hover and on keyboard focus. The active-CV select moves into the page header. The detail plane narrows to 360px.
 - **768–1023px:** the detail becomes a right slide-over sheet, `min(440px, 92vw)` wide, over a scrim of ink at 35% (black at 55% in dark). Escape or a Back button closes it. The salary column hides.
-- **<768px:** an ink top bar holds the wordmark, the CV select and EN/IT. A four-slot bottom tab bar sits on a sheet, inset for the safe area. Table rows render as a list, with the title and chips on the left and the match on the right. Sort headers become a row of pills, which wraps. The detail opens as a full-screen sheet. Production should render a `<ul>` of rows here, not CSS-blocked table cells.
+- **<768px:** an ink top bar holds the wordmark, the role under it, and the CV select. A four-slot bottom tab bar sits on a sheet, inset for the safe area. Table rows render as a list, with the title and chips on the left and the match on the right. Sort headers become a row of pills, which wraps. The detail opens as a full-screen sheet. Production should render a `<ul>` of rows here, not CSS-blocked table cells.
 
 ### Market insights page
 
@@ -481,7 +481,7 @@ Corners are small and practical, and they scale with an element's size. Meter se
 ### Buttons
 Buttons are firm and plain: a weight-700 label, a 6px radius and no shadow.
 - **Shape:** 6px radius, 8px × 14px padding, a 16–18px Lucide icon at a 7px gap.
-- **Next (Save to Apply next):** Postal Yellow fill and border with Near Black text. Hover darkens it slightly (brightness .96). Once saved, it becomes a secondary button reading "Saved · Apply next #n", which unsaves on press.
+- **Next (Save to Apply next):** Postal Yellow fill and border with Near Black text. Hover darkens it slightly (brightness .96). Once saved, it becomes a secondary button reading "Saved · Apply next #n", which unsaves on press. In a row of Search the button is a plain 38px one with a bookmark, because 25 yellow buttons would leave no next action. The postmark then takes its place, and unsaves on press (2026-12-28).
 - **Ink (Sign in, New CV, Download PDF):** the main action where yellow isn't allowed. Postal Ink Blue fill and border with white text, and Raised Ink on hover. In dark, the pale blue of the postmark (#A9BEF2) with night-rail text, because the rail's own navy disappears on a dark sheet.
 - **Secondary (Open posting, Re-sort by match):** Sheet White with a Ruling border and Letter Ink text. Hover fills it with Hover Wash.
 - **Small (Apply in a job row):** 4px × 8px padding, weight 600.
@@ -499,19 +499,21 @@ Chips are custom Badge variants (ok, gap, opt). A chip shows a skill's state by 
 
 ### Toggles and segmented controls
 - **Remote / Italy toggles:** shadcn Toggle with `aria-pressed`. Each is a sheet with a Ruling border, a 6px radius and 8px × 12px padding, holding a 16px box. When pressed, the border turns ink and the box fills ink with a white check. A plain-language scope summary follows the toggles ("Remote jobs open to Italy"), after the number of jobs found. While a search leaves jobs out, a "See all 655 open jobs" link sits beside it.
-- **Language (EN/IT):** a ToggleGroup. A rail-bordered segmented control, where the pressed segment is white with ink text.
-- **CV select:** the browser's own select (2026-12-28, was a shadcn Select): a phone shows its own list, and long names are cut off with an ellipsis. On the rail and in the phone's top bar it sits on Raised Ink with a Rail Rule border. In the page header it sits on a sheet. The selects of the CV form are the browser's own too.
+- **Language (EN/IT):** a ToggleGroup. A segmented control on the Account page, on a sheet like the theme's (2026-12-29, was in the rail and the phone's top bar). On the ink bar that a visitor sees, it is rail-bordered and the pressed segment is white with ink text.
+- **CV select:** the browser's own select (2026-12-28, was a shadcn Select): a phone shows its own list, and long names are cut off with an ellipsis. On the rail and in the phone's top bar it sits on Raised Ink with a Rail Rule border. In the page header it sits on a sheet.
 
 ### Inputs / Fields
 - **Search:** a sheet with a Ruling border, a 6px radius and a leading search icon in Franking Grey. Focus-within turns the border ink and adds a 1px ink outline. Pressing "/" focuses it from anywhere on the page, except behind an open sheet. It searches while you type, after a pause of 300ms.
 
 - **Text size on a phone:** 16px in every field, because iOS zooms the page into a smaller one.
 - **Form fields** (sign-in, dialogs): a weight-600 label over a sheet with a **Franking Grey** border, because Ruling has only 1.3:1 contrast and a field's edge needs 3:1. Same corners and focus as Search.
+- **Select:** the browser's own, with the look of a form field (2026-12-28).
+- **Help:** a Meta line in Franking Grey under the field.
 - **Checkbox:** an 18px box with a 3px radius and a Franking Grey border. Ticked, it takes the Ink button's fill and check colour.
 
 ### Navigation
-- **Rail:** nav items at weight 600 with an 18px icon at an 11px gap and 9px × 10px padding. Hover adds a 6% white wash. The active item is Raised Ink with white text. Pages that are not built yet stay visible at 70% opacity (4.9:1; 50% gives only 3.3:1), marked "later": in P1, Applications and Market insights. CVs is live from P1. Data sources comes last (2026-12-27). The Apply next item carries the yellow count badge. The rail footer holds the active CV, the language control, the theme control (System, Light, Dark, as icons with tooltips) and Sign out.
-- **Phone:** an ink top bar and a sheet-coloured bottom tab bar with four slots (icon over an 11.5px label). In P1 they are Search, Apply next, CVs and More; when Applications ships in P3 it takes the third slot and CVs moves into More. More is a page (`/more`): the pages the tabs have no room for, the theme control, who is signed in, and Sign out. The active tab is Letter Ink, and the yellow count is pinned to the Apply next icon.
+- **Rail:** nav items at weight 600 with an 18px icon at an 11px gap and 9px × 10px padding. Hover adds a 6% white wash. The active item is Raised Ink with white text. Pages that are not built yet stay visible at 70% opacity (4.9:1; 50% gives only 3.3:1), marked "later": in P1, Applications and Market insights. CVs is live from P1. Data sources left the rail for Account (2026-12-31), and Account is the current item on the pages reached from it. The role of whoever is signed in stands under the wordmark at every width (Owner, Member, Guest), with their email under it where the rail is 216px wide. The Apply next item carries the yellow count badge. The rail footer holds the active CV, Account and, last, Sign out (2026-12-29: the language and the theme moved to Account).
+- **Phone:** an ink top bar, with the role under the wordmark, and a sheet-coloured bottom tab bar with four slots (icon over an 11.5px label). In P1 they are Search, Apply next, CVs and More; when Applications ships in P3 it takes the third slot and CVs moves into More. More is a page (`/more`): the pages the tabs have no room for (Account first), who is signed in, and Sign out. The active tab is Letter Ink, and the yellow count is pinned to the Apply next icon.
 
 ### Job table
 A plain semantic `<table>`: the database sorts and pages, so there is no table library (2026-12-27, was TanStack Table). It sits on a white sheet with an 8px radius and a Ruling border.
@@ -526,17 +528,30 @@ A plain semantic `<table>`: the database sorts and pages, so there is no table l
 - **Seen rows:** the title drops to weight 600, so a row's state is recorded without an extra badge. Not built yet.
 
 ### Data sources page
-`/sources`, for everybody who is signed in (2026-12-27). One line says where the jobs come from. Below it is a white sheet, at most 720px wide, with one entry for each source:
+`/sources`, for everybody who is signed in (2026-12-27), reached from Account's "Job sources" (2026-12-31). Above its title stands "← Back to Account", a Meta link in Franking Grey, as on every page reached from there. For the owner, a row of text links under the title joins it to the page where they manage the sources: Overview and Manage. One line says where the jobs come from. Below it is a white sheet, at most 720px wide, with one entry for each source:
 - its name in Row title, as an underlined link with the external-link icon: this is the credit. Never a logo;
 - a Meta line with the last run and how it went ("Last read: 27 Dec 2026, 04:17 · complete"), "Not read yet", or, for a source that is switched off, "No longer read. Its jobs close when they expire, or after 60 days.";
 - open jobs, then what the last run read, added and closed, as label over value: four in a row, two by two on phone.
 
 The sites that host companies' own boards (Ashby, Greenhouse, Lever, Recruitee, Workable) come after the others, one entry each, once they have a board: the name as above, "Hosts the job boards of these companies:", then each company between Faint Ruling hairlines, with its name at weight 600, the same Meta line and the same four numbers.
 
-### Runs on the owner's page
-Under the button that starts a run, the last 14 runs of each source, to read only (2026-12-27). A table for each source on a white sheet: started (with "Daily · 95 sec" or "By hand · 95 sec" below it: what started it, and how long it took), result, and the counts right-aligned. A result that isn't OK is bold, with our code for the problem below it ("http_503"). On phone each run is a list entry, with its counts in one Meta line.
+### Sources, for the owner
+`/admin`, the Manage half of Data sources (2026-12-31, was beside the invites). Under the button that starts a run, one white sheet for each source (2026-12-30, was the runs alone). At its top one line says how it is doing, "878 open jobs · 20 of 200 requests today", with the switch "Read every day" at the end of the line, or below it on phone. The switch is a 40×22px slider with its state in words beside it, "On" or "Off", filled with Ink when on. Both words keep their room, so the slider never moves. What it did is said under it. Below a Faint Ruling hairline come its last 14 runs, to read only (2026-12-27): a table with started (with "Daily · 95 sec" or "By hand · 95 sec" below it: what started it, and how long it took), result, and the counts right-aligned. A result that isn't OK is bold, with our code for the problem below it ("http_503"). On phone each run is a list entry, with its counts in one Meta line.
 
-Companies' boards stand under the name of their host, on one white sheet with a line for each: a chevron, the company at weight 600, and below it the last run ("27 Dec 2026, 04:17 · Failed · http_404") and its counts. The line is a native `<details>` that opens to the board's own table of runs. A company taken off the list keeps its line, marked "no longer on the company list".
+Companies' boards stand under the name of their host, on one white sheet with a line for each: a chevron, the company at weight 600, and below it the last run ("27 Dec 2026, 04:17 · Failed · http_404") and its counts. The line is a native `<details>` that opens to the same as any source: state, switch and runs. One that is switched off says "Off" in its line. A company taken off the list keeps its line, marked "no longer on the company list", without a switch.
+
+Last, "Waiting for permission": the sources whose terms ask for a written one, each with a disabled switch. The text above them says why, and describes each switch for screen readers.
+
+A source that has ever been read ends with a secondary button, "Purge Jobicy" (2026-12-30), also under "Waiting for permission", because a permission can be withdrawn. It opens in place: what goes and what stays, a field for the source's name, an Ink "Delete its jobs", and Cancel. While the purge is under way, a line at weight 600 says so in the button's place and describes the switch, which is locked. A board says "being purged" in its line.
+
+### Owner's invites and users
+`/admin/invites` and `/admin/users` (2026-12-28). A row of text links under a Ruling hairline joins these two. The current one is Letter Ink with a 2px ink underline.
+- **New invite:** a sheet at most 720px wide, two fields to a row (one on phone), with an Ink "Create invite". Once made, the link and the code appear below it, each in a boxed `code` with a small Copy button, under "Copy it now. It isn't shown again." The focus moves to that heading.
+- **All invites, and users:** one white sheet each, an entry per invite or person between Faint Ruling hairlines, the same at every width. State in words at weight 600, never by colour, with the role beside it. Dates and the like in one Meta line, for a guest also "deletes on" and its date.
+- **A user's actions:** small secondary buttons under the entry. What happened is said below them. Only Delete asks first: a flat 460px alertdialog that names the email, with focus on Cancel and an Ink Delete.
+
+### Invite, sign-up and reset pages
+The same narrow sheet as sign-in (2026-12-28). "Continue with GitHub" is a secondary button under a hairline and the word "or". GitHub's logo isn't used. While an invite link is checked, the page says "Checking your invite…" above the field for typing a code.
 
 ### Match meter
 One segment per required skill (8×13px, 1.5px Match Green border, 2px radius, 2px gap), filled for each one you have. The meter is exactly as long as the job's required list. It is `aria-hidden`, and the cell carries the label instead ("88%, 3 of 3 required skills"). Waits for issue #13, which finds out what is required (2026-12-28).
@@ -547,12 +562,13 @@ A static aside at ≥1024px (360px wide, 400px from 1280px), which says "Pick a 
 **How the match is explained** (2026-12-28): under the figure, "Matches 3 of 6 skills" (from issue #13 on "4 of 5 required · 2 of 6 preferred"), then "How is this calculated?", which folds out in place with the weights. A native `<details>`, not a popover: it works by keyboard and in the phone's sheet with nothing on top of it.
 
 ### Apply next list
-Saved jobs as an ordered list of 8px-radius sheets on a 44px | fluid | match | postmark | arrows grid. The position number is set in Titillium 26px, Franking Grey except at the head, which is Letter Ink and carries the yellow "next" tag. On phone, the postmark and match columns hide and the arrows sit side by side at 40×40px.
+Saved jobs as an ordered list of 8px-radius sheets on a 44px | fluid | match | postmark | arrows grid. The position number is set in Titillium 26px, Franking Grey except at the head, which is Letter Ink and carries the yellow "next" tag. On phone, the postmark and match columns hide and the arrows sit side by side at 40×40px. Each row names its sources, as in Search. The last line is the reason, "Matches 3 of 6 skills"; on phone it begins with the match, "53% · Matches 3 of 6 skills" (2026-12-28).
 
 - **Row actions:** "Mark as sent" (small, secondary, never yellow) and a "…" menu with Open posting, Notes and next step (when the job has either), Edit details (external jobs) and Remove. On phone they share a line with the arrows.
 - **External rows:** the "External" tag, "—" for the match, no chips, and a postmark like any saved job.
 - **"No longer listed" group:** under the queue, a 17px heading with its count and one Meta line. Rows are flat on the ground with a dashed Franking Grey border and no number, match, postmark or arrows. Mark as sent and Remove are both visible.
-- **After a row leaves,** focus goes to the next row and the toast offers Undo.
+- **After a row leaves,** focus goes to the next row and the toast offers Undo. An external row asks first and has no Undo.
+- **Until issue #28** no row has "Mark as sent".
 
 ### Tracking strip
 How a sent application's history looks, in the list, on its page and in the detail panel. Decided in [Prototype the Applications page](docs/planning/issues/33-prototype-applications-page.md).
@@ -588,7 +604,7 @@ The same flat 460px dialogs as the CV ones. Confirm buttons are Ink.
 
 ### Postmark (signature)
 An authored SVG component in stamp ink, rotated -12°, with `role="img"` and a label ("Saved 23 DEC, #1"). It comes in three sizes:
-- **Row** (38px): a single ring holding the Apply next number only.
+- **Row** (38px): a single ring holding the Apply next number only, 18px and smaller from three digits on.
 - **Card** (64px) and **panel** (72px): a double ring with SAVED, the day and month, "N° n" and three cancel waves.
 
 When a job is saved, the postmark stamps in once over 260ms, settling from 1.35× scale and 8° of rotation. Reduced motion turns the animation off. The postmark appears only on saved jobs.
@@ -797,8 +813,11 @@ A CV whose saved content still fails validation after upgrading ("R2 · Readable
 - **Cap line:** at the cap, New CV and Duplicate stay enabled; pressing them shows a flat info line under the header: "You can keep up to 5 CVs in the demo. Delete one to add another." (20 for members, 50 for the owner, without "in the demo").
 
 ### Supporting marks
-- **Demo label:** a 12px, weight-600 tag with a dashed Franking Grey border, placed on the scope line. Its wording depends on the environment (ADR 0023): a production guest's sandbox reads "Sandbox · demo CV, real jobs" (IT "Sandbox · CV dimostrativo, annunci reali"); preview reads "Demo data: sample jobs, not real postings". Demo and sandbox accounts must always show it; members and the owner never do.
-- **Welcome note:** a flat, dismissible sheet (Ruling border, no shadow, no motion) at the top of Search on a guest's first visit, with three or four lines of plain copy and links to Data sources and "How scoring works" (ADR 0023).
+- **Demo label:** a 12px, weight-600 tag with a dashed Franking Grey border, placed on the scope line. Its wording depends on the environment (ADR 0023): a production guest's sandbox reads "Sandbox · demo CV, real jobs" (IT "Sandbox · CV dimostrativo, annunci reali"); preview reads "Demo data: sample jobs, not real postings". Demo and sandbox accounts must always show it; members and the owner never do in production.
+- **Welcome note:** a flat, dismissible sheet (Ruling border, no shadow, no motion) at most 720px wide, at the top of Search on a guest's first visit, with four lines of plain copy, a small secondary "Dismiss" and links to Data sources and Account (ADR 0023). "How scoring works" joins them with the About page. If the demo data never arrived, the same sheet says so, with an Ink "Load demo data".
+- **Account page:** sheets of at most 720px under each other: who is signed in (email, role, what it is for, Sign out), for the owner the invites (how many are active, a secondary button to make one, a link to the users), for a guest the sandbox, the job sources (a secondary button to see them, and for the owner a link to manage them), how they sign in (password, GitHub, 2FA), their data (download, delete), and last the language and the theme (System, Light, Dark, with icons from 360px).
+- **Forms on the Account page:** each stands behind a secondary button and opens in its place, in a Ruling-bordered box of at most 420px, with the focus on its first field and a small Cancel. Deleting the account asks for its email instead of a dialog.
+- **Sandbox sheet (Account page):** one sheet of the same width: whose data this is, the date it is deleted, that it can be downloaded or deleted now, and a secondary "Reset sandbox" that asks first, in the dialog used for deleting a user.
 - **"new" tag:** an 11px, weight-700 Match Green tag with a Green Rule border, for jobs first seen in the last 24 hours, except those a source already had when we first read it (2026-12-27, was "posted today": the daily run is at 04:17 in Rome, so almost no job would have had it).
 - **Stale notice:** a flat Meta line on a sheet above the list, naming the sources without a good run for 48 hours. A source that never had one isn't named.
 - **No result:** the empty state, with "Clear the search" and "Look everywhere" as secondary buttons.
@@ -855,11 +874,10 @@ A CV whose saved content still fails validation after upgrading ("R2 · Readable
 ## Known follow-ups
 
 None of these block the production build.
-- The "N°" label in the 38px row postmark renders at about 5px. Consider making the row postmark number-only.
 - On phone, Apply next rows wrap their metadata to two or three lines.
 - At 1024px in Italian, the plane's language rows overflow by about 30px (found in the AI features prototype; from the CV builder). Let the CEFR Select shrink or wrap.
 - The contact and location fields on the CV page are under the 24px target size. Give them more height or spacing.
-- The Apply next nav item's accessible name must be "Apply next, 5" and match its visible text (WCAG 2.5.3). Build it from the visible label, a screen-reader-only comma and the badge, not an `aria-label`, and hide the label visually on the icon rail.
+- The Apply next nav item's accessible name must be "Apply next, 5" and match its visible text (WCAG 2.5.3). Built on 2026-12-28 as one screen-reader-only text beside the label and the badge, which are both `aria-hidden`: in a flex row browsers put a space before a comma of its own.
 - Native date fields follow the browser's language, not the app's. If that looks wrong in Italian, use a shadcn date picker.
 - On phone, a quick typo fix in a CV's text needs a tablet or computer (decided in the CV builder prototype). Skills and settings can be edited there. Revisit if real use asks for it.
 - Ideas from the review that could raise the ceiling: a registration label, Apply next set as a receipt ledger, and postmark text set along the ring.

@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { getEnv, getVars } from "@/env";
+import { getCore } from "../get-core";
 import { createAuth, type AuthDeps } from "./create-auth";
 import { getSignInState } from "./sign-in-state";
 
@@ -15,10 +16,22 @@ function getBaseURL(): AuthDeps["baseURL"] {
   return { allowedHosts: ["localhost:*"], protocol: "http" };
 }
 
+/** The keys of our GitHub app. A computer can do without; elsewhere they are required. */
+export function getGitHub() {
+  const { GITHUB_CLIENT_ID: clientId, GITHUB_CLIENT_SECRET: clientSecret } = getVars();
+  return clientId && clientSecret ? { clientId, clientSecret } : undefined;
+}
+
 /** Builds the auth instance for the current request. */
 export function getAuth() {
   const { DB, BETTER_AUTH_SECRET } = getEnv();
-  return createAuth({ db: createDb(DB), secret: BETTER_AUTH_SECRET, baseURL: getBaseURL() });
+  return createAuth({
+    db: createDb(DB),
+    visitor: getCore().visitor(),
+    secret: BETTER_AUTH_SECRET,
+    baseURL: getBaseURL(),
+    github: getGitHub(),
+  });
 }
 
 export const getCurrentSignInState = cache(async () => {

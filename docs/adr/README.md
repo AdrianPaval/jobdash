@@ -10,7 +10,7 @@ Status values: **Accepted**, **Accepted, pending verification in later build tic
 |---|---|---|
 | [0001](0001-cloudflare-workers-paid-plan.md) | Run on Cloudflare Workers Paid ($5/mo) from day one | Accepted |
 | [0002](0002-opennext-adapter-no-proxy-no-isr.md) | OpenNext on Next.js 16, no proxy, no ISR | Accepted |
-| [0003](0003-d1-and-drizzle.md) | D1 + Drizzle, EU location, Time Travel as the only backup | Accepted |
+| [0003](0003-d1-and-drizzle.md) | D1 + Drizzle, EU jurisdiction, Time Travel as the only backup | Accepted |
 | [0004](0004-ingest-worker-cron-workflow.md) | Separate ingest Worker: daily Cron → Workflow | Accepted |
 | [0005](0005-private-r2-for-cv-files.md) | Private EU R2 bucket for uploaded CVs; PDFs exported client-side | Accepted |
 | [0006](0006-better-auth.md) | Better Auth on D1 | Accepted (verified 2026-12-26) |

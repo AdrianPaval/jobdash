@@ -12,8 +12,9 @@ Signup is invite-only with email+password and optional GitHub OAuth; there are o
 - **Better Auth** (pinned 1.7.x) with the **Drizzle adapter**: `provider: "sqlite"`, `transaction: false`.
 - DB-backed sessions in D1; `rateLimit.storage: "database"`; `advanced.ipAddress.ipAddressHeaders: ["cf-connecting-ip"]`.
 - **Admin plugin** for roles: owner = `admin`, guest = `user`.
-- **Invite gating:** `hooks.before` on `/sign-up/email`, `databaseHooks.user.create.before` for every creation, and `disableImplicitSignUp` on GitHub.
-- `user.deleteUser` enabled, with `databaseHooks.user.delete.before` purging app data. (Amended 2026-12-26: Better Auth's own `beforeDelete` runs only when users delete themselves.)
+- **Invite gating:** `hooks.before` on `/sign-up/email`, `databaseHooks.user.create.before` for every creation, and `disableImplicitSignUp` on GitHub. (2026-12-28: a small plugin of ours, `server/auth/invites.ts`, holds the first two.)
+- **GitHub only says who someone is.** Its tokens and the profile picture aren't stored (2026-12-28).
+- `user.deleteUser` enabled, with `databaseHooks.user.delete.before` purging app data. (Amended 2026-12-26: Better Auth's own `beforeDelete` runs only when users delete themselves. Replaced 2026-12-28: Better Auth deletes nobody. Its endpoints stay closed, and every deletion is `purgeUser` in `core/users`.)
 - Keep CSRF and origin checks on. Server actions calling `auth.api` directly validate origin themselves.
 
 ## Alternatives considered

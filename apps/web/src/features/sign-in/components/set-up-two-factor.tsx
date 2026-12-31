@@ -3,19 +3,27 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Checkbox } from "@/ui/checkbox";
-import { authClient, errorReason } from "./auth-client";
+import { focusOnArrival, SECTION_HEADING } from "@/ui/section-heading";
+import { authClient, errorReason, signedInReason } from "./auth-client";
 import { AuthForm, field } from "./auth-form";
 import { CodeField, PasswordField } from "./fields";
 import { QrCode } from "./qr-code";
 
 type Enrolment = { totpURI: string; backupCodes: string[] };
 
-const HEADING = "font-display text-[17px] leading-[1.2] font-bold outline-none";
+type Props = {
+  /** What stands above the password. Left out for the owner, who must do this to get in. */
+  intro?: string;
+  wrongPassword?: string;
+  onDone?: () => void;
+};
 
-/** Outside the component, so that React calls it once and not after every render. */
-const focusOnArrival = (heading: HTMLElement | null) => heading?.focus();
+const enter = () => {
+  window.location.assign("/jobs");
+};
 
-export function SetUpTwoFactor() {
+/** Turns on the second step at sign-in: the password, the key and backup codes, then a first code. */
+export function SetUpTwoFactor({ intro, wrongPassword, onDone = enter }: Props) {
   const t = useTranslations("signIn");
   const [enrolment, setEnrolment] = useState<Enrolment>();
 
@@ -24,17 +32,17 @@ export function SetUpTwoFactor() {
       <AuthForm
         key="password"
         submitLabel={t("continue")}
-        errorText={t}
+        errorText={(reason) => (reason === "wrongPassword" && wrongPassword) || t(reason)}
         onSubmit={async (fields) => {
           const { data, error } = await authClient.twoFactor.enable({
             password: field(fields, "password"),
           });
-          if (error) return errorReason(error, "wrongPassword");
+          if (error) return signedInReason(error);
           if (!("totpURI" in data)) return "failed";
           setEnrolment(data);
         }}
       >
-        <p className="text-mute">{t("setUpIntro")}</p>
+        <p className="text-mute">{intro ?? t("setUpIntro")}</p>
         <PasswordField />
       </AuthForm>
     );
@@ -49,11 +57,11 @@ export function SetUpTwoFactor() {
       onSubmit={async (fields) => {
         const { error } = await authClient.twoFactor.verifyTotp({ code: field(fields, "code") });
         if (error) return errorReason(error, "wrongCode");
-        window.location.assign("/jobs");
+        onDone();
       }}
     >
       <section>
-        <h2 ref={focusOnArrival} tabIndex={-1} className={`${HEADING} mb-1`}>
+        <h2 ref={focusOnArrival} tabIndex={-1} className={`${SECTION_HEADING} mb-1`}>
           {t("keyTitle")}
         </h2>
         <p className="mb-3 text-mute">{t("addKey")}</p>
@@ -72,7 +80,7 @@ export function SetUpTwoFactor() {
         </div>
       </section>
       <section>
-        <h2 className={`${HEADING} mb-1`}>{t("codesTitle")}</h2>
+        <h2 className={`${SECTION_HEADING} mb-1`}>{t("codesTitle")}</h2>
         <p className="mb-3 text-mute">{t("saveCodes")}</p>
         <ul className="mb-3 grid grid-cols-2 gap-x-4 gap-y-1 rounded-control border border-line bg-ground px-3 py-2">
           {enrolment.backupCodes.map((code) => (
@@ -84,7 +92,7 @@ export function SetUpTwoFactor() {
         <Checkbox label={t("codesSaved")} required />
       </section>
       <section>
-        <h2 className={`${HEADING} mb-3`}>{t("codeTitle")}</h2>
+        <h2 className={`${SECTION_HEADING} mb-3`}>{t("codeTitle")}</h2>
         <CodeField />
       </section>
     </AuthForm>

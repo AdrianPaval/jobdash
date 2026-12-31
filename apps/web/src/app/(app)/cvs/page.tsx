@@ -6,7 +6,7 @@ import { getMessages, getTranslations } from "next-intl/server";
 import { getEnv } from "@/env";
 import { CvList } from "@/features/cv/components/cv-list";
 import { NewCv } from "@/features/cv/components/new-cv";
-import { DemoLabel } from "@/features/shell/components/demo-label";
+import { DemoLabel, demoKindOf } from "@/features/shell/components/demo-label";
 import { EmptyState } from "@/features/shell/components/empty-state";
 import { PageHeader } from "@/features/shell/components/page-header";
 import { requireSignedIn } from "@/server/auth/get-auth";
@@ -57,7 +57,7 @@ export default async function CvsPage({ searchParams }: PageProps<"/cvs">) {
       ) : (
         <>
           <p className="mb-3 text-mute">
-            {t("cvs.about")} {getEnv().APP_ENV !== "production" && <DemoLabel />}
+            {t("cvs.about")} <DemoLabel kind={demoKindOf(getEnv().APP_ENV, actor.role)} />
           </p>
           <div className="mb-3.5 flex flex-wrap items-center gap-x-3.5 gap-y-2.5">
             <p className="text-meta text-mute">{t("cvs.count", { count: cvs.length, cap })}</p>

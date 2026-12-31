@@ -257,7 +257,7 @@ test("a job's detail is its row with the sanitised description", async () => {
   const row = await jobCalled(world, "Detail Keeper");
   expect(await jobs.detail({ id: row.id })).toEqual({
     ok: true,
-    value: { ...row, descriptionHtml: "<h3>About</h3><p>Boats</p>" },
+    value: { ...row, descriptionHtml: "<h3>About</h3><p>Boats</p>", closedAt: null },
   });
 });
 

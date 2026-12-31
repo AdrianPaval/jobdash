@@ -138,6 +138,7 @@ market_day
   - The pruning step hard-deletes a source's closed postings whose `first_seen_at` is older than that.
   - Jobs left with no postings are handled as purge-source handles them: a job tied to an application has its title, company, URL and closing day copied to `external_*` ([0029](0029-application-tracker.md)) and `job_id` cleared; other jobs are deleted.
   - Stats already written survive.
+  - **Built 2026-12-31** ([#17](https://github.com/AdrianPaval/jobdash/issues/17)): the limits are in `core/sources/rules.ts`, not in the adapters. A closed posting stays while its job is open through another source, because pruning never touches an open job. Himalayas has no adapter yet, so nothing is due.
 - [Ask Himalayas about keeping closed postings for statistics](../planning/issues/25-himalayas-closed-postings-permission.md) blocks nothing. A positive reply becomes a permission record, and Himalayas' value becomes unlimited. The same knob serves Adzuna in P2.
 
 ### Aggregation step

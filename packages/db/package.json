@@ -6,9 +6,11 @@
   "exports": {
     "./client": "./src/client.ts",
     "./schema/account": "./src/schema/account.ts",
+    "./schema/application": "./src/schema/application.ts",
     "./schema/auth": "./src/schema/auth.ts",
     "./schema/cv": "./src/schema/cv.ts",
     "./schema/ingest": "./src/schema/ingest.ts",
+    "./schema/invites": "./src/schema/invites.ts",
     "./schema/job-fts": "./src/schema/job-fts.ts",
     "./schema/jobs": "./src/schema/jobs.ts",
     "./schema/skills": "./src/schema/skills.ts",

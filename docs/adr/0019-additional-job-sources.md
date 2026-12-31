@@ -49,7 +49,7 @@
 - **Attribution:** "**<Company> · via <ATS>**", linking to the employer's hosted job page; Apply uses the ATS apply URL. No dofollow, no logo. The Data sources page lists the ATSs. In dedup an open ATS posting is always the representative posting, before any feed's, even one with a salary (2026-12-27, was "usually").
 
 ### Permission-gated sources
-- The adapter registry marks Adzuna and 4dayweek `requiresPermission: true` and points to `docs/source-permissions/<source>.md` (date, who, what was granted). Until that record exists the ingest Worker refuses to enable the source: `source.enabled` stays 0 and the admin toggle is disabled. **Each adapter is built only once its record exists** (2026-12-25; this record first had both built in P2 regardless). One that can't run can't be tested on real responses and may never be used. Each has its own ticket outside the phases.
+- The adapter registry marks Adzuna and 4dayweek `requiresPermission: true` and points to `docs/source-permissions/<source>.md` (date, who, what was granted). Until that record exists the ingest Worker refuses to enable the source: `source.enabled` stays 0 and the admin toggle is disabled. (Built 2026-12-30, [#17](https://github.com/AdrianPaval/jobdash/issues/17): the mark is in `core/sources/rules.ts`, not in the adapter, because the owner's page shows it too. `startRun` leaves such a source out whatever its row says, since a new row starts switched on. Remotive is one of them, [0016](0016-daily-ingestion-sync-design.md). A test checks that every record named there exists.) **Each adapter is built only once its record exists** (2026-12-25; this record first had both built in P2 regardless). One that can't run can't be tested on real responses and may never be used. Each has its own ticket outside the phases.
 - **4dayweek.io v2:** `GET /api/v2/jobs` with `country=IT` per allowlist category (engineering, design, product, data, …) plus one query for remote jobs open to the EU; paged 100 at a time until `has_more` is false; well under 60 requests/min, honours `Retry-After`. Close on `expires_at`, absence fallback 2 runs. Attribution "4dayweek.io" linking to the job page. Permission: [Ask 4dayweek for written permission](../planning/issues/16-4dayweek-permission.md).
 - **Adzuna `it`:** reuses Jooble's versioned set of ~14 IT/EN queries on `/v1/api/jobs/it/search/{page}`, ≤3 pages each, with a D1 budget counter set from the account's limits. Absence window **7** runs (search results are weak evidence). Snippets only, so it rarely becomes the representative posting. **Predicted salaries (`salary_is_predicted`) are not stored as salary.** Each displayed Adzuna job shows the linked "Adzuna" label at ≥116×23 px. Day-one check: the `it` country code works. Permission: [Ask Adzuna for written permission](../planning/issues/13-adzuna-permission.md).
 
@@ -61,6 +61,14 @@ An owner-only **"Purge source"** action, available for every source (required fo
 4. delete jobs left with no postings, **except** jobs tied to a user's application or saved list: their title, company and URL are copied into the application's `external_*` fields (with the day the job closed, if it had, in `external_closed_on`, [0029](0029-application-tracker.md)) and `job_id` is cleared, so users keep their tracking data.
 
 Market stats already computed stay as aggregate numbers.
+
+**Built 2026-12-30** ([#17](https://github.com/AdrianPaval/jobdash/issues/17)):
+- The owner types the source's name, and needs a sign-in from the last 15 minutes. That switches the source off and sets `source.purge_requested_at`. The ingest Workflow does the rest (`{ kind: "purge" }`).
+- It deletes 100 postings at a time. Each part is one batch that also takes care of the jobs, the saved jobs and the search index, so a purge can stop after any of them. The mark goes last. **Every run ends with the purges that are still marked**, which finishes one that stopped halfway.
+- **Never beside a run.** A purge does nothing while a run is going: that run does it at its end. After each part, no run starts for 10 minutes or until the purge is done (`source.purge_worked_at`), and a run that finds one waits up to 15 minutes.
+- A purged source can't be switched on before the purge is done. After it, it starts as a new source does: what it lists then is backlog ([0025](0025-market-insights-catalogue-and-aggregation.md)).
+- The skills of a job that is now shown from another source are read again. Companies that nothing uses any more are deleted. Run rows stay: they hold counts only.
+- D1's Time Travel can still restore the deleted rows for 30 days. Nothing can shorten that.
 
 ## Alternatives considered
 

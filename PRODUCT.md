@@ -33,7 +33,7 @@ A real, working tool, used daily by the person who built it, that doubles as a p
 ## Capabilities and Constraints
 
 - P1: daily job sync, full-text search, Remote/Italy toggles (AND; both off = Global), a sortable job table with a detail panel, match % and skill chips against the active CV, a short CV form (name, language, target role, skills with years) for the owner, members and guests, and the "apply next" list (manual order plus a one-shot "Re-sort by match").
-- Layout fixed by "Prototype the dashboard and job search UX" (Variant C): a sidebar (Search, Apply next, Applications, Market insights, CVs; active CV and EN/IT in the footer), a search page with a table and a detail panel, and an "apply next" page.
+- Layout fixed by "Prototype the dashboard and job search UX" (Variant C): a sidebar (Search, Apply next, Applications, Market insights, CVs; active CV and Account in the footer; EN/IT moved to Account on 2026-12-29), a search page with a table and a detail panel, and an "apply next" page.
 - Every string comes in EN and IT. Italian strings run longer.
 - Hosting budget about $0–5/month, so no paid font or UI-kit licences are assumed.
 - The app's name and domain are undecided. It shows the working name "Jobdash" until the owner chooses, before the first real invite.

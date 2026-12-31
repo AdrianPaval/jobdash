@@ -25,5 +25,5 @@ export async function getSignInState(auth: Auth, headers: Headers) {
   else if (twoFactorPassed) actor = { ...who, role, twoFactorPassed };
   // With 2FA set up, a session without it dates from before: they must sign in again.
   else return { status: user.twoFactorEnabled ? "signed-out" : "must-set-up-2fa" } as const;
-  return { status: "signed-in", user: { id: user.id, name: user.name, role }, actor } as const;
+  return { status: "signed-in", user: { id: user.id, email: user.email, role }, actor } as const;
 }

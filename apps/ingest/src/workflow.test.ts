@@ -2,7 +2,7 @@ import { createScheduledController, introspectWorkflow } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { http as msw, HttpResponse } from "msw";
 import { afterEach, beforeEach, expect, test } from "vitest";
-import { EVERY_JOB, makeActor, testCore } from "@jobdash/core/testing";
+import { EVERY_JOB, makeActor, makeOwner, makeUser, testCore } from "@jobdash/core/testing";
 import { companies } from "../config/companies";
 import { fictionalCompanies } from "../config/fictional-companies";
 import { boardsOf } from "./adapters/boards";
@@ -59,6 +59,9 @@ test("a run reads every page and stores the jobs, and a second one adds none", a
     status: "ok",
     sources: { jobicy: { status: "ok", fetched: 16, new: 6, updated: 0, invalid: 0 } },
     skillsRead: 6,
+    pruned: { descriptions: 0, postings: 0, runs: 0 },
+    purged: {},
+    guests: expect.objectContaining({ failed: 0 }) as unknown,
   });
   expect(await run(byHand)).toMatchObject({
     status: "ok",
@@ -69,6 +72,154 @@ test("a run reads every page and stores the jobs, and a second one adds none", a
   const world = testCore(env);
   const list = await world.core.as(await makeActor(world)).jobs.search(EVERY_JOB);
   expect(list).toMatchObject({ ok: true, value: { total: 6 } });
+});
+
+test("the run ends by deleting guests who stayed away, and nobody else", async () => {
+  answerWithFixture();
+  const { db, ids } = testCore(env);
+  const world = { db, ids, clock: { now: () => Date.now() } };
+  const long = Date.now() - 32 * 24 * 60 * 60_000;
+  const [away, active, member] = [
+    await makeUser(world),
+    await makeUser(world),
+    await makeUser(world, { role: "member" }),
+  ];
+  const setSeen = env.DB.prepare("UPDATE user SET last_active_at = ? WHERE id = ?");
+  await env.DB.batch([
+    setSeen.bind(long, away.id),
+    setSeen.bind(Date.now(), active.id),
+    setSeen.bind(long, member.id),
+  ]);
+  const left = async () => {
+    const { results } = await env.DB.prepare("SELECT id FROM user WHERE id IN (?, ?, ?)")
+      .bind(away.id, active.id, member.id)
+      .all<{ id: string }>();
+    return results.map(({ id }) => id).sort();
+  };
+
+  await env.DB.exec("ALTER TABLE user RENAME COLUMN last_active_at TO gone");
+  try {
+    expect(await run(byHand), "a failure here costs the sync nothing").toMatchObject({
+      status: "ok",
+      sources: { jobicy: { status: "ok" } },
+      guests: null,
+    });
+  } finally {
+    await env.DB.exec("ALTER TABLE user RENAME COLUMN gone TO last_active_at");
+  }
+  const [last] = (await env.DB.prepare("SELECT status FROM ingest_run ORDER BY id DESC").all())
+    .results;
+  expect(last).toEqual({ status: "ok" });
+  expect(await left()).toHaveLength(3);
+
+  expect(await run(byHand)).toMatchObject({ status: "ok", guests: { failed: 0 } });
+  expect(await left()).toEqual([active.id, member.id].sort());
+});
+
+test("the run prunes what is no longer kept, and a failure there costs it nothing", async () => {
+  answerWithFixture();
+  await run(byHand);
+  const long = Date.now() - 400 * 24 * 60 * 60_000;
+  const old = env.DB.prepare(
+    "INSERT INTO ingest_run (id, trigger, status, started_at) VALUES (80000, 'cron', 'ok', ?)",
+  );
+  await old.bind(long).run();
+  const isLeft = () => env.DB.prepare("SELECT id FROM ingest_run WHERE id = 80000").first();
+
+  await env.DB.exec("ALTER TABLE posting_description RENAME COLUMN posting_id TO gone");
+  try {
+    // The jobs themselves can't be saved without that column either, so nothing is read.
+    await env.DB.exec("UPDATE source SET enabled = 0");
+    expect(await run(byHand)).toMatchObject({ status: "nothing_read", pruned: null, purged: {} });
+  } finally {
+    await env.DB.exec("ALTER TABLE posting_description RENAME COLUMN gone TO posting_id");
+    await switchOn();
+  }
+  expect(await isLeft()).not.toBeNull();
+  const last = await env.DB.prepare(
+    "SELECT status FROM ingest_run WHERE id <> 80000 ORDER BY id DESC",
+  ).first();
+  expect(last, "it is over all the same").not.toEqual({ status: "running" });
+
+  expect(await run(byHand)).toMatchObject({ status: "ok", pruned: { descriptions: 0, runs: 1 } });
+  expect(await isLeft()).toBeNull();
+});
+
+/** The owner asks for a source to be purged, as its page does. */
+async function askToPurge({ key, name } = { key: "jobicy", name: "Jobicy" }) {
+  const { db, ids, core } = testCore(env);
+  const clock = { now: () => Date.now() };
+  const owner = await makeOwner({ db, ids, clock });
+  // `core` has the tests' clock, which is behind, so this sign-in is fresh.
+  const asked = await core.as(owner).admin.sources.purge({ key, name });
+  expect(asked).toMatchObject({ ok: true });
+}
+const purge = () => env.INGEST.create({ params: { kind: "purge" } });
+const jobicyHas = async () => {
+  const row = await env.DB.prepare(
+    "SELECT count(*) AS postings FROM posting WHERE source_key = 'jobicy'",
+  ).first();
+  const { objects } = await env.FILES.list({ prefix: "raw/jobicy/" });
+  return { ...row, files: objects.length };
+};
+const switchOn = () => env.DB.exec("UPDATE source SET enabled = 1 WHERE key = 'jobicy'");
+
+test("a purge deletes everything a source left, in a Workflow of its own", async () => {
+  answerWithFixture();
+  await run(byHand);
+  const before = await jobicyHas();
+  expect(before).toMatchObject({ postings: 6 });
+  expect(before.files).toBeGreaterThan(0);
+  expect(await run(purge), "nobody asked for one").toEqual({ purged: {} });
+  expect(await jobicyHas()).toEqual(before);
+
+  await askToPurge();
+  expect(await run(purge)).toEqual({ purged: { jobicy: 6 } });
+  expect(await jobicyHas()).toEqual({ postings: 0, files: 0 });
+  await switchOn();
+});
+
+test("a purge that failed is done at the end of the next run, and costs that run nothing", async () => {
+  answerWithFixture();
+  await run(byHand);
+  await askToPurge();
+  await env.DB.exec("ALTER TABLE posting RENAME COLUMN apply_url TO gone");
+  try {
+    expect(await run(purge)).toEqual({ purged: { jobicy: "failed" } });
+  } finally {
+    await env.DB.exec("ALTER TABLE posting RENAME COLUMN gone TO apply_url");
+  }
+  expect(await jobicyHas()).toMatchObject({ postings: 6 });
+
+  // It has just been at work, so a run waits, and longer than a purge that died can hold it back.
+  await using workflow = await introspectWorkflow(env.INGEST);
+  await workflow.modifyAll((instance) => instance.disableSleeps());
+  await byHand();
+  const [held] = await workflow.get();
+  expect(await held?.waitForStepResult({ name: "start run: 15" })).toMatchObject({ ok: false });
+  await held?.waitForStatus("complete");
+  expect(await held?.getOutput()).toEqual({ status: "purging" });
+  await workflow.dispose();
+
+  await env.DB.exec("UPDATE source SET purge_worked_at = 0 WHERE key = 'jobicy'");
+  expect(await run(byHand)).toMatchObject({ status: "nothing_read", purged: { jobicy: 6 } });
+  expect(await jobicyHas()).toEqual({ postings: 0, files: 0 });
+  await switchOn();
+});
+
+test("a purge asked for during a run is left to that run", async () => {
+  answerWithFixture();
+  await run(byHand);
+  await askToPurge();
+  const going = env.DB.prepare(
+    "INSERT INTO ingest_run (id, trigger, status, started_at) VALUES (90000, 'cron', 'running', ?)",
+  );
+  await going.bind(Date.now()).run();
+  expect(await run(purge)).toEqual({ purged: { jobicy: "waiting" } });
+  expect(await jobicyHas()).toMatchObject({ postings: 6 });
+  await env.DB.exec("DELETE FROM ingest_run WHERE id = 90000");
+  expect(await run(purge)).toEqual({ purged: { jobicy: 6 } });
+  await switchOn();
 });
 
 test("a dictionary step that fails costs only the skills, until the next run", async () => {
@@ -275,6 +426,9 @@ test("one broken board fails alone, and the next one of its system waits for it"
       "workable:altopiano": { status: "ok", fetched: 4, new: 2, updated: 0, invalid: 0 },
     },
     skillsRead: 10,
+    pruned: { descriptions: 0, postings: 0, runs: 0 },
+    purged: {},
+    guests: expect.objectContaining({ failed: 0 }) as unknown,
   });
   const asksOf = (host: string) => asked.filter((ask) => ask.startsWith(host));
   expect(asksOf("api.ashbyhq.com"), "one try and three more, and only then the other").toEqual([
@@ -287,6 +441,72 @@ test("one broken board fails alone, and the next one of its system waits for it"
   expect(await run(byHand)).toMatchObject({ status: "nothing_read" });
   expect(asked).toHaveLength(9);
 });
+
+test.each([
+  { key: "recruitee:pontile-studio", name: "Pontile Studio" },
+  { key: "workable:altopiano", name: "Altopiano" },
+])(
+  "$key has the budget, the switch, the purge and the pruning of any source",
+  async (source) => {
+    const { key } = source;
+    adapters.splice(0);
+    companies.push(...fictionalCompanies.filter(({ name }) => name === source.name));
+    const asked = answerWithBoards();
+    const exec = (sql: string) => env.DB.prepare(sql).bind(key).run();
+    /** The next day, as far as this source knows. */
+    const nextDay = async () => {
+      await exec("DELETE FROM source_run WHERE source_key = ?");
+      await exec("UPDATE source SET request_count = 0 WHERE key = ?");
+      asked.splice(0);
+    };
+    const has = () =>
+      env.DB.prepare(
+        `SELECT count(*) AS postings, count(d.posting_id) AS texts, sum(p.is_backlog) AS backlog,
+        sum(p.closed_at IS NULL) AS open, (SELECT request_count FROM source WHERE key = ?1) AS requests
+       FROM posting p LEFT JOIN posting_description d ON d.posting_id = p.id WHERE p.source_key = ?1`,
+      )
+        .bind(key)
+        .first();
+    await nextDay();
+    await run(byHand);
+
+    await askToPurge(source);
+    expect(await run(purge)).toEqual({ purged: { [key]: 2 } });
+    expect(await has()).toMatchObject({ postings: 0 });
+    expect((await env.FILES.list({ prefix: `raw/${key}/` })).objects).toEqual([]);
+
+    // Read for the first time once more.
+    await exec("UPDATE source SET enabled = 1 WHERE key = ?");
+    await nextDay();
+    expect(await run(byHand)).toMatchObject({ sources: { [key]: { status: "ok", new: 2 } } });
+    const whole = { postings: 2, texts: 2, backlog: 2, open: 2, requests: 1 };
+    expect(await has()).toEqual(whole);
+    expect(await run(byHand), "once a day").toMatchObject({ status: "nothing_read" });
+    expect(asked).toHaveLength(1);
+
+    // Switched off, while its jobs closed long ago.
+    await exec("UPDATE source SET enabled = 0 WHERE key = ?");
+    await nextDay();
+    const long = Date.now() - 91 * 24 * 60 * 60_000;
+    await exec(
+      `UPDATE posting SET closed_at = ${long}, close_reason = 'absent' WHERE source_key = ?`,
+    );
+    await exec(
+      `UPDATE job SET closed_at = ${long} WHERE id IN (SELECT job_id FROM posting WHERE source_key = ?)`,
+    );
+    expect(await run(byHand)).toMatchObject({
+      status: "nothing_read",
+      pruned: { descriptions: 2, postings: 0 },
+    });
+    expect(asked).toEqual([]);
+    expect(await has()).toMatchObject({ postings: 2, texts: 0, open: 0 });
+
+    await exec("UPDATE source SET enabled = 1 WHERE key = ?");
+    expect(await run(byHand)).toMatchObject({ sources: { [key]: { new: 0, updated: 2 } } });
+    expect(await has(), "listed again, with their texts").toEqual(whole);
+  },
+  20_000,
+);
 
 test("a board that now belongs to another company is asked for once a day", async () => {
   adapters.splice(0);

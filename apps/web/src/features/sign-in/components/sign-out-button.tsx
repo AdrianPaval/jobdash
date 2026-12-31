@@ -31,7 +31,7 @@ export function SignOutButton({ place }: { place: "rail" | "page" }) {
         <Tooltip text={t("signOut")} className="xl:hidden">
           <button
             type="button"
-            className="-mx-2.5 flex items-center gap-[11px] rounded-control px-2.5 py-[9px] text-row-title font-semibold hover:bg-on-rail/6 max-xl:mx-0 max-xl:p-[11px]"
+            className="flex w-full items-center gap-[11px] rounded-control px-2.5 py-[9px] text-row-title font-semibold hover:bg-on-rail/6 max-xl:p-[11px]"
             {...attributes}
           >
             <LogOut aria-hidden size={18} />

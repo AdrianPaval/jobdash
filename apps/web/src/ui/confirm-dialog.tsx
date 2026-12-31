@@ -1,12 +1,15 @@
 "use client";
 
 import * as Dialog from "@radix-ui/react-dialog";
-import { useRef, type ReactNode } from "react";
+import { useRef, type ReactNode, type RefObject } from "react";
 import { Button } from "./button";
 import { SECTION_HEADING } from "./section-heading";
 
 type Props = {
-  trigger: ReactNode;
+  /** Left out when something else opens it, such as a menu. */
+  trigger?: ReactNode;
+  /** Gets the focus back when there is no trigger to give it to. */
+  returnTo?: RefObject<HTMLElement | null>;
   title: string;
   text: string;
   cancel: string;
@@ -21,7 +24,7 @@ export function ConfirmDialog(props: Props) {
   const cancel = useRef<HTMLButtonElement>(null);
   return (
     <Dialog.Root open={props.isOpen} onOpenChange={props.onOpenChange}>
-      <Dialog.Trigger asChild>{props.trigger}</Dialog.Trigger>
+      {props.trigger && <Dialog.Trigger asChild>{props.trigger}</Dialog.Trigger>}
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-20 bg-scrim" />
         <Dialog.Content
@@ -30,6 +33,7 @@ export function ConfirmDialog(props: Props) {
             event.preventDefault();
             cancel.current?.focus();
           }}
+          onCloseAutoFocus={() => props.returnTo?.current?.focus()}
           className="fixed top-1/2 left-1/2 z-20 max-h-[calc(100dvh-28px)] w-[min(460px,calc(100vw-28px))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-sheet border border-line bg-sheet p-5"
         >
           <Dialog.Title className={`${SECTION_HEADING} mb-2`}>{props.title}</Dialog.Title>

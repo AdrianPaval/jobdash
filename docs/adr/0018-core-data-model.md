@@ -73,7 +73,7 @@ Indexes:
 The annual EUR values are derived once at ingest from a versioned static FX and working-hours config.
 
 **`posting_description`**: kept separate, so the hot `posting` table stays narrow and pruning is a plain `DELETE`.
-`posting_id` PK/FK (cascade), `html_sanitized`, `text_plain`, `content_hash`. Deleted 90 days after the posting closes.
+`posting_id` PK/FK (cascade), `html_sanitized`, `text_plain`, `content_hash`. Deleted 90 days after the job closes ([0016](0016-daily-ingestion-sync-design.md)).
 
 **`job`**
 | group | columns |
@@ -145,12 +145,15 @@ The taxonomy version (with its source versions) lives in `app_setting`, under `t
 - There is no tenant concept. A recruiter's **sandbox** is simply their own guest account.
 
 **`invite`**
-`id` text, `code_hash` UNIQUE (the plain code is shown once, never stored), `created_by` FK user, `email` null (if set, only that address can redeem it), `role` (default `user`), `max_uses` (default 1), `used_count`, `expires_at` null, `revoked_at` null, `created_at`.
+`id` text, `code_hash` UNIQUE (the plain code is shown once, never stored), `created_by` FK user, `email` null (if set, only that address can redeem it), `role`, `max_uses` (default 1), `expires_at`, `revoked_at` null, `created_at`. (2026-12-28: there is no `used_count`; the uses are the rows below, counted.)
 
 **`invite_redemption`**
-`invite_id` FK, `user_id` FK (cascade), `redeemed_at`. PK `(invite_id, user_id)`.
+`id` PK, `invite_id` FK (cascade), `user_id` UNIQUE null, `claimed_at`. (Changed 2026-12-28.) The row is written just before the user, with the ID the user will get, so `user_id` can't be a foreign key. `purgeUser` sets it to null: the use stays spent and nothing points at the person. [0021](0021-roles-capabilities-and-invites.md) says which rows count.
 
-Default expiry and roles are settled in [0021](0021-roles-capabilities-and-invites.md): `expires_at` is NOT NULL (default 7 days), `role` is `CHECK (role IN ('user','member'))`, and `user.role` may also be `member`. Sandbox seeding and guest lifetime are settled in [0023](0023-recruiter-sandbox-and-guest-lifetime.md), which adds `user.last_active_at`, `sandbox_seed_version` and `welcome_dismissed_at`.
+**`invite_check`**
+`address`, `period_ms`, `started_at`, `count`. PK `(address, period_ms, started_at)`. Wrong invite codes per network address, deleted after a day (2026-12-28).
+
+Default expiry and roles are settled in [0021](0021-roles-capabilities-and-invites.md): `expires_at` is NOT NULL (default 7 days), `role` is `CHECK (role IN ('user','member'))`, and `user.role` may also be `member`. Sandbox seeding and guest lifetime are settled in [0023](0023-recruiter-sandbox-and-guest-lifetime.md), which adds `user.last_active_at`, `sandbox_seed_version`, `welcome_dismissed_at`, `sandbox_resets_on` and `sandbox_resets`.
 
 **GDPR export** is generated on demand as JSON from every user-owned table (`cv`, `cv_skill`, `cv_snapshot`, `cv_import` metadata, `application`, `invite_redemption`, the user's `ai_usage`), plus their R2 originals. Its shape (a domain-shaped ZIP with slugs, ISO times and a generated `CvContent` JSON Schema, each module writing its own section) is fixed in [0026](0026-cv-content-schema-cloning-and-active-cv.md).
 
@@ -193,6 +196,7 @@ The CV tables are finished by [0026](0026-cv-content-schema-cloning-and-active-c
 **Finished by [0029](0029-application-tracker.md):**
 - `applied_at` is dropped. New columns: `status_since`, `cv_recorded_at`, `next_step_on`, `next_step_label`, `external_closed_on`.
 - An external application needs a company as well as a title.
+- `cv_snapshot_id` and `cv_recorded_at` arrive with `cv_snapshot` in issue #28 (2026-12-28). SQLite refuses every insert into a table with a foreign key to a missing one, and adding both columns later needs no rebuild.
 - New table **`application_event`**: one dated row per move, cascading from `application`.
 - `cv` gains `tailored_for_job_id` (P4c).
 - Caps per role: 100 / 1,000 / 1,000.

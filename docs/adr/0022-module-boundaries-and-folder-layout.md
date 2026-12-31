@@ -32,7 +32,9 @@ apps/ingest┘
   | Module | Hides |
   |---|---|
   | `access` | the capability map (`createAccessControl` from `better-auth/plugins/access`), `can(role, capability)`, the fresh-session rule |
-  | `invites` | code normalization and SHA-256 hashing, the conditional-UPDATE claim, release, reconcile, derived invite status |
+  | `invites` | code normalization and SHA-256 hashing, the conditional claim, its release, the limit on wrong codes, derived invite status |
+  | `users` (2026-12-28) | the owner's user list, ban, role change and reset link, `purgeUser`, the one deletion path, and guest expiry |
+  | `sandbox` (2026-12-29) | the demo persona, `seedSandbox`, its reset and the welcome note's state |
   | `jobs` | search (FTS + Remote/Italy flags + pagination), job detail, attribution, closed-job visibility for the user's own applications |
   | `skills` | match keys, alias lookup, autocomplete over EN/IT labels, the review queue, `localized(row, locale)` |
   | `scoring` | the versioned scoring config, the job-match aggregate, market-fit from `market_stat` |
@@ -46,9 +48,10 @@ apps/ingest┘
 
 ### The entry point: `createCore(deps)`
 
-- `createCore(deps)` builds the core once per request (web) or per Workflow step (ingest). It has exactly two ways in:
+- `createCore(deps)` builds the core once per request (web) or per Workflow step (ingest). It has exactly three ways in (two until 2026-12-28):
   - **`core.as(actor)`** returns the user-facing facades (`.jobs`, `.cv`, `.applications`, `.insights`, `.scoring`, `.account`, `.ai`, and `.admin.*` for owner surfaces). Every facade method checks `can(actor.role, …)` and adds the actor's `user_id` to every user-owned query.
-  - **`core.system()`** returns system-only operations (`.ingest.*`, extraction, aggregation). Only the ingest Worker and the scripts use it, plus web's `/api/health`, which has no user (2026-12-25).
+  - **`core.system()`** returns system-only operations (`.ingest.*`, extraction, aggregation, `.users.expireGuests`). Only the ingest Worker and the scripts use it, plus web's `/api/health`, which has no user (2026-12-25).
+  - **`core.visitor()`** is for someone without a session: check an invite code, claim a use, settle it (2026-12-28), and give a new guest the demo data (2026-12-29). Only Better Auth's set-up in `server/auth` and `db:seed` use it.
 - An **actor** is a verified session: user ID, role, whether 2FA passed, and sign-in time (for the 15-minute fresh-session rule). `web/src/server/get-actor.ts` builds it from Better Auth's session.
 - Without an actor there is no facade, so a page or Server Function that skips authorization **fails to type-check**. It can't quietly read unscoped data. This is ADR 0021's authoritative data-level check, built into the interface.
 
@@ -76,7 +79,7 @@ Every injected seam has two adapters (production and test); nothing else gets a 
   - `config/companies.ts`: the owner-kept ATS company list (0019).
 - **Adapter interface:**
   ```ts
-  { key, limits, requiresPermission?, recorded,
+  { key, limits, recorded,
     fetchPage(cursor, http): Promise<{ postings: NormalizedPosting[], invalid: number, skipped: number,
                                        next: Cursor | null }>,
     closeAfterMissedRuns, checkOpen? }
@@ -180,7 +183,7 @@ messages/en.json, messages/it.json
 
 ## Consequences
 
-- **Extended by [0026](0026-cv-content-schema-cloning-and-active-cv.md):** every user-owned table has one owner module (`cv`: `cv`, `cv_skill`, `cv_snapshot`, `cv_import`; `account`: `user_pref` and `exportData()`, with each module contributing `exportFor(userId)`). `core.as(actor)` holds a lazy, memoised `activeProfile()` that `jobs`, `applications` and `insights` use implicitly; `scoring` takes a `CvProfile` value and never reads CV tables. Atomic writes across modules use internal statement builders (`cv.snapshotStatements`, `account.activeCvStatements`) joined into the caller's `db.batch()`.
+- **Extended by [0026](0026-cv-content-schema-cloning-and-active-cv.md):** every user-owned table has one owner module (Better Auth's tables are shared by `access` and `users` since 2026-12-28; `cv`: `cv`, `cv_skill`, `cv_snapshot`, `cv_import`; `account`: `user_pref` and `exportData()`, with each module contributing `exportFor(userId)`). `core.as(actor)` holds a lazy, memoised `activeProfile()` that `jobs`, `applications` and `insights` use implicitly; `scoring` takes a `CvProfile` value and never reads CV tables. Atomic writes across modules use internal statement builders (`cv.snapshotStatements`, `account.activeCvStatements`) joined into the caller's `db.batch()`.
 
 - **Amends [0009](0009-monorepo-pnpm-workspaces.md):**
   - a fourth workspace, `packages/core`;
@@ -199,5 +202,5 @@ messages/en.json, messages/it.json
 - **Built 2026-12-27:** `core.as(actor).jobs.list()` and `core.system().ingest`. A source's attribution (name, link, `rel`) lives in `core/jobs/attribution.ts` and not with its adapter, because `web` displays it and adapters never enter the `web` bundle. An adapter also has `recorded(url)`: what its source answers outside production. `closures` was to join the interface with closing; `checkOpen` came instead ([#8](https://github.com/AdrianPaval/jobdash/issues/8)).
 - **Built 2026-12-27** ([#7](https://github.com/AdrianPaval/jobdash/issues/7)): `jobs.search()` replaces `jobs.list()`, with `jobs.detail()`, `account.scope()` and `account.saveScope()`. `job_fts` is described in `db/schema/job-fts.ts`, outside `schema/index.ts`, or Drizzle would generate a plain table for it. `core/jobs` owns it, and `core/ingest` calls its statement builders. `core/jobs` also reads `source`, for the stale notice.
 - **Built 2026-12-27** ([#9](https://github.com/AdrianPaval/jobdash/issues/9)): `adapters/{ashby,greenhouse,lever}` export factories (`ashby(company)`) over a shared `board.ts`, and `boardsOf(companies)` makes an adapter for each line of the list. An adapter has `board` when it reads one. `sources.list()` and `sources.runs()` answer with `feeds` and `ats`, the boards grouped by ATS. `core/jobs` reads `source` for a board's company too. `scripts/validate-board.ts` loads the board adapters, and `scripts/check-fixtures.ts` the company list: with `record-fixtures.ts`, the only imports from an app outside it.
-- **Built 2026-12-27** ([#8](https://github.com/AdrianPaval/jobdash/issues/8)): `core/sources` with `sources.list()` (for everybody) and `sources.runs()` (`source:manage`). It reads the `ingest` and `jobs` tables and never writes them. An adapter also has `closeAfterMissedRuns` and, when its source can say whether a posting is still open, `checkOpen`, which is asked about the postings that the feed left out. `scripts/record-fixtures.ts` uses We Work Remotely's RSS reader. `http` has `getXml` beside `getJson`, and `recorded(url, now)` answers with a `Response`.
+- **Built 2026-12-27** ([#8](https://github.com/AdrianPaval/jobdash/issues/8)): `core/sources` with `sources.list()` (for everybody) and `sources.runs()` (`source:manage`; since 2026-12-30 `admin.sources.list()`, beside `admin.sources.setEnabled()`). It reads the `ingest` and `jobs` tables and never writes them. An adapter also has `closeAfterMissedRuns` and, when its source can say whether a posting is still open, `checkOpen`, which is asked about the postings that the feed left out. `scripts/record-fixtures.ts` uses We Work Remotely's RSS reader. `http` has `getXml` beside `getJson`, and `recorded(url, now)` answers with a `Response`.
 - **Built 2026-12-27** ([#50](https://github.com/AdrianPaval/jobdash/issues/50)): `adapters/iprogrammatori`. The XML reader that We Work Remotely had is now `adapters/xml-items.ts`, which both use, and `scripts/record-fixtures.ts` too.
