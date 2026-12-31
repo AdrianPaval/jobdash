@@ -3,9 +3,8 @@
 import { Search } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { startTransition, useEffect, useOptimistic, type FormEvent } from "react";
-import { Toggle } from "@/ui/toggle";
-import { saveScope } from "../actions";
 import { MAX_QUERY_LENGTH, scopeName } from "../address";
+import { ScopeToggles } from "./scope-toggles";
 import { useSearchNavigation } from "./search-navigation";
 
 const TYPING_PAUSE_MS = 300;
@@ -24,8 +23,7 @@ export function SearchToolbar() {
       showScope(next);
       go(next, "push");
     });
-    // The address already has the choice. If this fails, only the next visit starts without it.
-    void saveScope(next).catch(() => undefined);
+    return next;
   };
 
   return (
@@ -56,14 +54,7 @@ export function SearchToolbar() {
           className="min-w-0 flex-1 bg-transparent py-[9px] text-ellipsis outline-none placeholder:text-mute"
         />
       </label>
-      <div role="group" aria-label={t("scope")} className="flex gap-2.5">
-        <Toggle isPressed={scope.remote} onClick={() => flip("remote")}>
-          {t("remote")}
-        </Toggle>
-        <Toggle isPressed={scope.italy} onClick={() => flip("italy")}>
-          {t("italy")}
-        </Toggle>
-      </div>
+      <ScopeToggles scope={scope} onChange={flip} />
     </form>
   );
 }

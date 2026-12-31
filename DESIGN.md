@@ -350,13 +350,15 @@ Breakpoints:
 
 Layout "A · Brief", picked by the owner on 2026-12-23. It runs as one reading column in the main area, and it has no detail plane.
 
+Ticket 2.2 built points 1 to 4 and 6 (2026-12-31). The rest arrives with its own ticket: the coverage sentence, the ✓/✗ chips and the market-fit card with 2.3, the trends with 2.4, salary with 2.5, and Top roles, the other panels and the footer with 2.6. Until then nothing holds their place.
+
 1. **Page title.**
 2. **Toolbar row**, the only filter row. Every panel below follows it.
-   - **Role picker:** a Select. It defaults to the active CV's target role, and the option is suffixed "· your CV's target". "All tech roles" is role 0.
+   - **Role picker:** a Select. It defaults to the active CV's target role, and the option is suffixed "· your CV's target". "All tech roles" is role 0. Each option carries its number of jobs in the current scope, "Front-end Developer (86)", so nobody has to open a role to find it empty (2026-12-31).
    - **Search's Remote and Italy toggles:** the same component, and the **same per-user state as Search** (`user_pref.scope_remote`/`scope_italy`, both on by default, ADR 0026), so changing them here changes Search.
    - **Trends span:** a segmented control (6 mo / 1 yr / All, default 1 yr) at the right. It scopes only the trend charts, and is hidden until trends exist.
 3. **Scope line:** the scope summary, "as of <date>", "since <launch>" while there are fewer than 90 days of history, and the demo label.
-4. **Headline sentence** (Titillium 600, 21px, max 58ch). For example: "255 full-stack developer jobs in the last 90 days: remote and open to Italy. Your CV covers 71% of what they ask for." Below it, one Meta line of definitions.
+4. **Headline sentence** (Titillium 600, 21px, max 58ch). For example: "255 full-stack developer jobs in the last 90 days: remote and open to Italy. Your CV covers 71% of what they ask for." The page writes the role first, "Front-end Developer: 86 jobs in the last 90 days, remote and open to Italy.", because a role's name can't be bent into the middle of a sentence in two languages. Under 90 days of history it says "since 27 Dec 2026" instead (2026-12-31). Below it, one Meta line of definitions.
 5. **Market-fit card**, only when the role is the active CV's target role. It shows the figure, "covers 14 of the top 30 skills", up to six gap chips, and a link to the CV page.
 6. **Most requested skills:** the skill bar table at full width. It shows 15 rows (10 on phone), then "Show all 50". On role 0 it sits two-up with **Top roles by demand**.
 7. **Two-up panels:** New jobs | Remote and Italy share, then Salary | (Seniority mix over Days until the employer closed it).
@@ -657,7 +659,9 @@ A semantic `<table>`, flat on its panel. Its columns are:
 - **required %:** right-aligned;
 - **Δ vs 90 days ago:** an ink arrow and signed points, "–" until 90 days of history, with the header reading "Δ from 11 Mar".
 
-**The bar** shows the **share of jobs asking for the skill**. Its length is the share, and it is split into asked as required (`bar-required`) and asked, not required (`bar-other`). When the required share is thin, the bar is drawn unsplit with a dashed edge. A key row above the table names the three treatments. Rows stay **ranked by weighted demand** (ADR 0020), which is also market-fit's order, so a general skill can sit below a more narrowly asked one. The definition line says so.
+**The bar** shows the **share of jobs asking for the skill**. Its length is the share, and it is split into asked as required (`bar-required`) and asked, not required (`bar-other`). When the required share is thin, the bar is drawn unsplit with a dashed edge. A required share of 0% has no dark part and no gap. A key row above the table names the three treatments. Rows stay **ranked by weighted demand** (ADR 0020), which is also market-fit's order, so a general skill can sit below a more narrowly asked one. The definition line says so.
+
+**While no job of the pool says what it requires** (until the AI extraction, issue #13), the required column and the key are left out and the bars are plain `chart-1`. One Meta line with an info icon, under the table, gives the reason. A column of "too few to show" would say the same thing fifty times (2026-12-31). The Δ column and the expanded row come with the trends (2.4), so until then a skill's name is plain text.
 
 **Skill names:** when the role is the active CV's target role, the names use Search's chips:
 - ✓ ok: on your CV;
@@ -683,9 +687,10 @@ After rank 30, a full-width Hover Wash row reads "Market fit counts the skills a
   - a large thin-sample mark;
   - a heading, for example "Only 22 mobile developer jobs remote and open to Italy";
   - a line explaining the minimum of 30;
-  - secondary buttons that widen the search: "Show every location", "Remote only", "All tech roles".
+  - secondary buttons that widen the search: "Show every location", "Remote only", "All tech roles". A scope gets its button only when it has enough jobs for the role; "All tech roles" is always there (2026-12-31).
 
   The salary panel still shows beneath, because salary markets don't depend on scope.
+- **No complete day yet:** one empty sheet, "No numbers yet", which says when they are worked out (2026-12-31).
 - **Stale day:** "as of" always names the latest completed `market_day`. Nothing else changes on the page.
 
 ### No-CV states

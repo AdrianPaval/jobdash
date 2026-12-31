@@ -5,7 +5,7 @@ import { messages as allMessages } from "../messages";
 
 const { en, it } = allMessages;
 
-const PAGES = ["/jobs", "/apply-next", "/cvs", "/account", "/more"];
+const PAGES = ["/jobs", "/apply-next", "/insights", "/cvs", "/account", "/more"];
 const GROUND = { light: "rgb(238, 242, 247)", dark: "rgb(14, 21, 38)" };
 
 const pageColor = (page: Page) =>
@@ -173,7 +173,7 @@ test("pages that aren't built yet are visible, marked and not links to anywhere"
   ] as const) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto(path);
-    for (const name of [shell.applications, shell.insights]) {
+    for (const name of [shell.applications]) {
       const item = page.getByRole("link", { name: `${name} ${shell.later}`, exact: true });
       await expect(item).toBeVisible();
       await expect(item).toBeDisabled();

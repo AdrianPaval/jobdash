@@ -1,4 +1,4 @@
-import { buildFixtureCatalog, catalogSql } from "../packages/core/src/testing/index";
+import { buildFixtureCatalog, catalogSql, insightsSql } from "../packages/core/src/testing/index";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { getSignInState } from "../apps/web/src/server/auth/sign-in-state";
 import { browser, startAuth, type TestAuth } from "../apps/web/src/server/auth/testing/test-auth";
@@ -44,4 +44,25 @@ test("the made-up guest finds the demo data, however often it runs", async () =>
     matches: [true, true, true, true, true],
   });
   expect(await contents("member@example.com")).toEqual({ skills: [], matches: [] });
+});
+
+test("the insights go back a year, a day at a time and then a week, and each is written once", async () => {
+  const now = new Date("2026-06-15T10:00:00Z"); // a Monday
+  const count = (sql: string) => sql.match(/insert into "market_day"/gi)?.length;
+  const all = insightsSql(now, new Set());
+  // 90 days, and the 40 Mondays of the year before them.
+  expect(count(all)).toBe(130);
+  await app.DB.exec(all);
+  const { results } = await app.DB.prepare(
+    "SELECT day FROM market_day WHERE completed_at IS NOT NULL ORDER BY day",
+  ).all<{ day: string }>();
+  expect(results).toHaveLength(130);
+  expect([results[0]?.day, results[39]?.day, results[40]?.day, results[129]?.day]).toEqual([
+    "2025-06-16",
+    "2026-03-16",
+    "2026-03-18",
+    "2026-06-15",
+  ]);
+  const complete = new Set(results.map(({ day }) => day));
+  expect(count(insightsSql(now, complete)), "only today again").toBe(1);
 });

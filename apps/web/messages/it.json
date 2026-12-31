@@ -183,6 +183,52 @@
       "rest": "Conta solo la competenza esatta, non una simile. Anni di utilizzo, livello, ruolo e luogo non cambiano il risultato. Un annuncio con meno di 3 competenze note non ha una corrispondenza."
     }
   },
+  "insights": {
+    "role": "Ruolo",
+    "allRoles": "Tutti i ruoli tech",
+    "option": "{role} ({jobs, number})",
+    "target": "il ruolo del tuo CV",
+    "asOf": "aggiornato al {day}",
+    "since": "dal {day}",
+    "where": {
+      "remote-italy": "da remoto e aperti all’Italia",
+      "remote": "da remoto, ovunque",
+      "italy": "aperti all’Italia",
+      "global": "in tutte le sedi"
+    },
+    "headline": "{role}: <b>{jobs, number}</b> annunci negli ultimi 90 giorni, {where}.",
+    "headlineSince": "{role}: <b>{jobs, number}</b> annunci dal {day}, {where}.",
+    "poolDefinition": "Ogni annuncio conta una volta, anche se pubblicato in più città. Contano anche quelli chiusi.",
+    "skills": "Competenze più richieste",
+    "definition": "Ordinate per domanda: quelle generiche, come l’inglese o il lavoro di squadra, contano meno. La barra è la quota di annunci che chiedono la competenza.",
+    "definitionRequired": "Ordinate per domanda: una competenza obbligatoria conta il doppio, quelle generiche, come l’inglese o il lavoro di squadra, contano meno. La barra è la quota di annunci che chiedono la competenza.",
+    "window": "Ultimi 90 giorni",
+    "windowSince": "Dal {day}",
+    "jobs": "annunci",
+    "requiredUnknown": "Non sappiamo ancora quali di queste competenze siano obbligatorie e quali solo gradite.",
+    "rank": "Posizione",
+    "skill": "Competenza",
+    "askedIn": "Richiesta nel",
+    "required": "Obbligatoria",
+    "percent": "{share, number, percent}",
+    "keyRequired": "richiesta come obbligatoria",
+    "keyOther": "richiesta, non obbligatoria",
+    "keyThin": "troppo pochi per distinguere",
+    "showAll": "Mostra tutte le {count, number}",
+    "showFewer": "Mostra meno",
+    "tooFew": "n = {n, number}, troppo pochi per mostrarlo",
+    "thinTitle": "{role}: solo {n, plural, =0 {0 annunci} one {# annuncio} other {# annunci}}, {where}",
+    "thin": "Sono troppo pochi per dati affidabili: ne servono almeno {minimum, number}. Ogni giorno arrivano nuovi annunci.",
+    "tryScope": {
+      "remote-italy": "Da remoto e Italia",
+      "remote": "Solo da remoto",
+      "italy": "Solo Italia",
+      "global": "Mostra tutte le sedi"
+    },
+    "noneTitle": "Ancora nessun dato",
+    "none": "I dati si calcolano ogni mattina, dopo l’arrivo dei nuovi annunci. Torna domani.",
+    "number": "{value, number}"
+  },
   "applyNext": {
     "emptyTitle": "Ancora nessun annuncio salvato",
     "empty": "Gli annunci che salvi da Cerca ti aspettano qui, nell’ordine in cui pensi di candidarti.",

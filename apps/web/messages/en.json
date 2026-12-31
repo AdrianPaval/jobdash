@@ -183,6 +183,52 @@
       "rest": "Only the exact skill counts, not a similar one. Years of use, level, role and place don’t change it. A job with fewer than 3 known skills has no match."
     }
   },
+  "insights": {
+    "role": "Role",
+    "allRoles": "All tech roles",
+    "option": "{role} ({jobs, number})",
+    "target": "your CV’s target",
+    "asOf": "as of {day}",
+    "since": "since {day}",
+    "where": {
+      "remote-italy": "remote and open to Italy",
+      "remote": "remote, anywhere",
+      "italy": "open to Italy",
+      "global": "in every location"
+    },
+    "headline": "{role}: <b>{jobs, number}</b> jobs in the last 90 days, {where}.",
+    "headlineSince": "{role}: <b>{jobs, number}</b> jobs since {day}, {where}.",
+    "poolDefinition": "Each job counts once, even when it is posted in several cities. Closed ones count too.",
+    "skills": "Most requested skills",
+    "definition": "Ranked by demand: general skills, such as English or teamwork, count less. The bar is the share of jobs that ask for the skill.",
+    "definitionRequired": "Ranked by demand: a skill asked as required counts double, and general skills, such as English or teamwork, count less. The bar is the share of jobs that ask for the skill.",
+    "window": "Last 90 days",
+    "windowSince": "Since {day}",
+    "jobs": "jobs",
+    "requiredUnknown": "We can’t tell yet which of these skills are required and which are only nice to have.",
+    "rank": "Rank",
+    "skill": "Skill",
+    "askedIn": "Asked in",
+    "required": "Required",
+    "percent": "{share, number, percent}",
+    "keyRequired": "asked as required",
+    "keyOther": "asked, not required",
+    "keyThin": "too few to split",
+    "showAll": "Show all {count, number}",
+    "showFewer": "Show fewer",
+    "tooFew": "n = {n, number}, too few to show",
+    "thinTitle": "{role}: only {n, plural, =0 {0 jobs} one {# job} other {# jobs}}, {where}",
+    "thin": "That is too few for numbers you can trust: we need at least {minimum, number}. New jobs are added every day.",
+    "tryScope": {
+      "remote-italy": "Remote and Italy",
+      "remote": "Remote only",
+      "italy": "Italy only",
+      "global": "Show every location"
+    },
+    "noneTitle": "No numbers yet",
+    "none": "They are worked out every morning, after the new jobs are in. Come back tomorrow.",
+    "number": "{value, number}"
+  },
   "applyNext": {
     "emptyTitle": "Nothing saved yet",
     "empty": "Jobs you save from Search will wait here, in the order you plan to apply.",

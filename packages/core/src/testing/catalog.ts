@@ -5,7 +5,7 @@ import { role, skill } from "@jobdash/db/schema/skills";
 import { SEED } from "@jobdash/db/seed";
 import { getTableColumns, inArray, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
-import { SQLiteSyncDialect, type SQLiteTable } from "drizzle-orm/sqlite-core";
+import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import { plainText, sanitizeDescription } from "../ingest/description";
 import { fingerprintOf } from "../ingest/fingerprint";
 import { companyKey, requisitionKeyOf } from "../ingest/matchable";
@@ -13,6 +13,7 @@ import { inList } from "../in-list";
 import { refreshJobs } from "../ingest/refresh-jobs";
 import { SCORING_VERSION, skillTotals, weightOf } from "../scoring/config";
 import { parseTaxonomy } from "../skills/taxonomy";
+import { sqlOf } from "./sql-of";
 
 /** Fixed ids, so writing the catalog again updates it. Rows that a run adds later come after them. */
 const FIRST_ID = 1_000_000;
@@ -447,13 +448,5 @@ export function catalogStatements(db: Db, catalog: FixtureCatalog): Statements {
 }
 
 /** The same as one SQL text with a statement per line, for `wrangler d1 execute` and `D1Database.exec`. */
-export function catalogSql(db: Db, catalog: FixtureCatalog) {
-  const dialect = new SQLiteSyncDialect();
-  return catalogStatements(db, catalog)
-    .map((statement) => {
-      const { getSQL } = statement as unknown as { getSQL: () => ReturnType<typeof sql> };
-      const { sql: text } = dialect.sqlToQuery(getSQL.call(statement).inlineParams());
-      return `${text.replace(/\s*\n\s*/g, " ")};`;
-    })
-    .join("\n");
-}
+export const catalogSql = (db: Db, catalog: FixtureCatalog) =>
+  sqlOf(catalogStatements(db, catalog));
