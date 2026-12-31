@@ -16,7 +16,7 @@ type Stated = {
   min?: number | null | undefined;
   max?: number | null | undefined;
   currency?: string | null | undefined;
-  /** Such as "1 YEAR" or "per-hour-wage". */
+  /** Such as "1 YEAR", "per-hour-wage" or "month". */
   interval?: string | null | undefined;
 };
 
@@ -24,7 +24,7 @@ type Stated = {
 export function salaryFrom({ min, max, currency, interval }: Stated): Salary {
   const [salaryMin, salaryMax] = [min || null, max || null];
   if (salaryMin === null && salaryMax === null) return NO_SALARY;
-  const period = /^(?:1 |per-)(year|month|day|hour)\b/i.exec(interval ?? "")?.[1]?.toLowerCase();
+  const period = /^(?:1 |per-)?(year|month|day|hour)\b/i.exec(interval ?? "")?.[1]?.toLowerCase();
   if (period && currency?.length === 3)
     return {
       salaryMin,

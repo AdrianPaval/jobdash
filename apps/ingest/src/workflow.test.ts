@@ -145,13 +145,13 @@ test("the run prunes what is no longer kept, and a failure there costs it nothin
   expect(await isLeft()).toBeNull();
 });
 
-/** The owner asks for Jobicy to be purged, as its page does. */
-async function askToPurge() {
+/** The owner asks for a source to be purged, as its page does. */
+async function askToPurge({ key, name } = { key: "jobicy", name: "Jobicy" }) {
   const { db, ids, core } = testCore(env);
   const clock = { now: () => Date.now() };
   const owner = await makeOwner({ db, ids, clock });
   // `core` has the tests' clock, which is behind, so this sign-in is fresh.
-  const asked = await core.as(owner).admin.sources.purge({ key: "jobicy", name: "Jobicy" });
+  const asked = await core.as(owner).admin.sources.purge({ key, name });
   expect(asked).toMatchObject({ ok: true });
 }
 const purge = () => env.INGEST.create({ params: { kind: "purge" } });
@@ -367,7 +367,8 @@ function answerWithBoards({ broken }: { broken?: string } = {}) {
   for (const board of boardsOf(fictionalCompanies)) {
     const slug = board.key.split(":")[1] ?? "";
     network.use(
-      msw.get(new RegExp(`^https://.+/${slug}(/jobs)?$`), ({ request }) => {
+      // The slug ends the path, or starts the host.
+      msw.get(new RegExp(`^https://(.+/${slug}(/jobs)?$|${slug}\\.)`), ({ request }) => {
         const { hostname } = new URL(request.url);
         asked.push(`${hostname} ${slug}`);
         return slug === broken
@@ -421,8 +422,10 @@ test("one broken board fails alone, and the next one of its system waits for it"
       "ashby:mosaico": { status: "ok", fetched: 2, new: 1, updated: 0, invalid: 0 },
       "greenhouse:fiordo": { status: "ok", fetched: 5, new: 2, updated: 0, invalid: 0 },
       "lever:cantiere-nove": { status: "ok", fetched: 5, new: 3, updated: 0, invalid: 0 },
+      "recruitee:pontile-studio": { status: "ok", fetched: 4, new: 2, updated: 0, invalid: 0 },
+      "workable:altopiano": { status: "ok", fetched: 4, new: 2, updated: 0, invalid: 0 },
     },
-    skillsRead: 6,
+    skillsRead: 10,
     pruned: { descriptions: 0, postings: 0, runs: 0 },
     purged: {},
     guests: expect.objectContaining({ failed: 0 }) as unknown,
@@ -436,8 +439,74 @@ test("one broken board fails alone, and the next one of its system waits for it"
   expect(asksOf("api.eu.lever.co")).toEqual(["api.eu.lever.co cantiere-nove"]);
   // A second run on the same day leaves the companies alone.
   expect(await run(byHand)).toMatchObject({ status: "nothing_read" });
-  expect(asked).toHaveLength(7);
+  expect(asked).toHaveLength(9);
 });
+
+test.each([
+  { key: "recruitee:pontile-studio", name: "Pontile Studio" },
+  { key: "workable:altopiano", name: "Altopiano" },
+])(
+  "$key has the budget, the switch, the purge and the pruning of any source",
+  async (source) => {
+    const { key } = source;
+    adapters.splice(0);
+    companies.push(...fictionalCompanies.filter(({ name }) => name === source.name));
+    const asked = answerWithBoards();
+    const exec = (sql: string) => env.DB.prepare(sql).bind(key).run();
+    /** The next day, as far as this source knows. */
+    const nextDay = async () => {
+      await exec("DELETE FROM source_run WHERE source_key = ?");
+      await exec("UPDATE source SET request_count = 0 WHERE key = ?");
+      asked.splice(0);
+    };
+    const has = () =>
+      env.DB.prepare(
+        `SELECT count(*) AS postings, count(d.posting_id) AS texts, sum(p.is_backlog) AS backlog,
+        sum(p.closed_at IS NULL) AS open, (SELECT request_count FROM source WHERE key = ?1) AS requests
+       FROM posting p LEFT JOIN posting_description d ON d.posting_id = p.id WHERE p.source_key = ?1`,
+      )
+        .bind(key)
+        .first();
+    await nextDay();
+    await run(byHand);
+
+    await askToPurge(source);
+    expect(await run(purge)).toEqual({ purged: { [key]: 2 } });
+    expect(await has()).toMatchObject({ postings: 0 });
+    expect((await env.FILES.list({ prefix: `raw/${key}/` })).objects).toEqual([]);
+
+    // Read for the first time once more.
+    await exec("UPDATE source SET enabled = 1 WHERE key = ?");
+    await nextDay();
+    expect(await run(byHand)).toMatchObject({ sources: { [key]: { status: "ok", new: 2 } } });
+    const whole = { postings: 2, texts: 2, backlog: 2, open: 2, requests: 1 };
+    expect(await has()).toEqual(whole);
+    expect(await run(byHand), "once a day").toMatchObject({ status: "nothing_read" });
+    expect(asked).toHaveLength(1);
+
+    // Switched off, while its jobs closed long ago.
+    await exec("UPDATE source SET enabled = 0 WHERE key = ?");
+    await nextDay();
+    const long = Date.now() - 91 * 24 * 60 * 60_000;
+    await exec(
+      `UPDATE posting SET closed_at = ${long}, close_reason = 'absent' WHERE source_key = ?`,
+    );
+    await exec(
+      `UPDATE job SET closed_at = ${long} WHERE id IN (SELECT job_id FROM posting WHERE source_key = ?)`,
+    );
+    expect(await run(byHand)).toMatchObject({
+      status: "nothing_read",
+      pruned: { descriptions: 2, postings: 0 },
+    });
+    expect(asked).toEqual([]);
+    expect(await has()).toMatchObject({ postings: 2, texts: 0, open: 0 });
+
+    await exec("UPDATE source SET enabled = 1 WHERE key = ?");
+    expect(await run(byHand)).toMatchObject({ sources: { [key]: { new: 0, updated: 2 } } });
+    expect(await has(), "listed again, with their texts").toEqual(whole);
+  },
+  20_000,
+);
 
 test("a board that now belongs to another company is asked for once a day", async () => {
   adapters.splice(0);
@@ -483,7 +552,14 @@ test("outside production a run reads the companies that don't exist", () => {
   companies.push(...realCompanies);
   const keys = (appEnv: "production" | "preview" | "local") =>
     sourcesIn(appEnv).flatMap(({ key, board }) => (board ? [key] : []));
-  const fictional = ["ashby:velaria", "ashby:mosaico", "greenhouse:fiordo", "lever:cantiere-nove"];
+  const fictional = [
+    "ashby:velaria",
+    "ashby:mosaico",
+    "greenhouse:fiordo",
+    "lever:cantiere-nove",
+    "recruitee:pontile-studio",
+    "workable:altopiano",
+  ];
   expect(keys("preview")).toEqual(fictional);
   expect(keys("local")).toEqual(fictional);
   expect(keys("production")).toEqual(realCompanies.map(({ ats, slug }) => `${ats}:${slug}`));

@@ -1,6 +1,6 @@
 # 0019. Additional job sources: WWR RSS, iProgrammatori.it, ATS company boards, permission-gated Adzuna and 4dayweek
 
-- Status: Accepted (purge by source extended by [0029](0029-application-tracker.md): `external_closed_on`; company boards built and changed 2026-12-27, see Consequences; 2026-12-25: the Adzuna and 4dayweek adapters are built only once permission is recorded, per [Decide the final phased ticket breakdown](../planning/issues/35-final-phased-breakdown.md))
+- Status: Accepted (purge by source extended by [0029](0029-application-tracker.md): `external_closed_on`; company boards built and changed 2026-12-27, Workable and Recruitee added 2026-12-28, see Consequences; 2026-12-25: the Adzuna and 4dayweek adapters are built only once permission is recorded, per [Decide the final phased ticket breakdown](../planning/issues/35-final-phased-breakdown.md))
 - Date: 2026-12-23
 - Amends: [0016](0016-daily-ingestion-sync-design.md) (source list), [0018](0018-core-data-model.md) (`source` table)
 
@@ -17,7 +17,9 @@
 | P1 | We Work Remotely RSS | none |
 | P1 | iProgrammatori.it, feed for aggregators (added 2026-12-27) | none |
 | P1 | ATS boards: Ashby, Greenhouse, Lever (incl. `api.eu.lever.co`) | none |
-| P2 | ATS boards: Workable, SmartRecruiters, Recruitee, Personio | none |
+| P2 | ATS boards: Workable, Recruitee | none |
+| No phase | ATS boards: SmartRecruiters (2026-12-28, was P2) | written permission recorded |
+| No phase | ATS boards: Personio (2026-12-28, was P2) | the owner wants a company that uses it, and has read its terms |
 | No phase | 4dayweek.io v2 | written permission recorded |
 | No phase | Adzuna `it` | written permission recorded |
 
@@ -38,7 +40,8 @@
 - One module per ATS behind the shared adapter interface.
 - **Each board is its own source**: one `source` row per `(ats, slug)`, keyed like `ashby:satispay`. ADR 0018's `source` table gains an **`adapter`** column (`ashby`, `greenhouse`, `lever`, …). Run status, absence counting and the on/off switch are per board, so one broken slug fails alone. The admin page groups boards under their ATS.
 - **Company list:** a versioned config file in the repo, `(ats, slug, display_name, host_region, added_at)`, capped at about 100 boards. **Only the owner** adds boards, by commit, after a pnpm validation script does one GET and checks the company name and job count (catches slug collisions such as Workable `prima`). No suggestion form for invited users. `source` rows are synced from the config at the start of every run; a board removed from config gets `removed_at` and its open postings close at that run, with the reason `stale`: we stopped looking, and the employer closed nothing ([0025](0025-market-insights-catalogue-and-aggregation.md)). `enabled` stays the owner's own switch, so a board that is put back starts again (2026-12-27, was `enabled = 0`). **A list with no board at all, or one that can't be read, removes nothing.**
-- **P1 seed:** Satispay, Mollie, Qonto, Docebo (Ashby); Prima (Lever EU); Datadog (Greenhouse). Facile.it is left out (2026-12-27): the Greenhouse board `facile` belongs to a clinic in California. Moneyfarm (Workable) joins in P2.
+- **P1 seed:** Satispay, Mollie, Qonto, Docebo (Ashby); Prima (Lever EU); Datadog (Greenhouse). Facile.it is left out (2026-12-27): the Greenhouse board `facile` belongs to a clinic in California.
+- **P2 boards (2026-12-28):** Moneyfarm, Trustfull, Webranking (Workable); Mia-Platform (Recruitee). iGenius (Workable) and Claranet Italia (Recruitee) are left out: their boards answered with no jobs, so nothing shows that they are still in use.
 - **Filter:** keep a job only if it is in the **category allowlist** (the title first, and the team or department only when the title says nothing; 2026-12-27, was the other way round, but companies file business developers and talent partners under "Tech" too) **and** Italy-eligible: any of its places is in Italy, in any work mode, or it is remote and open to Italy, the EU or the world. Of several places, the Italian one gives the city and country, and the location text keeps them all. "Remote" alone doesn't say from where, so it isn't kept. Location is mapped from structured fields where there are any (country codes, `workplaceType`, `remote`/`hybrid`). Greenhouse has only a text, and Lever names no country for a second place: those go through the free-text rules table and a short list of Italian cities (2026-12-27).
 - **Close detection:** absence from **2** consecutive `ok` runs of the board (each response is the full board). Explicit extras: skip Ashby `isListed=false`; Recruitee `close_at` maps to `expires_at`; SmartRecruiters `active=false` closes.
 - **Empty-board guard:** a board that returns **0 jobs while it has any open posting** is marked `degraded`, so a renamed slug cannot mass-close (2026-12-27, was 3 or more: most of our boards keep only a few jobs). A real freeze still closes through the 60-day safety net or by removing the board. A board whose slug now belongs to another company fails (`wrong_company`): Greenhouse names the company on each job, and on Ashby and Lever most descriptions have to, as a whole word with its capitals: "Prima" is a common word too. A company's own name was in all of its descriptions and in none of the others' (280 jobs, 2026-12-27).
@@ -80,6 +83,10 @@ Market stats already computed stay as aggregate numbers.
 - The ATS family and iProgrammatori.it are the main Italy on-site/hybrid sources (57 and 234 jobs kept on 2026-12-27, most of the latter with an unknown work mode). The ATS family's coverage depends on the company list. Grow it by hand and measure it in the first weeks.
 - None of the ATSs publishes terms for its public board API; crediting the employer is an inference, not a stated permission.
 - **Permission for the P1 boards, checked 2026-12-27:** Lever's [README](https://github.com/lever/postings-api) says that published postings are "publicly viewable" and "may be scraped by third parties". **Ashby and Greenhouse neither allow nor forbid it:** the owner decided to read them, with one request per board a day. That is the owner's decision, not a stated permission. Ask the owner again for every new ATS.
+- **Permission for the P2 boards, checked 2026-12-28:**
+  - **Workable and Recruitee:** both document the address we read ([Workable](https://help.workable.com/hc/en-us/articles/115012771647), [Recruitee](https://docs.recruitee.com/reference/offers)), it needs no key, and robots.txt allows it. Neither says anything about third parties. The owner decided to read them, with one request per board a day: again a decision, not a stated permission.
+  - **SmartRecruiters:** the robots.txt of `api.smartrecruiters.com` allows LinkedIn's crawler only and bars every other one, so we don't read it without written permission.
+  - **Personio:** it documents a public XML feed, but its terms couldn't be read that day (429), and no company on the list needs it.
 - **Company boards built 2026-12-27** ([#9](https://github.com/AdrianPaval/jobdash/issues/9)):
   - The six boards pass the validation script. On that day's answers they keep 57 of 655 jobs: Satispay 20, Prima 26, Mollie 6, Qonto 3, Docebo 2, Datadog 0. None of them was on a feed too.
   - The boards of one ATS are read one after another, and the ATSs side by side. A board is read once in 20 hours at most, whoever starts the run, and tried four times at most, but only once when it belongs to another company.
@@ -88,5 +95,10 @@ Market stats already computed stay as aggregate numbers.
   - A renamed slug is a new source. Its postings join the old one's jobs through the fingerprint while those are under 30 days old, and are new jobs after that.
   - A place that can't be read counts as an invalid item, so a board that changes its format becomes `degraded`. Below that share, a run with any invalid item counts no absence for that board: the job is still there, and we can't tell which one it was.
   - A board that shrinks by less than half isn't doubted, as for any source ([0016](0016-daily-ingestion-sync-design.md)): the missing jobs close after two `ok` runs, and reopen if they come back. A stricter rule would delay real closings too. Greenhouse states its total, so there a cut-off answer fails.
+- **Workable and Recruitee built 2026-12-28** ([#18](https://github.com/AdrianPaval/jobdash/issues/18)):
+  - The four boards pass the validation script. On that day's answers they keep 11 of 26 jobs: Moneyfarm 4, Mia-Platform 3, Trustfull 2, Webranking 2.
+  - Workable lists a job once for each of its cities, with the same `shortcode`: we make it one job with every city. It says whether a job is remote, but not whether it is hybrid, so any other job has an unknown work mode. A place that the employer hides is left out.
+  - Recruitee says remote, hybrid and on site apart, and a job can be more than one: remote counts before hybrid, and hybrid before on site.
+  - Both say whose board it is, Workable once and Recruitee on every job, so another company's board fails (`wrong_company`).
 - Checked first in the ticket that needs them: WWR feeds load with the generic User-Agent ([#8](https://github.com/AdrianPaval/jobdash/issues/8)), and every P1 seed board passes the validation script ([#9](https://github.com/AdrianPaval/jobdash/issues/9); all but `facile` did, 2026-12-27).
 - `source_run` grows to roughly 100 rows a run with a full company list (about 36k a year), within the 1-year retention.

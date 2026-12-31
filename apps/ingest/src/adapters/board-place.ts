@@ -54,6 +54,24 @@ export function placesIn(text: string): Place[] {
   return isList && each.some(isInItaly) ? each : [whole];
 }
 
+/** A place that comes in fields. Without a code it goes by the country's name. */
+export function placeOf(
+  {
+    city,
+    country,
+    code,
+  }: { city?: string | null | undefined; country: string; code?: string | null | undefined },
+  isRemote: boolean,
+): Place {
+  const town = city?.trim() || null;
+  return {
+    text: [town, country].filter(Boolean).join(", "),
+    city: town,
+    countries: code ? [code] : eligibleCountriesIn(country),
+    isRemote,
+  };
+}
+
 type WhereItIs = Pick<
   NormalizedPosting,
   "workMode" | "eligibleCountries" | "locationText" | "city" | "country"

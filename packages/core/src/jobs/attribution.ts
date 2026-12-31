@@ -30,6 +30,8 @@ export const KNOWN_ATS = [
   { key: "ashby", name: "Ashby", url: "https://www.ashbyhq.com", rel: DEFAULT_REL },
   { key: "greenhouse", name: "Greenhouse", url: "https://www.greenhouse.com", rel: DEFAULT_REL },
   { key: "lever", name: "Lever", url: "https://www.lever.co", rel: DEFAULT_REL },
+  { key: "recruitee", name: "Recruitee", url: "https://recruitee.com", rel: DEFAULT_REL },
+  { key: "workable", name: "Workable", url: "https://www.workable.com", rel: DEFAULT_REL },
 ] as const;
 const byKey = new Map<string, (typeof KNOWN_SOURCES)[number]>(
   [...KNOWN_SOURCES, ...KNOWN_ATS].map((known) => [known.key, known]),

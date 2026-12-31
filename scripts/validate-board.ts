@@ -46,7 +46,7 @@ async function getJson(url: string): Promise<unknown> {
 const http: Http = { getJson, getXml: () => Promise.reject(new Error("No board is XML")) };
 
 const PROBLEMS: Record<string, string> = {
-  wrong_company: "most of its jobs don't name the company: is it another one's board?",
+  wrong_company: "it doesn't name the company, or its jobs don't: is it another one's board?",
   unexpected_answer: "the answer isn't a whole board",
   http_404: "there is no such board",
 };

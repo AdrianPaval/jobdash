@@ -4,11 +4,15 @@ import type { Adapter } from "./adapter";
 import { companyListSchema, type Company } from "./company";
 import { greenhouse } from "./greenhouse/index";
 import { lever } from "./lever/index";
+import { recruitee } from "./recruitee/index";
+import { workable } from "./workable/index";
 
 const ADAPTERS: Record<Company["ats"], (company: Company) => Adapter> = {
   ashby,
   greenhouse,
   lever,
+  recruitee,
+  workable,
 };
 
 /**

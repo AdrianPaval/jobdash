@@ -274,10 +274,12 @@ test("jobs from companies' own boards and the Italian feed are found with Italy 
     // The jobs say that this run is done. The lines may be those of another journey's run.
     await page.goto("/jobs?scope=italy");
     await expect(row).toHaveCount(1, { timeout: 1_000 });
+    // By its title: the boards' jobs can fill the first page.
+    await page.goto("/jobs?q=lanterne&scope=italy");
     await expect(italian).toHaveCount(1, { timeout: 1_000 });
     await page.goto("/admin");
     const done = page.locator("summary").filter({ hasText: runs.status.ok });
-    await expect(done).toHaveCount(4, { timeout: 1_000 });
+    await expect(done).toHaveCount(6, { timeout: 1_000 });
   }).toPass({ timeout: 30_000, intervals: [2_000] });
 
   // One line for each board, which opens to its runs.
@@ -301,6 +303,16 @@ test("jobs from companies' own boards and the Italian feed are found with Italy 
     "href",
     /^https:\/\/jobs\.ashby\.example\/velaria\//,
   );
+  await expect(
+    page.getByRole("link", { name: /^Pontile Studio · via Recruitee/ }).first(),
+  ).toHaveAttribute("href", /^https:\/\/pontile-studio\.recruitee\.example\/o\//);
+  await expect(
+    page.getByRole("link", { name: /^Altopiano · via Workable/ }).first(),
+  ).toHaveAttribute("href", /^https:\/\/apply\.workable\.example\/j\//);
+  await expectAccessible(page);
+  await expectNothingCutOff(page);
+
+  await page.goto("/jobs?q=lanterne&scope=italy");
   await expect(italian.getByRole("link", { name: /^iProgrammatori\.it/ })).toHaveAttribute(
     "href",
     /^https:\/\/iprogrammatori\.example\/lavoro\//,

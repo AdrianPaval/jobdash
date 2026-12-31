@@ -1,0 +1,156 @@
+{
+  "name": "Altopiano",
+  "description": "<p>Altopiano draws maps of the sea.</p>",
+  "jobs": [
+    {
+      "title": "Beacon Data Engineer",
+      "shortcode": "A1B2C3D401",
+      "code": "",
+      "employment_type": "Full-time",
+      "telecommuting": false,
+      "department": "Technology",
+      "url": "https://apply.workable.example/j/A1B2C3D401",
+      "shortlink": "https://apply.workable.example/j/A1B2C3D401",
+      "application_url": "https://apply.workable.example/j/A1B2C3D401/apply",
+      "published_on": "2026-06-15",
+      "created_at": "2026-06-15",
+      "country": "Italy",
+      "city": "Milan",
+      "state": "Metropolitan City of Milan",
+      "education": "",
+      "experience": "",
+      "function": "",
+      "industry": "Boats",
+      "locations": [
+        {
+          "country": "Italy",
+          "countryCode": "IT",
+          "city": "Milan",
+          "region": "Metropolitan City of Milan",
+          "hidden": false
+        }
+      ],
+      "description": "<p>Altopiano draws maps of the sea. This job is made up.</p><ul><li>Draw map 1.</li></ul>"
+    },
+    {
+      "title": "Beacon Data Engineer",
+      "shortcode": "A1B2C3D401",
+      "code": "",
+      "employment_type": "Full-time",
+      "telecommuting": false,
+      "department": "Technology",
+      "url": "https://apply.workable.example/j/A1B2C3D401",
+      "shortlink": "https://apply.workable.example/j/A1B2C3D401",
+      "application_url": "https://apply.workable.example/j/A1B2C3D401/apply",
+      "published_on": "2026-06-15",
+      "created_at": "2026-06-15",
+      "country": "Italy",
+      "city": "Cagliari",
+      "state": "Metropolitan City of Cagliari",
+      "education": "",
+      "experience": "",
+      "function": "",
+      "industry": "Boats",
+      "locations": [
+        {
+          "country": "Italy",
+          "countryCode": "IT",
+          "city": "Cagliari",
+          "region": "Metropolitan City of Cagliari",
+          "hidden": false
+        }
+      ],
+      "description": "<p>Altopiano draws maps of the sea. This job is made up.</p><ul><li>Draw map 1.</li></ul>"
+    },
+    {
+      "title": "Beacon Backend Developer",
+      "shortcode": "A1B2C3D402",
+      "code": "",
+      "employment_type": "Full-time",
+      "telecommuting": true,
+      "department": "Technology",
+      "url": "https://apply.workable.example/j/A1B2C3D402",
+      "shortlink": "https://apply.workable.example/j/A1B2C3D402",
+      "application_url": "https://apply.workable.example/j/A1B2C3D402/apply",
+      "published_on": "2026-06-14",
+      "created_at": "2026-06-14",
+      "country": "Italy",
+      "city": "Milan",
+      "state": "Metropolitan City of Milan",
+      "education": "",
+      "experience": "",
+      "function": "",
+      "industry": "Boats",
+      "locations": [
+        {
+          "country": "Italy",
+          "countryCode": "IT",
+          "city": "Milan",
+          "region": "Metropolitan City of Milan",
+          "hidden": false
+        }
+      ],
+      "description": "<p>Altopiano draws maps of the sea. This job is made up.</p><ul><li>Draw map 2.</li></ul>"
+    },
+    {
+      "title": "Beacon Product Manager",
+      "shortcode": "A1B2C3D403",
+      "code": "",
+      "employment_type": "Full-time",
+      "telecommuting": false,
+      "department": "Product",
+      "url": "https://apply.workable.example/j/A1B2C3D403",
+      "shortlink": "https://apply.workable.example/j/A1B2C3D403",
+      "application_url": "https://apply.workable.example/j/A1B2C3D403/apply",
+      "published_on": "2026-06-13",
+      "created_at": "2026-06-13",
+      "country": "Spain",
+      "city": "Madrid",
+      "state": "Community of Madrid",
+      "education": "",
+      "experience": "",
+      "function": "",
+      "industry": "Boats",
+      "locations": [
+        {
+          "country": "Spain",
+          "countryCode": "ES",
+          "city": "Madrid",
+          "region": "Community of Madrid",
+          "hidden": false
+        }
+      ],
+      "description": "<p>Altopiano draws maps of the sea. This job is made up.</p><ul><li>Draw map 3.</li></ul>"
+    },
+    {
+      "title": "Beacon Account Executive",
+      "shortcode": "A1B2C3D404",
+      "code": "",
+      "employment_type": "Full-time",
+      "telecommuting": false,
+      "department": "Sales",
+      "url": "https://apply.workable.example/j/A1B2C3D404",
+      "shortlink": "https://apply.workable.example/j/A1B2C3D404",
+      "application_url": "https://apply.workable.example/j/A1B2C3D404/apply",
+      "published_on": "2026-06-12",
+      "created_at": "2026-06-12",
+      "country": "Italy",
+      "city": "Milan",
+      "state": "Metropolitan City of Milan",
+      "education": "",
+      "experience": "",
+      "function": "",
+      "industry": "Boats",
+      "locations": [
+        {
+          "country": "Italy",
+          "countryCode": "IT",
+          "city": "Milan",
+          "region": "Metropolitan City of Milan",
+          "hidden": false
+        }
+      ],
+      "description": "<p>Altopiano draws maps of the sea. This job is made up.</p><ul><li>Draw map 4.</li></ul>"
+    }
+  ]
+}
