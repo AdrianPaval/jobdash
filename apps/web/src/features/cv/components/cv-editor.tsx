@@ -1,17 +1,29 @@
 "use client";
 
-import type { Cv, CvLimits, RoleOption, SavedCv, SkillOption } from "@jobdash/core";
+import type {
+  Cv,
+  CvLimits,
+  MarketFit as Market,
+  RoleOption,
+  SavedCv,
+  Scope,
+  SkillOption,
+} from "@jobdash/core";
 import type { CvChanges } from "@jobdash/core/schemas";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ActionResult } from "@/server/define-action";
+import { SelectField } from "@/ui/field";
 import { toJob, toSaved, type Job } from "../jobs";
+import { useMarket, type ReadMarket } from "../use-market";
 import { CvDetails, CvDetailsSheet } from "./cv-details";
 import { CvSettings, type Settings } from "./cv-settings";
 import { CvSkills } from "./cv-skills";
 import { Experience, isWaiting } from "./experience";
 import { FieldReport, type FocusedField } from "./field-report";
 import { LetterPage, type LetterWords, type PageText, type TextField } from "./letter-page";
+import { MarketFit } from "./market-fit";
+import { RoleOptions } from "./role-options";
 import { SaveStatus } from "./save-status";
 import { useAutosave } from "./use-autosave";
 
@@ -23,6 +35,10 @@ type Props = {
   /** The template's own words, in each language a CV can have. */
   words: Record<"en" | "it", LetterWords>;
   save: (changes: CvChanges) => Promise<ActionResult<SavedCv>>;
+  /** What the jobs of the target role ask for, in the scope that the user looks at. */
+  market: Market;
+  scope: Scope;
+  readMarket: ReadMarket;
   /** For a CV that was just made. */
   startWithSkills?: boolean;
   /** The page's title and what goes with it. */
@@ -44,6 +60,9 @@ export function CvEditor(props: Props) {
   /** Until the text is touched. Later, a turned tablet must not take the focus out of it. */
   const [isNew, setIsNew] = useState(startWithSkills);
   const emailErrorId = useId();
+  const { load, expectNewRole, ...market } = useMarket({
+    ...{ id: cv.id, market: props.market, scope: props.scope, read: props.readMarket },
+  });
   const { status, edit, hold, flush, saveNow } = useAutosave({
     id: cv.id,
     save,
@@ -51,6 +70,7 @@ export function CvEditor(props: Props) {
     onNewHeadline: useCallback((headline: string | null) => {
       setText((now) => ({ ...now, headline: headline ?? "" }));
     }, []),
+    onNewRole: useCallback(() => void load(), [load]),
   });
 
   const isAddress = (email: string) => {
@@ -91,6 +111,17 @@ export function CvEditor(props: Props) {
     if (!isHere.current) void flush().then(() => window.location.assign(`/cvs/${cv.id}`));
   };
 
+  const onCv = useMemo(() => new Set(skills.map(({ skillId }) => skillId)), [skills]);
+  const changeSettings = (changes: Partial<Settings>) => {
+    setSettings((now) => ({ ...now, ...changes }));
+    const { language, targetRoleId } = changes;
+    if (language !== undefined) edit({ language });
+    if (targetRoleId !== undefined) {
+      expectNewRole();
+      edit({ targetRoleId });
+    }
+  };
+
   const details = (
     <>
       <div>
@@ -99,20 +130,32 @@ export function CvEditor(props: Props) {
           settings={settings}
           roles={roles}
           limits={limits}
-          onChange={(changes) => {
-            setSettings((now) => ({ ...now, ...changes }));
-            const { language, targetRoleId } = changes;
-            if (language !== undefined) edit({ language });
-            if (targetRoleId !== undefined) edit({ targetRoleId });
-          }}
+          onChange={changeSettings}
           onName={(name) => {
             edit({ name });
           }}
         />
       </div>
-      {/* The market-fit card goes here (issue #20). */}
+      <MarketFit
+        {...market}
+        onCv={onCv}
+        onRetry={() => void load()}
+        rolePicker={
+          <SelectField
+            label={t("fit.pickRole")}
+            value={settings.targetRoleId ?? ""}
+            onChange={({ target }) => {
+              changeSettings({ targetRoleId: target.value ? Number(target.value) : null });
+            }}
+          >
+            <RoleOptions roles={roles} current={cv} />
+          </SelectField>
+        }
+      />
       <CvSkills
         skills={skills}
+        onCv={onCv}
+        market={market.market}
         options={options}
         language={settings.language}
         limits={limits}

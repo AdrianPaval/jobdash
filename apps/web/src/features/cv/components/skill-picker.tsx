@@ -19,6 +19,8 @@ type Props = {
   language: "en" | "it";
   /** The skills that are on the CV already. */
   onCv: ReadonlySet<number>;
+  /** How many of the target role's jobs ask for each skill, from 0 to 1. Null when that isn't known. */
+  asked?: ReadonlyMap<number, { share: number }> | null;
   onAdd: (skillId: number) => void;
   /** No more fit. The field stays, because the focus may be in it. */
   isFull?: boolean;
@@ -26,7 +28,8 @@ type Props = {
 };
 
 /** Finds a skill in the fixed list as you type. Adding one leaves the focus here, ready for the next. */
-export function SkillPicker({ options, language, onCv, onAdd, isFull = false, autoFocus }: Props) {
+export function SkillPicker(props: Props) {
+  const { options, language, onCv, asked, onAdd, isFull = false, autoFocus } = props;
   const t = useTranslations("cvs.picker");
   const id = useId();
   const box = useRef<HTMLInputElement>(null);
@@ -117,6 +120,7 @@ export function SkillPicker({ options, language, onCv, onAdd, isFull = false, au
       >
         {found.map((option, index) => {
           const other = option.label[otherLanguage];
+          const share = asked?.get(option.id)?.share;
           return (
             <li
               key={option.id}
@@ -131,11 +135,15 @@ export function SkillPicker({ options, language, onCv, onAdd, isFull = false, au
             >
               <b>{option.label[language]}</b>{" "}
               {other !== option.label[language] && <span className="text-mute">{other}</span>}
-              {onCv.has(option.id) && (
+              {onCv.has(option.id) ? (
                 <span className="ml-auto flex items-center gap-1 text-meta">
                   <Check aria-hidden size={14} />
                   {t("onCv")}
                 </span>
+              ) : (
+                share !== undefined && (
+                  <span className="ml-auto text-meta text-mute">{t("asked", { share })}</span>
+                )
               )}
             </li>
           );

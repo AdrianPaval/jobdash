@@ -412,7 +412,29 @@
       "onCv": "già nel CV",
       "added": "{skill}: aggiunta",
       "results": "{count, plural, =0 {Nessuna competenza} one {# competenza} other {# competenze}}",
-      "none": "Nessuna competenza “{query}”. Le competenze vengono da un elenco fisso, così possono essere confrontate con gli annunci."
+      "none": "Nessuna competenza “{query}”. Le competenze vengono da un elenco fisso, così possono essere confrontate con gli annunci.",
+      "asked": "nel {share, number, percent} degli annunci"
+    },
+    "turnsOnFit": "l’aderenza al mercato per il tuo ruolo target",
+    "fit": {
+      "title": "Aderenza al mercato",
+      "noRole": "Scegli un ruolo target per vedere quanto il tuo CV aderisce al mercato.",
+      "pickRole": "Scegli un ruolo target",
+      "noDay": "I dati si calcolano ogni mattina. Torna domani.",
+      "failed": "Non è stato possibile leggere l’aderenza al mercato.",
+      "retry": "Riprova",
+      "sample": "{role} · {jobs, number} annunci negli ultimi 90 giorni, {where}",
+      "sampleSince": "{role} · {jobs, number} annunci dal {day}, {where}",
+      "covered": "In questo CV",
+      "shares": "La % indica quanti di questi annunci chiedono la competenza. Quelle generiche, come l’inglese o il lavoro di squadra, contano meno.",
+      "all": "{list}: mostra tutte le {count, number}",
+      "fewer": "{list}: mostra meno",
+      "thin": "Sono troppo pochi per un dato affidabile: ne servono almeno {minimum, number}. Prova altri annunci o un ruolo simile.",
+      "askedIn": "Richiesta nel",
+      "percent": "{share, number, percent}",
+      "top": "top 30",
+      "rare": "Non è tra le 50 competenze più richieste",
+      "line": "Aderenza al mercato <b>{share, number, percent}</b> · {where}"
     }
   },
   "account": {

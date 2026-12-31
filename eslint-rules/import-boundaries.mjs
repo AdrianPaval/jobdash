@@ -42,8 +42,8 @@ const REFUSED = {
 const REFUSED_EVERYWHERE = [
   [/^@jobdash\/(web|ingest)(\/|$)/, "Nothing imports an app."],
   [
-    /^@jobdash\/core\/(?!(schemas|testing)$)/,
-    "Import from @jobdash/core or @jobdash/core/schemas, never from inside the package.",
+    /^@jobdash\/core\/(?!(fit|schemas|testing)$)/,
+    "Import from @jobdash/core, its schemas or its fit, never from inside the package.",
   ],
   [
     /^@jobdash\/db(?!\/(client|seed|schema\/[\w-]+)$)/,
@@ -78,8 +78,13 @@ export const importBoundaries = {
           ? undefined
           : "Import another workspace by its @jobdash name, not by path.";
       }
-      if (isClient && !isType && !isTest(file) && /^@jobdash\/(?!core\/schemas$)/.test(specifier))
-        return "Client code imports only @jobdash/core/schemas and types.";
+      if (
+        isClient &&
+        !isType &&
+        !isTest(file) &&
+        /^@jobdash\/(?!core\/(fit|schemas)$)/.test(specifier)
+      )
+        return "Client code imports only @jobdash/core/schemas, @jobdash/core/fit and types.";
       if (specifier === "@jobdash/core/testing" && !isTest(file)) return ONLY_TESTS;
       const tables = /^@jobdash\/db\/schema\/([\w-]+)$/.exec(specifier)?.[1];
       if (workspace === "packages/core" && tables && moduleOf(file) !== "testing") {

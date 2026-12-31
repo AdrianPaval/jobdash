@@ -1,12 +1,20 @@
-import type { CvSummary } from "@jobdash/core";
+import type { CvSummary, MarketFit, Scope } from "@jobdash/core";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
+import { scopeName } from "@/features/jobs/address";
 import { formatTime } from "@/i18n/format-date";
 import { CvTags } from "./cv-tags";
 import { DeleteCv } from "./delete-cv";
 import { MakeActive } from "./make-active";
 
-export function CvList({ cvs }: { cvs: CvSummary[] }) {
+type Props = {
+  cvs: CvSummary[];
+  /** By the CV's id. A CV that has no figure isn't there, or says why. */
+  fits: ReadonlyMap<string, MarketFit>;
+  scope: Scope;
+};
+
+export function CvList({ cvs, fits, scope }: Props) {
   const t = useTranslations("cvs");
   const locale = useLocale();
   return (
@@ -33,6 +41,7 @@ export function CvList({ cvs }: { cvs: CvSummary[] }) {
                 t("lastEdited", { when: formatTime(updatedAt, locale) }),
               ].join(" · ")}
             </p>
+            <FitLine market={fits.get(id)} scope={scope} />
           </div>
           <div className="flex items-center gap-1.5">
             {!isActive && <MakeActive id={id} name={name} done={t("nowActive", { name })} />}
@@ -41,5 +50,21 @@ export function CvList({ cvs }: { cvs: CvSummary[] }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Only a figure: the CV's own page says why there is none. */
+function FitLine({ market, scope }: { market: MarketFit | undefined; scope: Scope }) {
+  const t = useTranslations("cvs.fit");
+  const insights = useTranslations("insights");
+  if (market?.status !== "ok") return null;
+  return (
+    <p className="mt-0.5 text-meta">
+      {t.rich("line", {
+        share: market.fit.percent / 100,
+        where: insights(`where.${scopeName(scope)}`),
+        b: (chunks) => <b className="font-semibold">{chunks}</b>,
+      })}
+    </p>
   );
 }

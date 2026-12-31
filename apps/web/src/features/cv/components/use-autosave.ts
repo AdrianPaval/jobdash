@@ -11,10 +11,13 @@ type Options = {
   leaveQuestion: string;
   /** Has to stay the same function. */
   onNewHeadline: (headline: string | null) => void;
+  /** Has to stay the same function. */
+  onNewRole: () => void;
 };
 
 /** Saves a CV while it is edited, and keeps the user from leaving before that is done. */
-export function useAutosave({ id, save, leaveQuestion, onNewHeadline }: Options) {
+export function useAutosave(options: Options) {
+  const { id, save, leaveQuestion, onNewHeadline, onNewRole } = options;
   const router = useRouter();
   const [status, setStatus] = useState<SaveStatus>({ is: "idle" });
   const [autosave] = useState(() =>
@@ -23,8 +26,9 @@ export function useAutosave({ id, save, leaveQuestion, onNewHeadline }: Options)
       save,
       onStatus: setStatus,
       // The header and the shell show these.
-      onSaved: ({ name, language }, newHeadline) => {
+      onSaved: ({ name, language, targetRoleId }, newHeadline) => {
         if (newHeadline !== undefined) onNewHeadline(newHeadline);
+        if (targetRoleId !== undefined) onNewRole();
         if (name !== undefined || language !== undefined) router.refresh();
       },
     }),

@@ -7,7 +7,7 @@ import { notFound } from "next/navigation";
 import { NextIntlClientProvider } from "next-intl";
 import { getMessages, getTranslations } from "next-intl/server";
 import { cache } from "react";
-import { saveCv } from "@/features/cv/actions";
+import { readMarketFit, saveCv } from "@/features/cv/actions";
 import { CvEditor } from "@/features/cv/components/cv-editor";
 import { CvTags } from "@/features/cv/components/cv-tags";
 import { MakeActive } from "@/features/cv/components/make-active";
@@ -39,17 +39,27 @@ export default async function CvPage({ params, searchParams }: PageProps<"/cvs/[
   await requireSignedIn();
   const actor = await getActor();
   if (!actor) notFound();
-  const [cv, options, t, { cvs: texts, errors }, { start }] = await Promise.all([
-    getCv((await params).id),
-    getCore().as(actor).skills.options(),
-    getTranslations("cvs"),
-    getMessages(),
-    searchParams,
-  ]);
-  if (!cv || !options.ok) notFound();
+  const core = getCore().as(actor);
+  const cvId = (await params).id;
+  const readMarket = async () => {
+    const saved = await core.account.scope();
+    if (!saved.ok) return null;
+    const found = await core.scoring.marketFit({ cvId, scope: saved.value });
+    return found.ok ? { market: found.value, scope: saved.value } : null;
+  };
+  const [cv, options, market, t, { cvs: texts, errors, insights, jobs }, { start }] =
+    await Promise.all([
+      getCv(cvId),
+      core.skills.options(),
+      readMarket(),
+      getTranslations("cvs"),
+      getMessages(),
+      searchParams,
+    ]);
+  if (!cv || !options.ok || !market) notFound();
   const { id, name, language, isActive } = cv;
   return (
-    <NextIntlClientProvider messages={{ cvs: texts, errors }}>
+    <NextIntlClientProvider messages={{ cvs: texts, errors, insights, jobs }}>
       <div className={`${sourceSerif.variable} contents`}>
         <CvEditor
           key={id}
@@ -59,6 +69,8 @@ export default async function CvPage({ params, searchParams }: PageProps<"/cvs/[
           limits={CV_LIMITS}
           words={WORDS}
           save={saveCv}
+          {...market}
+          readMarket={readMarketFit}
           startWithSkills={start === "skills"}
         >
           <Link

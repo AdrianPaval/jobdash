@@ -22,7 +22,7 @@ const useIsTablet = () =>
     () => false, // CSS hides them on a tablet until the browser takes over
   );
 
-/** What isn't written on the page: settings, skills and later the market fit. */
+/** What isn't written on the page: settings, market fit and skills. */
 export function CvDetails({ children }: { children: ReactNode }) {
   const t = useTranslations("cvs");
   if (useIsTablet()) return null;
