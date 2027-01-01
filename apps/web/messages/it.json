@@ -228,7 +228,18 @@
     },
     "noneTitle": "Ancora nessun dato",
     "none": "I dati si calcolano ogni mattina, dopo l’arrivo dei nuovi annunci. Torna domani.",
-    "number": "{value, number}"
+    "number": "{value, number}",
+    "covers": "Il tuo CV copre il <b>{share, number, percent}</b> di ciò che chiedono.",
+    "noTarget": "Aggiungi un CV con un ruolo target per vedere quanto copri.",
+    "fit": "Aderenza al mercato",
+    "fitCovers": "copre {covered, number} delle {of, number} competenze più richieste",
+    "gaps": "Mancano in questo CV",
+    "gap": "{skill} · {share, number, percent}",
+    "moreGaps": "+{count, number}",
+    "openCv": "Apri {cv}",
+    "held": "nel tuo CV",
+    "missing": "mancante",
+    "countedAbove": "L’aderenza al mercato conta le competenze sopra questa riga"
   },
   "applyNext": {
     "emptyTitle": "Ancora nessun annuncio salvato",

@@ -10,7 +10,7 @@ import { addressOf, type Market } from "../address";
 type Props = {
   /** What the page shows. */
   market: Market & { roleId: number };
-  data: Pick<MarketInsights, "roles" | "allJobs" | "targetRoleId">;
+  data: Pick<MarketInsights, "roles" | "allJobs" | "cv">;
 };
 
 /** The role and the two toggles. They are in the address, and everything below follows them. */
@@ -41,7 +41,7 @@ export function InsightsToolbar({ market, data }: Props) {
 
   const nameOf = (id: number, label: string, jobs: number) => {
     const name = t("option", { role: label, jobs });
-    return id === data.targetRoleId ? `${name} · ${t("target")}` : name;
+    return id === data.cv?.targetRoleId ? `${name} · ${t("target")}` : name;
   };
   return (
     <div className="mb-3 flex flex-wrap gap-2.5">

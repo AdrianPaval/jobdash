@@ -133,15 +133,15 @@ test("it opens on the active CV's target role, and on all roles without one", as
   const actor = await makeActor(world);
   const { cv, insights } = world.core.as(actor);
   expect(await insights.market({ scope: REMOTE_ITALY })).toMatchObject({
-    value: { role: null, targetRoleId: null, allJobs: 30, pool: { n: 30 } },
+    value: { role: null, cv: null, allJobs: 30, pool: { n: 30 } },
   });
   await cv.update({ id: await makeCv(world, actor), targetRoleId: target });
   const later = world.core.as(actor).insights;
   expect(await later.market({ scope: REMOTE_ITALY })).toMatchObject({
-    value: { role: { id: target }, targetRoleId: target },
+    value: { role: { id: target }, cv: { targetRoleId: target } },
   });
   expect(await later.market({ roleId: 0, scope: REMOTE_ITALY })).toMatchObject({
-    value: { role: null, targetRoleId: target },
+    value: { role: null, cv: { targetRoleId: target } },
   });
   expect(await later.market({ roleId: 987654, scope: REMOTE_ITALY })).toMatchObject({
     value: { role: null },

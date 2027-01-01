@@ -350,7 +350,7 @@ Breakpoints:
 
 Layout "A · Brief", picked by the owner on 2026-12-23. It runs as one reading column in the main area, and it has no detail plane.
 
-Ticket 2.2 built points 1 to 4 and 6 (2026-12-31). The rest arrives with its own ticket: the coverage sentence, the ✓/✗ chips and the market-fit card with 2.3, the trends with 2.4, salary with 2.5, and Top roles, the other panels and the footer with 2.6. Until then nothing holds their place.
+Tickets 2.2 and 2.3 built points 1 to 6 (2026-12-31). The rest arrives with its own ticket: the trends with 2.4, salary with 2.5, and Top roles, the other panels and the footer with 2.6. Until then nothing holds their place.
 
 1. **Page title.**
 2. **Toolbar row**, the only filter row. Every panel below follows it.
@@ -667,6 +667,8 @@ A semantic `<table>`, flat on its panel. Its columns are:
 - ✓ ok: on your CV;
 - ✗ gap: missing, within the top 30 that market-fit counts;
 - dashed opt: missing, ranks 31–50.
+
+Until issue #13 a gap has the dashed grey chip too, as on Search: vermilion is for a missing *required* skill. The market-fit card's gaps are the same chips, each with its share, "Docker · 48%" (2026-12-31).
 
 After rank 30, a full-width Hover Wash row reads "Market fit counts the skills above this line". For any other role, names are plain 600 text.
 

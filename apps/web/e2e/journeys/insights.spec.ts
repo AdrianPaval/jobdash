@@ -40,6 +40,8 @@ test("the role and the toggles change the page, and Search has the same toggles"
   await expect(page).toHaveURL("/insights?scope=remote-italy");
   await expect(headline(insights.allRoles, "remote-italy")).toBeVisible();
   await expect(page.getByText(insights.requiredUnknown)).toBeVisible();
+  await expect(page.getByRole("link", { name: insights.noTarget })).toHaveAttribute("href", "/cvs");
+  await expect(page.getByRole("region", { name: insights.fit })).toHaveCount(0);
 
   const option = role.getByRole("option", { name: frontend });
   await role.selectOption((await option.getAttribute("value")) ?? "");
@@ -115,7 +117,9 @@ test("it opens on the role of the active CV, shows 10 skills on a phone, and wai
     signedInAt: new Date(),
   } as const;
   const { cv } = world.core.as(member);
-  const id = await makeCv({ ...world, ids: { new: () => crypto.randomUUID() } }, member);
+  const id = await makeCv({ ...world, ids: { new: () => crypto.randomUUID() } }, member, {
+    skills: ["react", "typescript", "git"],
+  });
   expect(await cv.update({ id, targetRoleId: target })).toMatchObject({ ok: true });
 
   await page.setViewportSize({ width: 390, height: 800 });
@@ -123,8 +127,25 @@ test("it opens on the role of the active CV, shows 10 skills on a phone, and wai
   await page.getByRole("link", { name: shell.insights }).click();
   await expect(role).toHaveValue(String(target));
   await expect(role.getByRole("option", { selected: true })).toContainText(insights.target);
-  await expect(table.getByRole("rowheader").filter({ visible: true })).toHaveCount(10);
+  const names = table.getByRole("rowheader").filter({ visible: true });
+  await expect(names).toHaveCount(10);
   await expectAccessible(page);
+
+  // The CV's own role: the figure, the gaps and what each skill is to the CV.
+  const card = page.getByRole("region", { name: insights.fit });
+  const figure = (await card.getByText(/^\d+\s?%$/).textContent()) ?? "";
+  await expect(page.getByText(insights.covers.split("<b>")[0] ?? "")).toContainText(figure);
+  await expect(card.getByRole("listitem")).toHaveCount(7);
+  await page.getByRole("button", { name: /\d\d$/ }).press("Enter");
+  await expect(names.filter({ hasText: "TypeScript" })).toContainText(insights.held);
+  await expect(names.filter({ hasText: "JavaScript" })).toContainText(insights.missing);
+  await expectNothingCutOff(page);
+  await expectBigTargets(page.getByRole("main"));
+  await role.selectOption("0");
+  await expect(card).toHaveCount(0);
+  await expect(names.first()).not.toContainText(insights.missing);
+  await page.goBack();
+  await expect(card).toBeVisible();
 
   await app.DB.exec("UPDATE market_day SET completed_at = NULL");
   await page.reload();

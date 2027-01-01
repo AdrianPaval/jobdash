@@ -36,6 +36,8 @@ export type { Label } from "./labels";
 export { fail, ok, type Result } from "./result";
 export { DEMO_PERSONA } from "./sandbox/persona";
 export type { SandboxStatus } from "./sandbox/index";
+export type { Fit } from "./scoring/fit";
+export type { MarketFit } from "./scoring/market-fit";
 export type { RoleOption, SkillOption } from "./skills/index";
 export type { SourceList, SourceState } from "./sources/index";
 export type { ManagedSource, ManagedSources } from "./sources/manage";
