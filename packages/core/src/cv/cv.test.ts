@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { cv } from "@jobdash/db/schema/cv";
 import { eq } from "drizzle-orm";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import type { Role } from "../access/index";
 import {
   makeActor,
@@ -12,7 +12,8 @@ import {
   testCore,
   type TestCore,
 } from "../testing/index";
-import { cvCompleteness, parseCvContent } from "./content";
+import { cvCompleteness } from "./completeness";
+import { parseCvContent } from "./content";
 import { cvChangesSchema } from "./schemas";
 
 const NOT_FOUND = { ok: false, error: { code: "not_found" } };
@@ -44,7 +45,7 @@ async function contentOf({ db }: TestCore, id: string) {
   const [row] = await db.select().from(cv).where(eq(cv.id, id));
   if (!row) throw new Error("No such CV");
   const parsed = parseCvContent(row.content, row.contentSchemaVersion);
-  if (!parsed.ok) throw new Error(parsed.issue.message);
+  if (!parsed.ok) throw new Error(parsed.issue.reason);
   return parsed.content;
 }
 const headlineOf = async (world: TestCore, id: string) =>
@@ -140,6 +141,23 @@ test("a CV whose content doesn't fit can still change its skills and settings, a
   expect(await get(id)).toMatchObject({ language: "it", skills: [{ skillId: react }] });
   const [row] = await world.db.select().from(cv).where(eq(cv.id, id));
   expect(row?.content).toBe("{oops");
+});
+
+test("a CV that can't be read comes with all that is stored, and we are told without its text", async () => {
+  const log = vi.spyOn(console, "error").mockReturnValue();
+  const { world, actor, cvs, get } = await signedIn();
+  const [id, whole] = [await makeCv(world, actor), await makeCv(world, actor)];
+  const content = { ...(await contentOf(world, id)), summary: "x".repeat(1201) };
+  const stored = JSON.stringify(content);
+  await world.db.update(cv).set({ content: stored }).where(eq(cv.id, id));
+  expect(await cvs.listDamaged()).toEqual({ ok: true, value: [id] });
+  expect(await get(id)).toMatchObject({
+    content: null,
+    damaged: { stored, path: ["summary"], reason: "tooLong", max: 1200 },
+  });
+  expect(log.mock.calls).toEqual([["The content of a CV doesn't fit: summary (tooLong)"]]);
+  expect(await get(whole)).not.toHaveProperty("damaged");
+  log.mockRestore();
 });
 
 test("what is typed on the page is saved field by field, trimmed, and leaves the rest alone", async () => {

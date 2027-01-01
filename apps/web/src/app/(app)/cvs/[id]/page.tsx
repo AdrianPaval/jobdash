@@ -10,6 +10,8 @@ import { cache } from "react";
 import { readMarketFit, saveCv } from "@/features/cv/actions";
 import { CvEditor } from "@/features/cv/components/cv-editor";
 import { CvTags } from "@/features/cv/components/cv-tags";
+import { DamagedCv } from "@/features/cv/components/damaged-cv";
+import { DeleteCv } from "@/features/cv/components/delete-cv";
 import { MakeActive } from "@/features/cv/components/make-active";
 import { PageHeader } from "@/features/shell/components/page-header";
 import { requireSignedIn } from "@/server/auth/get-auth";
@@ -57,7 +59,7 @@ export default async function CvPage({ params, searchParams }: PageProps<"/cvs/[
       searchParams,
     ]);
   if (!cv || !options.ok || !market) notFound();
-  const { id, name, language, isActive } = cv;
+  const { id, name, language, isActive, damaged } = cv;
   return (
     <NextIntlClientProvider messages={{ cvs: texts, errors, insights, jobs }}>
       <div className={`${sourceSerif.variable} contents`}>
@@ -72,6 +74,15 @@ export default async function CvPage({ params, searchParams }: PageProps<"/cvs/[
           {...market}
           readMarket={readMarketFit}
           startWithSkills={start === "skills"}
+          repair={
+            damaged && (
+              <DamagedCv
+                {...{ name, language, damaged }}
+                skills={options.value.skills}
+                remove={<DeleteCv id={id} name={name} isOnItsPage />}
+              />
+            )
+          }
         >
           <Link
             href="/cvs"
@@ -82,7 +93,7 @@ export default async function CvPage({ params, searchParams }: PageProps<"/cvs/[
           </Link>
           <PageHeader title={name} />
           <div className="mb-1 flex min-h-8 flex-wrap items-center gap-2">
-            <CvTags language={language} isActive={isActive} />
+            <CvTags language={language} isActive={isActive} isDamaged={damaged !== undefined} />
             {!isActive && <MakeActive id={id} name={name} done={t("nowActive", { name })} />}
           </div>
         </CvEditor>

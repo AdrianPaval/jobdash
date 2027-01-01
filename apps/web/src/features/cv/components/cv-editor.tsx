@@ -10,8 +10,10 @@ import type {
   SkillOption,
 } from "@jobdash/core";
 import type { CvChanges, CvText } from "@jobdash/core/schemas";
+import { ArrowDown, CircleAlert } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import type { ActionResult } from "@/server/define-action";
 import { SelectField } from "@/ui/field";
 import {
@@ -25,8 +27,9 @@ import {
   type Entries as AllEntries,
   type Link,
 } from "../entries";
+import { findChecks, type Check } from "../checks";
 import { useMarket, type ReadMarket } from "../use-market";
-import { CvDetails, CvDetailsSheet } from "./cv-details";
+import { CV_DETAILS, CvDetails, CvDetailsSheet } from "./cv-details";
 import { CvSettings, type Settings } from "./cv-settings";
 import { CvSkills } from "./cv-skills";
 import { Entries } from "./entries";
@@ -34,6 +37,7 @@ import { FieldReport, type FocusedField } from "./field-report";
 import { LetterPage, type LetterWords, type PageText, type TextField } from "./letter-page";
 import { Links } from "./links";
 import { MarketFit } from "./market-fit";
+import { ReadingPage } from "./reading-page";
 import { RoleOptions } from "./role-options";
 import { SaveStatus } from "./save-status";
 import { useAutosave } from "./use-autosave";
@@ -52,6 +56,8 @@ type Props = {
   readMarket: ReadMarket;
   /** For a CV that was just made. */
   startWithSkills?: boolean;
+  /** In place of the page, when the CV can't be read. */
+  repair?: ReactNode;
   /** The page's title and what goes with it. */
   children?: ReactNode;
 };
@@ -72,6 +78,9 @@ export function CvEditor(props: Props) {
   const [lists, setLists] = useState(() => listsOf(cv));
   /** The entry that is worked on, or the links. */
   const [selected, setSelected] = useState<string | null>(null);
+  /** The ID of the field that has the focus. */
+  const [focusedId, setFocusedId] = useState("");
+  const lastChecked = useRef("");
   const [isTyping, setIsTyping] = useState(false);
   const [isEmailWrong, setIsEmailWrong] = useState(false);
   const [isSheetOpen, setIsSheetOpen] = useState(startWithSkills);
@@ -91,6 +100,8 @@ export function CvEditor(props: Props) {
     onNewRole: useCallback(() => void load(), [load]),
   });
 
+  const describe = (one: Check) =>
+    one.section === "basics" ? t(`check.${one.part}`) : t(`check.${one.section}.${one.part}`);
   const isAddress = (email: string) => {
     const trimmed = email.trim();
     return trimmed === "" || new RegExp(limits.email).test(trimmed);
@@ -191,12 +202,35 @@ export function CvEditor(props: Props) {
       />
     </>
   );
+  const checks = cv.content ? findChecks(text, lists) : [];
+  const check = checks.find(({ fieldId }) => fieldId === focusedId);
+  /** Goes to the one after the last it went to, and round again. */
+  const showNextCheck = () => {
+    const last = checks.findIndex(({ fieldId }) => fieldId === lastChecked.current);
+    const next = checks[(last + 1) % checks.length];
+    if (!next) return;
+    lastChecked.current = next.fieldId;
+    // A date is in its entry's tray, which has to open first.
+    if (next.section !== "basics") {
+      const key = `${next.section}-${next.entry}`;
+      flushSync(() => {
+        setSelected(key);
+      });
+    }
+    const field = document.getElementById(next.fieldId);
+    field?.focus({ preventScroll: true });
+    field?.scrollIntoView({ block: "center" });
+  };
   const { label, length, max } = focused ?? { label: "", length: 0, max: Infinity };
   const counter = length >= max * 0.8 && t("counter", { count: length, max });
 
   return (
     <div
+      onFocus={({ target }) => {
+        setFocusedId(target.id);
+      }}
       onBlur={({ currentTarget, relatedTarget }) => {
+        setFocusedId("");
         if (!currentTarget.contains(relatedTarget)) saveNow();
       }}
       className="lg:-mr-[calc(24px+env(safe-area-inset-right))] lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-6 xl:grid-cols-[minmax(0,1fr)_400px]"
@@ -206,8 +240,19 @@ export function CvEditor(props: Props) {
         {/* High enough for two lines, so that the page under it stays where it is. */}
         <div className="top-0 z-10 flex max-w-[780px] flex-wrap items-center gap-x-4 bg-ground py-1.5 md:sticky md:min-h-14">
           <SaveStatus status={status} />
+          {checks.length > 0 && (
+            <button
+              type="button"
+              onClick={showNextCheck}
+              className="inline-flex min-h-8 items-center gap-1.5 rounded-control px-1.5 text-meta font-semibold hover:bg-hover handheld:hidden"
+            >
+              <CircleAlert aria-hidden size={16} className="text-mute" />
+              {t("check.count", { count: checks.length })}
+            </button>
+          )}
           <div className="min-w-0 flex-1 text-meta">
-            {focused && (
+            {/* What is missing names the field already, and the bar holds two lines. */}
+            {focused && !check && (
               <p className="handheld:hidden">
                 {label}
                 {counter && length < max && <span className="text-mute"> · {counter}</span>}
@@ -216,6 +261,9 @@ export function CvEditor(props: Props) {
             {/* The keys stop working at the limit, without a sound. */}
             <p role="status" className="font-bold empty:hidden handheld:hidden">
               {length >= max && counter}
+            </p>
+            <p role="status" className="font-semibold empty:hidden handheld:hidden">
+              {check && describe(check)}
             </p>
             <p id={emailErrorId} role="status" className="font-semibold empty:hidden">
               {isEmailWrong && t("emailWrong")}
@@ -230,7 +278,24 @@ export function CvEditor(props: Props) {
         </div>
         {cv.content ? (
           <>
-            <p className="hidden text-meta text-mute handheld:block">{t("phoneNote")}</p>
+            <div className="hidden handheld:block">
+              <p className="text-meta text-mute">{t("phoneNote")}</p>
+              <a
+                href={`#${CV_DETAILS}`}
+                className="mb-1.5 inline-flex min-h-10 items-center gap-1.5 font-semibold underline underline-offset-2"
+              >
+                <ArrowDown aria-hidden size={16} />
+                {t("toDetails")}
+              </a>
+              <ReadingPage
+                text={text}
+                lists={lists}
+                skills={skills}
+                language={settings.language}
+                words={words[settings.language]}
+                hasPrivacyLine={settings.privacyConsent === true}
+              />
+            </div>
             <div className="handheld:hidden">
               <FieldReport value={onFocus}>
                 <LetterPage
@@ -283,7 +348,7 @@ export function CvEditor(props: Props) {
             </div>
           </>
         ) : (
-          <p className="max-w-[780px]">{t("unreadable")}</p>
+          props.repair
         )}
       </div>
       <CvDetails>{details}</CvDetails>

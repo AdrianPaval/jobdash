@@ -527,7 +527,7 @@ test("only one tray is open, and each list is saved on its own", async () => {
 test("the consent line prints in the CV's language, and can be switched off", async () => {
   const content = CV.content && { ...CV.content, privacyConsent: true };
   await renderEditor({ ...CV, language: "it", content });
-  const line = page.getByText(it.cvs.letterWords.privacy);
+  const line = page.getByRole("group", { name: t.page }).getByText(it.cvs.letterWords.privacy);
   await expect.element(line).toBeVisible();
   await openSettings();
   await page.getByRole("checkbox", { name: t.privacy }).click();
@@ -568,10 +568,93 @@ test("what the template prints follows the CV's language, and the skills beside 
   await expect.element(paper.getByText("Accessibilità", { exact: true })).toBeVisible();
 });
 
+test("the things to check are counted, and each press goes to the next one", async () => {
+  const job = {
+    ...{ id: "job-01", role: null, organisation: "Fiordo (demo)", location: null },
+    ...{ start: null, end: null, description: null, highlights: [], skillIds: [] },
+  };
+  const content = CV.content && { ...CV.content, experience: [job] };
+  await renderEditor({ ...CV, content });
+  const count = (number: number) =>
+    page.getByRole("button", { name: `${number} thing${number === 1 ? "" : "s"} to check` });
+  const said = (text: string) => page.getByRole("status").getByText(text, { exact: true });
+  const press = async (number: number) => {
+    (count(number).element() as HTMLElement).focus();
+    await userEvent.keyboard("{Enter}");
+  };
+  await press(3);
+  await expect.element(field("email")).toHaveFocus();
+  await expect.element(said(t.check.contact)).toBeVisible();
+  await press(3);
+  const role = page.getByRole("textbox", { name: t.section.experience.title });
+  await expect.element(role).toHaveFocus();
+  await expect.element(said(t.check.experience.title)).toBeVisible();
+  await press(3);
+  const start = page.getByRole("textbox", { name: t.entry.start });
+  await expect.element(start, { message: "its tray opens first" }).toHaveFocus();
+  await userEvent.keyboard("2021");
+  await expect.element(count(2)).toBeVisible();
+  await press(2);
+  await expect.element(field("email"), { message: "and round again" }).toHaveFocus();
+  await userEvent.keyboard("x");
+  await expect.element(said(t.check.contact)).not.toBeInTheDocument();
+  await press(1);
+  await userEvent.keyboard("Developer");
+  await expect.element(page.getByText(/to check$/)).not.toBeInTheDocument();
+  await expect
+    .poll(outcome, { message: "what is missing stops no save" })
+    .toMatchObject({ text: { experience: [{ role: "Developer", start: "2021" }] } });
+});
+
+test("the page to read has what the CV says, without fields and without what is empty", async () => {
+  const job = {
+    ...{ id: "job-01", role: "Developer", organisation: "Fiordo (demo)", location: "Genova" },
+    ...{ start: "2021-04", end: null, description: "Boats.\nApps.", highlights: ["Shipped"] },
+    skillIds: [],
+  };
+  const link = { id: "link-01", label: null, url: "https://www.alex.example/" };
+  const content = CV.content && {
+    ...CV.content,
+    basics: { ...CV.content.basics, links: [link] },
+    experience: [job, { ...job, id: "job-02", role: null, organisation: null }].map((one, index) =>
+      index === 0
+        ? one
+        : { ...one, location: null, start: null, description: null, highlights: [] },
+    ),
+  };
+  await renderEditor({ ...CV, language: "it", content });
+  const reading = page.getByRole("group", { name: t.reading });
+  await expect
+    .element(reading.getByRole("heading", { name: it.cvs.letterWords.experience }))
+    .toBeVisible();
+  await expect.element(reading.getByText("apr 2021 – in corso · Genova")).toBeVisible();
+  await expect
+    .element(reading.getByRole("link", { name: "alex.example" }))
+    .toHaveAttribute("href", "https://www.alex.example/");
+  await expect.element(reading.getByRole("listitem").getByText("Shipped")).toBeVisible();
+  await expect
+    .element(reading.getByRole("heading", { name: it.cvs.letterWords.projects }))
+    .not.toBeInTheDocument();
+  expect(reading.element().querySelectorAll("textarea, input, button")).toHaveLength(0);
+  expect(reading.element().textContent, "the empty job isn't there").not.toContain("…");
+
+  await field("summary").fill("Costruisco barche.");
+  await expect.element(reading.getByText("Costruisco barche.")).toBeVisible();
+});
+
+test("a CV with nothing in it says so on the page to read", async () => {
+  const content = CV.content && {
+    ...CV.content,
+    basics: { ...CV.content.basics, fullName: null, headline: null },
+  };
+  await renderEditor({ ...CV, skills: [], content });
+  await expect.element(page.getByText(t.readingEmpty)).toBeVisible();
+});
+
 test("a CV that can't be read keeps its skills to edit, and offers no text", async () => {
   await renderEditor({ ...CV, content: null });
-  await expect.element(page.getByText(t.unreadable)).toBeVisible();
   await expect.element(field("fullName")).not.toBeInTheDocument();
+  await expect.element(page.getByText(/to check$/)).not.toBeInTheDocument();
   await openSettings();
   await expect.element(page.getByRole("checkbox", { name: t.privacy })).not.toBeInTheDocument();
   await years("React").fill("5");

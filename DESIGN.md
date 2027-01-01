@@ -408,7 +408,7 @@ Breakpoints:
 - **≥1024px:** the plane is a static aside.
 - **768–1023px:** the plane becomes the slide-over sheet, opened from the bar's "CV details" button (`aria-expanded`) and closed with ×, the scrim or Escape. Focus returns to the button.
 - **<768px · read-mostly:** the page can't be edited; CV settings and skills can (amended 2026-12-25).
-  - **Order:** the header and the translate notice; one Meta line ("On a phone you can edit your skills and settings, check and export. To edit the text, use a tablet or computer."); Export PDF (Ink), Make active and Duplicate; the page scaled to the column width; the market-fit card; CV settings; the skill picker and skill rows.
+  - **Order:** the header and the translate notice; one Meta line ("On a phone you can edit your skills and settings, check and export. To edit the text, use a tablet or computer."); Export PDF (Ink), Make active and Duplicate; the page to read; the market-fit card; CV settings; the skill picker and skill rows.
   - **AI:** no AI entry point, except CV import, which works in full.
   - **Export:** opens the proof sheet full-screen.
   - **CVs list:** rows keep all their actions; the thumbnail is 64px and the actions wrap under the row.
@@ -435,7 +435,8 @@ Breakpoints:
   - **Lists:** "Missing from this CV" and "On this CV", in order of demand, each chip with its share. Six show, and a text button shows the rest.
   - **Too few jobs:** no figure. The "n = 9, too few to show" mark, the reason, a button for each scope that has enough jobs, and the role picker.
   - **CVs list:** "Market fit 42% · remote and open to Italy" for a CV with a figure, and nothing for the others.
-- **In P3** the page editor takes the main column, and settings and skills move into the plane. Built with issue #24 (2026-12-31): from then on this column is what a phone shows, with one Meta line, "On a phone you can edit your skills and settings. To edit the text, use a tablet or computer.", until issue #25 adds the read-only page. CV settings are folded there too.
+- **In P3** the page editor takes the main column, and settings and skills move into the plane. Built with issue #24 (2026-12-31): from then on this column is what a phone shows, with one Meta line, "On a phone you can edit your skills and settings. To edit the text, use a tablet or computer.". CV settings are folded there too.
+- **The page on a phone** (issue #25, 2027-01-01): to read, as wide as the screen, not the printed sheet made smaller, whose text would be 6px. The Letter template's words, order and serif headings on a white 8px sheet; the name 26px, text 16px, dates and places 14px. Empty fields and sections are absent, and web addresses are links. The Meta line above it: "On a phone you can read your CV, and change its settings and skills. To edit the text, use a tablet or computer.", then the link "Go to settings and skills", because they come after the whole CV.
 
 **View sent CV** ("V2 · Full page"): its own page, reached from an application.
 - **Header:** "← Back to the application", the title "Sent CV" with a dashed "Read-only" tag, and a Meta line naming the job, the company and "Sent on 20 December 2026". The page is reached from the CV sent card.
@@ -738,7 +739,7 @@ Non-printing controls under the selected entry, on the airmail ground with a Rul
 - **Half an email address:** the server would refuse it, and with it everything saved beside it. So it waits, the rest is saved, the field gets a dashed ink outline and the bar says "The email address isn't complete, so it isn't saved yet." once the field is left. It counts as unsaved when the page is left (2026-12-31).
 - **The bar keeps its height** when a message comes or goes, so that the page doesn't move under the mouse. It holds two lines (2026-12-31).
 - **Field status line:** in the bar, for the focused field: its label, then the counter from 80% of its Zod limit ("1,140 of 1,200"; weight 700 at the limit), then its warning.
-- **Things to check:** "N things to check" is a ghost button that moves focus to the next warning field, selecting its entry if needed. Warnings never block saving or export.
+- **Things to check:** "N things to check" is a ghost button that moves focus to the next warning field, selecting its entry if needed, and after the last one to the first. Warnings never block saving or export. The warning takes the place of the field's label in the bar ("Add a start date."), so the bar keeps to two lines. Without anything to check, and on a phone, the button is absent (2027-01-01).
 
 ### Skill picker
 A combobox (`aria-activedescendant`) over EN and IT labels and aliases, so "accessibilit" finds Accessibility / Accessibilità.
@@ -827,8 +828,8 @@ In the plane, one row per skill: the name, its demand, the quote it rests on, an
 ### Needs repair
 A CV whose saved content still fails validation after upgrading ("R2 · Readable list"):
 - **Tag:** "Needs repair" (an alert icon, Letter Ink 1px border) on the list row and the page header. The list thumbnail is a plain tinted page with the same words, and Duplicate is disabled with the reason in its tooltip.
-- **Page:** no editor. Header actions: Copy all text, Download data (JSON) and Delete. A dashed notice: "This CV can't open in the editor. Part of its saved data doesn't fit the current format, so we're showing it exactly as saved, read-only. Nothing has been lost, and we've been told about it.", with a Meta line "Export and Duplicate come back once the CV is repaired. This CV's skills still work for matching."
-- **Saved data:** a sheet of labelled fields by section (a 150px label column), empty values as "—". The field that fails is outlined with a 1.5px dashed ink border, with its reason beneath ("not a month or a year (expected like 2021-04 or 2021)"). No vermilion: nothing is missing, it just doesn't fit.
+- **Page:** no editor. Header actions: Copy all text, Download data (JSON) and Delete. A dashed notice: "This CV can't open in the editor. Part of its saved data doesn't fit the current format, so we're showing it exactly as saved, read-only. Nothing has been lost, and we've been told about it.", with a Meta line "Export and Duplicate come back once the CV is repaired. This CV's skills still work for matching." Until there is Export and Duplicate, it reads "This CV's skills still work for matching, and you can change them here.": CV settings and skills stay beside it, to edit (2027-01-01).
+- **Saved data:** a sheet of labelled fields by section (a 150px label column), empty values as "—". The field that fails is outlined with a 1.5px dashed ink border, with its reason beneath ("not a month or a year (expected like 2021-04 or 2021)"). No vermilion: nothing is missing, it just doesn't fit. What has no field of its own, such as a list that is gone, is said in the notice: "What doesn't fit: Project. Nothing is saved here." (2027-01-01).
 
 ### Toasts and limit lines
 - **Toast:** a flat sheet at the bottom centre (Ruling border, 8px radius), `role="status"`, with up to one action link (Undo, Make active) and a dismiss ×.

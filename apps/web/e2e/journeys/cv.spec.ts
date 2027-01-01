@@ -173,6 +173,18 @@ test("a member writes on the page, and finds it again", async ({ page, messages 
   await expect(field("city")).toBeHidden();
   await expect(page.getByText(cvs.phoneNote)).toBeVisible();
   await expect(years("React")).toBeVisible();
+  const reading = page.getByRole("group", { name: cvs.reading });
+  for (const name of ["fullName", "headline", "city"] as const)
+    await expect(reading.getByText(typed[name])).toBeVisible();
+  await expect(reading.getByText("Second line.")).toBeVisible();
+  await expect(reading.getByRole("textbox")).toHaveCount(0);
+  const sizes = await reading
+    .locator("p, li, h2")
+    .evaluateAll((all) => all.map((one) => parseFloat(getComputedStyle(one).fontSize)));
+  expect(Math.min(...sizes), "big enough to read").toBeGreaterThanOrEqual(14);
+  await expectBigTargets(page.locator("main"));
+  await page.getByRole("link", { name: cvs.toDetails }).click();
+  await expect(page.getByText(cvs.settings)).toBeInViewport();
 });
 
 test("a member writes down where they worked, and finds it again", async ({ page, messages }) => {
@@ -311,6 +323,85 @@ test("a member fills in the rest of the page, and finds it again", async ({
     await page.setViewportSize({ width, height: 900 });
     await expectNothingCutOff(page);
   }
+});
+
+test("what a CV lacks is counted, and one press leads to it", async ({ page, messages }) => {
+  const { cvs } = messages;
+  const { field, saved } = partsOf(page, messages);
+  const check = page.getByRole("button", { name: /(to check|da controllare)$/ });
+  await makeCv(page, messages, "One");
+  await expect(check).toHaveText(/^2 /);
+  await field("fullName").fill("Alex Rossi (demo)");
+  await page.getByRole("button", { name: cvs.section.experience.add }).click();
+  await expect(check).toHaveText(/^4 /);
+  await page.keyboard.type("Lead developer");
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("Cantiere Nove (demo)");
+  for (const width of [1366, 1024, 820]) {
+    await page.setViewportSize({ width, height: 700 });
+    await field("fullName").click();
+    await check.click();
+    if (!(await field("email").evaluate((one) => one === document.activeElement)))
+      await check.click();
+    await expect(page.getByText(cvs.check.contact)).toBeVisible();
+    const bar = check.locator("..");
+    expect((await bar.boundingBox())?.height, "the page stays where it is").toBeLessThanOrEqual(56);
+    await check.click();
+    const start = page.getByRole("textbox", { name: cvs.entry.start });
+    await expect(start).toBeFocused();
+    await expect(start).toBeInViewport();
+    await expect(page.getByText(cvs.check.experience.start)).toBeVisible();
+  }
+  await expect(saved).toBeVisible();
+  await expectAccessible(page);
+  await expectNothingCutOff(page);
+  await expectBigTargets(page.locator("main"));
+});
+
+test("a damaged CV shows all it has, keeps its skills, and can be downloaded and deleted", async ({
+  page,
+  messages,
+  app,
+}) => {
+  const { cvs } = messages;
+  const { repair } = cvs;
+  const { picker, years, saved, field, toast } = partsOf(page, messages);
+  await makeCv(page, messages, "One");
+  const stored = JSON.stringify({
+    basics: { fullName: "Alex Rossi (demo)", location: { city: "Torino" }, links: [] },
+    experience: [
+      { id: "job-01", role: "Backend developer", start: "spring 2021", highlights: ["Kept it up"] },
+    ],
+  });
+  const damage = app.DB.prepare("UPDATE cv SET content = ?, content_schema_version = 1");
+  await damage.bind(stored).run();
+  await page.goto("/cvs");
+  await expect(page.getByText(repair.tag)).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole("link", { name: "One", exact: true }).click();
+  await expect(page.getByText(repair.title)).toBeVisible();
+  for (const text of ["Alex Rossi (demo)", "Torino", "Backend developer", "spring 2021"])
+    await expect(page.getByText(text)).toBeVisible();
+  await expect(field("fullName")).toBeHidden();
+  await expectAccessible(page);
+  await expectNothingCutOff(page);
+  await expectBigTargets(page.locator("main"));
+
+  await picker.fill("react");
+  await picker.press("Enter");
+  await expect(years("React")).toBeVisible();
+  await expect(saved).toBeVisible();
+  const row = await app.DB.prepare("SELECT content FROM cv").first<{ content: string }>();
+  expect(row?.content, "nothing of it is lost").toBe(stored);
+
+  const downloading = page.waitForEvent("download");
+  await page.getByRole("button", { name: repair.download }).click();
+  expect((await downloading).suggestedFilename()).toBe("One-saved-data.json");
+  await page.getByRole("button", { name: cvs.deleteThis, exact: true }).click();
+  await page.getByRole("button", { name: cvs.deleteConfirm }).click();
+  await expect(toast(fill(cvs.deleted, { name: "One" }))).toBeVisible();
+  await expect(page).toHaveURL("/cvs");
+  await expect(page.getByRole("heading", { name: cvs.emptyTitle })).toBeVisible();
 });
 
 test("on a phone a member adds skills, and changes the active CV", async ({ page, messages }) => {

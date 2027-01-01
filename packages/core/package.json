@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./fit": "./src/scoring/fit.ts",
+    "./completeness": "./src/cv/completeness.ts",
     "./schemas": "./src/schemas.ts",
     "./testing": "./src/testing/index.ts"
   },

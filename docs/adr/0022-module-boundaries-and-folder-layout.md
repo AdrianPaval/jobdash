@@ -140,10 +140,10 @@ messages/en.json, messages/it.json
   - **AI outputs:** next to their prompt.
   - **Environment variables:** one `src/env.ts` per app, parsed at startup. Binding types come from `wrangler types`.
 - **Import rules, enforced three ways:**
-  1. **`package.json` `exports` maps.** `core` exposes only `.` (`createCore` and types), `./schemas` (client-safe), `./fit` (client-safe; 2026-12-31: market fit's formula alone, so the CV page moves the figure with each edit by the function the server uses) and `./testing` (clock and id fakes, seed helpers). `db` exposes `./client` and one entry per schema module, such as `./schema/auth` (2026-12-26: no `./schema` barrel, so the import says whose tables are used). Deep imports don't resolve.
+  1. **`package.json` `exports` maps.** `core` exposes only `.` (`createCore` and types), `./schemas` (client-safe), `./fit` (client-safe; 2026-12-31: market fit's formula alone, so the CV page moves the figure with each edit by the function the server uses), `./completeness` (client-safe; 2027-01-01: what a CV still lacks, so the editor counts it with each key by the function the server has) and `./testing` (clock and id fakes, seed helpers). `db` exposes `./client` and one entry per schema module, such as `./schema/auth` (2026-12-26: no `./schema` barrel, so the import says whose tables are used). Deep imports don't resolve.
   2. **ESLint `jobdash/import-boundaries`** (2026-12-25: our own small rule, because `no-restricted-imports` misses dynamic imports and relative paths into another workspace):
      - `apps/*` can't import `drizzle-orm` or `@jobdash/db/schema`;
-     - `"use client"` files and `components/` can import only `@jobdash/core/schemas`, `@jobdash/core/fit` and types;
+     - `"use client"` files and `components/` can import only `@jobdash/core/schemas`, `@jobdash/core/fit`, `@jobdash/core/completeness` and types;
      - only the Workflow imports the adapters.
   3. **The `defineAction` rule.**
 

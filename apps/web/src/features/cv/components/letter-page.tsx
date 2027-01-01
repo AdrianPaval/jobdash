@@ -2,6 +2,8 @@ import type { CvLimits, CvSkill } from "@jobdash/core";
 import { useTranslations } from "next-intl";
 import { Fragment, type ComponentProps, type ReactNode } from "react";
 import type { Section } from "../entries";
+import { textFieldId } from "../checks";
+import { printSkills } from "../print-skills";
 import { PaperField } from "./paper-field";
 
 export type TextField = keyof CvLimits["text"];
@@ -41,6 +43,7 @@ export function LetterPage(props: Props) {
     look: Partial<ComponentProps<typeof PaperField>> & { className?: string } = {},
   ) => (
     <PaperField
+      id={textFieldId(name)}
       label={t(`text.${name}`)}
       value={text[name]}
       max={limits.text[name]}
@@ -58,13 +61,7 @@ export function LetterPage(props: Props) {
     ["phone", field("phone", { autoComplete: "tel", inputMode: "tel" })],
     ["city", field("city", { autoComplete: "address-level2" })],
   ] as const;
-  const label = (skill: CvSkill) => skill.label[language];
-  const byLabel = skills.toSorted((a, b) => label(a).localeCompare(label(b), language));
-  // Without the demand of a role's market (issue #20): by years, then by name.
-  const printed = byLabel
-    .filter(({ isLanguage }) => !isLanguage)
-    .sort((a, b) => (b.years ?? -1) - (a.years ?? -1));
-  const spoken = byLabel.filter(({ isLanguage }) => isLanguage);
+  const printed = printSkills(skills, language, words.native);
 
   return (
     <div
@@ -102,23 +99,16 @@ export function LetterPage(props: Props) {
         {field("summary", { isLong: true, className: "!block" })}
       </section>
       {props.children}
-      {printed.length > 0 && (
+      {printed.skills.length > 0 && (
         <section className="mb-5">
           <h2 className={HEADING}>{words.skills}</h2>
-          <p className="mx-1 [overflow-wrap:anywhere]">{printed.map(label).join(" · ")}</p>
+          <p className="mx-1 [overflow-wrap:anywhere]">{printed.skills.join(" · ")}</p>
         </section>
       )}
-      {spoken.length > 0 && (
+      {printed.languages.length > 0 && (
         <section>
           <h2 className={HEADING}>{words.languages}</h2>
-          <p className="mx-1 [overflow-wrap:anywhere]">
-            {spoken
-              .map((one) => {
-                const level = one.level === "native" ? words.native : one.level;
-                return level ? `${label(one)} (${level})` : label(one);
-              })
-              .join(" · ")}
-          </p>
+          <p className="mx-1 [overflow-wrap:anywhere]">{printed.languages.join(" · ")}</p>
         </section>
       )}
       {props.hasPrivacyLine && <p className="mx-1 mt-6 text-[11px] text-mute">{words.privacy}</p>}

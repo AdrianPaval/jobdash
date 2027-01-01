@@ -9,12 +9,14 @@ import { MakeActive } from "./make-active";
 
 type Props = {
   cvs: CvSummary[];
+  /** The IDs of those whose text can't be read. */
+  damaged: string[];
   /** By the CV's id. A CV that has no figure isn't there, or says why. */
   fits: ReadonlyMap<string, MarketFit>;
   scope: Scope;
 };
 
-export function CvList({ cvs, fits, scope }: Props) {
+export function CvList({ cvs, damaged, fits, scope }: Props) {
   const t = useTranslations("cvs");
   const locale = useLocale();
   return (
@@ -32,7 +34,7 @@ export function CvList({ cvs, fits, scope }: Props) {
               >
                 {name}
               </Link>
-              <CvTags language={language} isActive={isActive} />
+              <CvTags language={language} isActive={isActive} isDamaged={damaged.includes(id)} />
             </h2>
             <p className="mt-0.5 text-meta text-mute">
               {[
