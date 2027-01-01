@@ -46,7 +46,7 @@ Salary uses two salary markets instead (below).
 | `new_jobs` | role × scope | requisitions first seen on day D, excluding backlog, and those that had a job in the 90 days before (2027-01-01); on a downsampled Monday row (`bucket = 'week'`), the ISO week's sum | same | day D (or the week) |
 | `open_jobs` | role × scope | requisitions open at the end of day D | same | day D |
 | `salary_p25`, `salary_p50`, `salary_p75` | role × salary market | annual EUR percentile of per-requisition salaries | salaries quoted | 90 days |
-| `salary_disclosed_share` | role × scope | share of requisitions quoting a salary | `pool_size` (all statuses) | 90 days |
+| `salary_disclosed_share` | role × salary market (amended 2027-01-01, was scope) | share of requisitions quoting a salary that counts | requisitions in the market, all statuses | 90 days |
 | `seniority_share` | role × scope × seniority (`bucket`) | share of requisitions at that level, `unknown` included | requisitions in the pool | 90 days |
 | `time_to_close_p50` | role × scope | median days from `first_seen_at` to an employer close | employer closes | closes in the 90 days |
 | `source_share` | scope × source (`bucket`), role 0 only | share of pool requisitions with a posting from that source (shares can sum past 1) | requisitions in the pool | 90 days |
@@ -83,7 +83,7 @@ Salary uses two salary markets instead (below).
     - The reading again is a step at the start of the run, before the sources, so that a posting which only changed in this way doesn't count as updated. It covers closed postings that still have their text.
   - Predicted salaries are never used ([0019](0019-additional-job-sources.md)).
   - **RemoteOK salaries are excluded** from insights, because the API has no currency or period field. They still display on the job.
-- **Per requisition:** the midpoint of `salary_annual_eur_min/max`, or the single value when only one is given, from the representative posting. Values outside **€8k–€400k a year** are dropped as outliers.
+- **Per requisition:** the midpoint of `salary_annual_eur_min/max`, or the single value when only one is given, from the representative posting. A requisition in several cities has the average of those that are open to Italy (2027-01-01). Values outside **€8k–€400k a year** are dropped as outliers.
 - **Output:** p25, p50 and p75 in EUR, with n = salaries quoted. The FX/hours config is in code ([0018](0018-core-data-model.md)).
 
 ### Storage
@@ -161,7 +161,7 @@ market_day
 - **Catch-up:** the run also aggregates every day in the last 90 that has no completed `market_day`, from the first day we saw a job on (amended 2026-12-31, was the last 7 days). So the first run fills in the days before this step existed.
 - **Failure isolation:** an aggregation failure marks the `ingest_run` `partial` and never changes any `source_run` status. The page keeps showing the last completed day.
 - **`version`:** each metric has an integer version in the code config. A bump, or a new metric, makes the next run **recompute the last 90 days** through `aggregate(day)`, as far as the underlying rows still exist (`daysToAggregate` compares `market_day.metric_versions`). Older days keep their old version, and the trend marks the break ("method changed on …").
-- **Percentiles** use window functions in SQL if [#22](https://github.com/AdrianPaval/jobdash/issues/22) confirms them. Otherwise the salary values are read (at most a few thousand per role × market) and the percentiles are computed in TypeScript, then written in a chunked `db.batch()`.
+- **Percentiles** use window functions in SQL: [#22](https://github.com/AdrianPaval/jobdash/issues/22) confirmed them (2027-01-01). Both salary markets are one more step, after the scopes. The fallback, not built:  the salary values are read (at most a few thousand per role × market) and the percentiles are computed in TypeScript, then written in a chunked `db.batch()`.
 
 ### Cold start
 - **Day one writes a full snapshot.** Shares, pool size, salary, seniority and market-fit work at once, labelled "since <launch date>" until 90 days of history exist.
@@ -259,6 +259,8 @@ market_day
 - **Rows written:** at most 24,166 a day, so 8.8M a year, of 50M included each month. A second run on the same day writes twice as many, because it deletes the first ones.
 - **With new and open jobs (2027-01-01, [#21](https://github.com/AdrianPaval/jobdash/issues/21)):** on a local database, before and after. All four scopes read 5.4M rows instead of 5.0M for 20,000 jobs, and 18.3M instead of 16.9M for 80,000. The slowest batch took at most 3.4 s instead of 3.0 s, and a day has 24,332 rows instead of 24,166. The made-up jobs have no postings, so looking up what was backlog isn't in these figures.
 
+- **With salaries (2027-01-01, [#22](https://github.com/AdrianPaval/jobdash/issues/22)):** on a local database, one batch for both markets took 0.3 s at most for 20,000 jobs and 3.2 s for 80,000. It reads about 11 rows for each job, and writes 116 rows a day.
+
 ## Alternatives considered
 
 - **Metric-first page** (a grid of market-wide charts with role as a filter). Rejected: market-fit and the 90-day pool are role-centred, and the stored grain follows the page.
@@ -296,4 +298,4 @@ market_day
 - **New task:** [Ask Himalayas about keeping closed postings for statistics](../planning/issues/25-himalayas-closed-postings-permission.md).
 - **Approximations accepted for as-of recomputes:** reopened jobs lose their earlier close (`closed_at` is cleared), and skills and roles are today's classification. Only each run's own day is fully authoritative.
 - **To verify in [#19](https://github.com/AdrianPaval/jobdash/issues/19)** (percentiles in [#22](https://github.com/AdrianPaval/jobdash/issues/22)):
-  - done, see Verified above. Percentiles are still open.
+  - done, see Verified above.

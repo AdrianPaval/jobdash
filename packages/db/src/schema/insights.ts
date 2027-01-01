@@ -8,9 +8,16 @@ export const METRICS = [
   "skill_required_share",
   "new_jobs",
   "open_jobs",
+  "salary_p25",
+  "salary_p50",
+  "salary_p75",
+  "salary_disclosed_share",
 ] as const;
 /** One for each state of Search's Remote and Italy toggles. */
 export const STAT_SCOPES = ["remote", "italy", "global", "remote_italy_ok"] as const;
+
+/** What takes the scope's place for salaries: in Italy, or remote, open to Italy and not in it. */
+export const SALARY_MARKETS = ["italy_based", "remote_italy"] as const;
 
 /**
  * One number of one day, for one role in one scope. It says nothing about any user. The key's order
@@ -21,7 +28,7 @@ export const marketStat = sqliteTable(
   "market_stat",
   {
     metric: text("metric", { enum: METRICS }).notNull(),
-    scope: text("scope", { enum: STAT_SCOPES }).notNull(),
+    scope: text("scope", { enum: [...STAT_SCOPES, ...SALARY_MARKETS] }).notNull(),
     /** 0 is all tech roles, so this can't reference `role`. */
     roleId: integer("role_id").notNull().default(0),
     /** YYYY-MM-DD, in UTC. */

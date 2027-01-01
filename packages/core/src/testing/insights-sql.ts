@@ -4,6 +4,7 @@ import {
   closeDayStatement,
   newJobsStatements,
   openDayStatement,
+  salaryStatements,
   scopeStatements,
 } from "../ingest/aggregate";
 import { firstDailyWeek, rollUpStatements } from "../ingest/roll-up";
@@ -29,6 +30,7 @@ export function insightsSql(now: Date, complete: Set<string>) {
     ...STAT_SCOPES.flatMap((scope) => [
       ...(isKept ? scopeStatements(db, day, scope) : newJobsStatements(db, day, scope)),
     ]),
+    ...(isKept ? salaryStatements(db, day) : []),
     closeDayStatement(db, day, now),
   ];
 

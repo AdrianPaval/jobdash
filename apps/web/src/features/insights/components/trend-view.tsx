@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { useId, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
-import { ToggleGroup, ToggleGroupItem } from "@/ui/toggle-group";
+import { ChartSwitch } from "./chart-switch";
 
 /** What is said about a week: its number first, then the week and anything else. */
 export type WeekNote = { week: string; lines: string[] };
@@ -23,33 +23,37 @@ type Props = {
 
 /** A chart that can be read as a table too. */
 export function TrendView({ title, heading, chart, table, weeks, marks, warnings }: Props) {
-  const t = useTranslations("insights");
-  const [view, setView] = useState<"chart" | "table">("chart");
-  const notes = view === "chart" ? [...marks, ...warnings] : warnings;
   return (
-    <>
-      <div className="mb-3 flex flex-wrap items-start gap-x-4 gap-y-2">
-        <div className="min-w-0 flex-[1_1_260px]">{heading}</div>
-        <ToggleGroup label={`${t("view")}: ${title}`} value={view} onValueChange={setView}>
-          <ToggleGroupItem value="chart">{t("chart")}</ToggleGroupItem>
-          <ToggleGroupItem value="table">{t("table")}</ToggleGroupItem>
-        </ToggleGroup>
+    <ChartSwitch
+      title={title}
+      heading={heading}
+      chart={
+        <>
+          <Plot title={title} weeks={weeks}>
+            {chart}
+          </Plot>
+          <Notes notes={[...marks, ...warnings]} />
+        </>
+      }
+      table={
+        <>
+          {table}
+          <Notes notes={warnings} />
+        </>
+      }
+    />
+  );
+}
+
+function Notes({ notes }: { notes: string[] }) {
+  return (
+    notes.length > 0 && (
+      <div className="mt-2 grid max-w-[75ch] gap-1 text-label text-mute">
+        {notes.map((note) => (
+          <p key={note}>{note}</p>
+        ))}
       </div>
-      {view === "chart" ? (
-        <Plot title={title} weeks={weeks}>
-          {chart}
-        </Plot>
-      ) : (
-        table
-      )}
-      {notes.length > 0 && (
-        <div className="mt-2 grid max-w-[75ch] gap-1 text-label text-mute">
-          {notes.map((note) => (
-            <p key={note}>{note}</p>
-          ))}
-        </div>
-      )}
-    </>
+    )
   );
 }
 

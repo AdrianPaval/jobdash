@@ -153,6 +153,9 @@ async function aggregate(env: IngestEnv, step: WorkflowStep) {
         await step.do(`insights ${day}: ${scope}`, options, () =>
           ingestIn(env).aggregateScope({ day, scope }),
         );
+      await step.do(`insights ${day}: salaries`, options, () =>
+        ingestIn(env).aggregateSalaries(day),
+      );
       await step.do(`insights ${day}: close`, options, () => ingestIn(env).closeDay(day));
     }
     return days;

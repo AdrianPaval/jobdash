@@ -1,8 +1,9 @@
-import type { METRICS, STAT_SCOPES } from "@jobdash/db/schema/insights";
+import type { METRICS, SALARY_MARKETS, STAT_SCOPES } from "@jobdash/db/schema/insights";
 import type { Scope } from "../account/scope";
 
 export type Metric = (typeof METRICS)[number];
 export type StatScope = (typeof STAT_SCOPES)[number];
+export type SalaryMarket = (typeof SALARY_MARKETS)[number];
 
 /**
  * Raise a metric's version when its definition changes (ADR 0025). The next run then works out the last 90
@@ -15,6 +16,10 @@ export const METRIC_VERSIONS: Record<Metric, number> = {
   skill_required_share: 1,
   new_jobs: 1,
   open_jobs: 1,
+  salary_p25: 1,
+  salary_p50: 1,
+  salary_p75: 1,
+  salary_disclosed_share: 1,
 };
 
 /** The jobs that the numbers of one day are about: those first seen in this many days up to it. */

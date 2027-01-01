@@ -1,5 +1,5 @@
 import type { Db } from "@jobdash/db/client";
-import { marketDay, marketStat, STAT_SCOPES } from "@jobdash/db/schema/insights";
+import { marketDay, marketStat, SALARY_MARKETS, STAT_SCOPES } from "@jobdash/db/schema/insights";
 import { role, skill } from "@jobdash/db/schema/skills";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, max, min, sql } from "drizzle-orm";
 import { can, type Actor } from "../access/index";
@@ -10,7 +10,7 @@ import { italianLabel, type Label } from "../labels";
 import { fail, ok, type Result } from "../result";
 import { MIN_SAMPLE } from "../scoring/config";
 import { fitOf, type Fit } from "../scoring/fit";
-import { ALL_ROLES, POOL_DAYS, SCOPES, type StatScope } from "./metrics";
+import { ALL_ROLES, POOL_DAYS, SCOPES, type SalaryMarket, type StatScope } from "./metrics";
 import { readChanges, readTrends, type Changes, type Trends, type TrendSpan } from "./trends";
 
 export type { Change, Changes, Gap, Trend, Trends, TrendSpan, TrendWeek } from "./trends";
@@ -36,6 +36,16 @@ export type MarketSkill = {
   required: Measured;
   isOnCv: boolean;
 };
+/** What a role's jobs of one salary market pay, in euros a year before tax. */
+export type MarketSalary = {
+  market: SalaryMarket;
+  /** The middle half of the salaries, and the one in the middle. `n` is how many were stated. */
+  range:
+    | { status: "ok"; p25: number; p50: number; p75: number; n: number }
+    | { status: "insufficient"; n: number };
+  /** How many of the market's jobs state a salary, from 0 to 1. `n` is all of those jobs. */
+  disclosed: Measured;
+};
 export type MarketInsights = {
   /** The last day whose numbers are complete, YYYY-MM-DD. */
   asOf: string;
@@ -53,6 +63,8 @@ export type MarketInsights = {
   minimum: number;
   /** The other scopes in which this role has enough jobs. */
   enoughIn: Scope[];
+  /** In both salary markets, whatever the scope is, and even when the pool is too small. */
+  salaries: MarketSalary[];
   /** In order of demand. Empty when the pool is too small. */
   skills: MarketSkill[];
   /** How much of it the CV covers. Null when it aims at another role, and when the pool is too small. */
@@ -69,6 +81,24 @@ const DAY = 24 * 60 * 60 * 1000;
 const isEnough = (n: number) => n >= MIN_SAMPLE.pool;
 const measured = (value: number | undefined, n: number, minimum: number): Measured =>
   value === undefined || n < minimum ? { status: "insufficient", n } : { status: "ok", value, n };
+
+function salaryIn(
+  market: SalaryMarket,
+  stats: { metric: string; value: number; n: number }[],
+): MarketSalary {
+  const of = (metric: string) => stats.find((one) => one.metric === metric);
+  const [p25, p50, p75] = [of("salary_p25"), of("salary_p50"), of("salary_p75")];
+  const n = p50?.n ?? 0;
+  const disclosed = of("salary_disclosed_share");
+  return {
+    market,
+    range:
+      p25 && p50 && p75 && n >= MIN_SAMPLE.salaries
+        ? { status: "ok", p25: p25.value, p50: p50.value, p75: p75.value, n }
+        : { status: "insufficient", n },
+    disclosed: measured(disclosed?.value, disclosed?.n ?? 0, MIN_SAMPLE.pool),
+  };
+}
 
 const statScopeOf = ({ remote, italy }: Scope) =>
   STAT_SCOPES.find((name) => SCOPES[name].remote === remote && SCOPES[name].italy === italy) ??
@@ -121,7 +151,7 @@ export async function readMarket(
   const { first, last: asOf } = days;
 
   const statScope = statScopeOf(scope);
-  const [roles, sizes] = await db.batch([
+  const [roles, sizes, salaries] = await db.batch([
     db
       .select({ id: role.id, label: { en: role.labelEn, it: italianLabel(role) } })
       .from(role)
@@ -135,6 +165,28 @@ export async function readMarket(
           eq(marketStat.metric, "pool_size"),
           inArray(marketStat.scope, [...STAT_SCOPES]),
           sql`${marketStat.roleId} in (select ${ALL_ROLES} union all select ${role.id} from ${role})`,
+          eq(marketStat.day, asOf),
+        ),
+      ),
+    db
+      .select({
+        metric: marketStat.metric,
+        market: marketStat.scope,
+        roleId: marketStat.roleId,
+        value: marketStat.value,
+        n: marketStat.sampleSize,
+      })
+      .from(marketStat)
+      .where(
+        and(
+          inArray(marketStat.metric, [
+            "salary_p25",
+            "salary_p50",
+            "salary_p75",
+            "salary_disclosed_share",
+          ]),
+          inArray(marketStat.scope, [...SALARY_MARKETS]),
+          inArray(marketStat.roleId, [roleId, ALL_ROLES]),
           eq(marketStat.day, asOf),
         ),
       ),
@@ -156,6 +208,12 @@ export async function readMarket(
     minimum: MIN_SAMPLE.pool,
     enoughIn: STAT_SCOPES.filter((name) => name !== statScope && isEnough(jobsOf(id, name))).map(
       (name) => SCOPES[name],
+    ),
+    salaries: SALARY_MARKETS.map((market) =>
+      salaryIn(
+        market,
+        salaries.filter((one) => one.market === market && one.roleId === id),
+      ),
     ),
   };
   if (!isEnough(n))

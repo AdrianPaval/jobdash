@@ -352,7 +352,7 @@ Breakpoints:
 
 Layout "A · Brief", picked by the owner on 2026-12-23. It runs as one reading column in the main area, and it has no detail plane.
 
-Tickets 2.2 and 2.3 built points 1 to 6 (2026-12-31), and 2.4 the trends: New jobs, the skills' expanded rows and the Δ (2027-01-01). New jobs takes the full width until it has a neighbour. The rest arrives with its own ticket: salary with 2.5, and Top roles, the other panels and the footer with 2.6. Until then nothing holds their place.
+Tickets 2.2 and 2.3 built points 1 to 6 (2026-12-31), and 2.4 the trends: New jobs, the skills' expanded rows and the Δ (2027-01-01). New jobs takes the full width until it has a neighbour. Salary came with 2.5 (2027-01-01), and takes the full width too. The rest arrives with its own ticket: Top roles, the other panels and the footer with 2.6. Until then nothing holds their place.
 
 1. **Page title.**
 2. **Toolbar row**, the only filter row. Every panel below follows it.
@@ -640,7 +640,7 @@ Charts are server-rendered SVG, built from `d3-scale` and `d3-shape` in server c
 - **Most requested skills:** the skill bar table (below).
 - **New jobs:** weekly columns, slot 1, one column per whole ISO week, with a "4-week average" figure in the window line. The week that isn't over has no column: it would look like a fall.
 - **Remote and Italy share:** two large figures (Remote, Open to Italy) over a two-line chart of their weekly share (slots 1 and 2, y fixed 0–100%), with direct end labels. The legend appears only on the narrow renders, which drop the end labels.
-- **Salary range:** one row per salary market (Based in Italy\*, Remote, open to Italy) on a shared € axis. Each row shows its name and "salaries quoted: n", a 10px slot-1 band from p25 to p75, a 2.5px Letter Ink median tick with the median above it in bold, and p25 and p75 in small text at the band ends. Below the chart sit "Jobs stating a salary: 36%" and the curated-list caveat. Salary ignores the Remote/Italy toggles and always shows both markets.
+- **Salary range:** one row per salary market (Based in Italy, Remote, open to Italy) on a shared € axis. Each row shows its name, "salaries stated: n" and "36% of 114 jobs state one" (2027-01-01: one share for each market, was one below the chart), a 10px slot-1 band from p25 to p75, a 2.5px Letter Ink median tick with the median above it in bold, and p25 and p75 in small text at the band ends. A market with fewer than 30 salaries shows the thin-sample mark in place of its band, and the axis starts at 0. Below the chart sits the curated-list caveat. Every value is printed, so the chart has no tooltip and no tab stop; a screen reader hears each row as a sentence. Its table has the two markets as columns and the figures as rows, so it fits a 320px phone without scrolling sideways. Salary ignores the Remote/Italy toggles and always shows both markets.
 - **Seniority mix:** the tall segmented bar (28px, 4px corners, 2px gaps). It uses the ordinal ink steps Junior → Lead / staff, then "Not stated" dashed. Shares are printed inside each block when they fit, and the legend sits below in block order.
 - **Days until the employer closed it:** a single figure ("27 days") with "employer closes: n". It is not a chart.
 - **Skill trend:** a one-series line with a wash, in the expanded skill row.

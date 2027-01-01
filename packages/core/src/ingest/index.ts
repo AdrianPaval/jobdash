@@ -1,5 +1,12 @@
 import type { Deps } from "../create-core";
-import { aggregate, aggregateScope, closeDay, daysToAggregate, openDay } from "./aggregate";
+import {
+  aggregate,
+  aggregateSalaries,
+  aggregateScope,
+  closeDay,
+  daysToAggregate,
+  openDay,
+} from "./aggregate";
 import { extractSkills } from "./extract-skills";
 import { finishSource, unseenPostings } from "./finish-source";
 import { prune } from "./prune";
@@ -34,8 +41,9 @@ export const createIngest = (deps: Deps) => ({
   daysToAggregate: () => daysToAggregate(deps),
   openDay: (day: string) => openDay(deps, day),
   aggregateScope: (input: Input<typeof aggregateScope>) => aggregateScope(deps, input),
+  aggregateSalaries: (day: string) => aggregateSalaries(deps, day),
   closeDay: (day: string) => closeDay(deps, day),
-  /** The four calls above in one, for whoever has no steps. */
+  /** The five calls above in one, for whoever has no steps. */
   aggregate: (day: string) => aggregate(deps, day),
   weeksToRollUp: () => weeksToRollUp(deps),
   rollUpWeek: (monday: string) => rollUpWeek(deps, monday),
