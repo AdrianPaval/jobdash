@@ -5,12 +5,13 @@ import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { startTransition, useEffect, useOptimistic, useRef } from "react";
 import { ScopeToggles } from "@/features/jobs/components/scope-toggles";
-import { addressOf, type Market } from "../address";
+import { ToggleGroup, ToggleGroupItem } from "@/ui/toggle-group";
+import { addressOf, FIRST_SPAN, SPANS, type Market } from "../address";
 
 type Props = {
   /** What the page shows. */
   market: Market & { roleId: number };
-  data: Pick<MarketInsights, "roles" | "allJobs" | "cv">;
+  data: Pick<MarketInsights, "roles" | "allJobs" | "cv" | "trends">;
 };
 
 /** The role and the two toggles. They are in the address, and everything below follows them. */
@@ -25,8 +26,9 @@ export function InsightsToolbar({ market, data }: Props) {
     asked.current = market;
   }, [market]);
 
-  const go = (changes: Partial<Market & { roleId: number }>) => {
-    const next = { ...asked.current, ...changes };
+  const go = ({ skillId = null, ...changes }: Partial<Market & { roleId: number }>) => {
+    // Another role or scope has other skills, so the open one closes.
+    const next = { ...asked.current, ...changes, skillId };
     asked.current = next;
     startTransition(() => {
       show(next);
@@ -63,6 +65,26 @@ export function InsightsToolbar({ market, data }: Props) {
           ))}
       </select>
       <ScopeToggles scope={shown} onChange={flip} />
+      {data.trends?.status === "ok" && (
+        <div className="flex items-center gap-2 max-md:basis-full md:ml-auto">
+          <span aria-hidden className="text-label font-semibold text-mute">
+            {t("span")}
+          </span>
+          <ToggleGroup
+            label={t("span")}
+            value={shown.span ?? FIRST_SPAN}
+            onValueChange={(span) => {
+              go({ span, skillId: asked.current.skillId ?? null });
+            }}
+          >
+            {SPANS.map((span) => (
+              <ToggleGroupItem key={span} value={span}>
+                {t(`spans.${span}`)}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+        </div>
+      )}
     </div>
   );
 }

@@ -255,6 +255,7 @@ market_day
 
   D1 refuses work for ten seconds after too much of it ("overloaded"), so each step is tried up to five times.
 - **Rows written:** at most 24,166 a day, so 8.8M a year, of 50M included each month. A second run on the same day writes twice as many, because it deletes the first ones.
+- **With new and open jobs (2027-01-01, [#21](https://github.com/AdrianPaval/jobdash/issues/21)):** on a local database, before and after. All four scopes read 5.4M rows instead of 5.0M for 20,000 jobs, and 18.3M instead of 16.9M for 80,000. The slowest batch took at most 3.4 s instead of 3.0 s, and a day has 24,332 rows instead of 24,166. The made-up jobs have no postings, so looking up what was backlog isn't in these figures.
 
 ## Alternatives considered
 

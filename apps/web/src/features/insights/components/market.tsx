@@ -1,38 +1,37 @@
-import type { MarketInsights, Scope } from "@jobdash/core";
+import type { MarketInsights } from "@jobdash/core";
 import { Info } from "lucide-react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { scopeName } from "@/features/jobs/address";
 import { EmptyState } from "@/features/shell/components/empty-state";
-import { formatDate } from "@/i18n/format-date";
 import { ButtonLink } from "@/ui/button";
 import { SECTION_HEADING } from "@/ui/section-heading";
-import { addressOf } from "../address";
+import { addressOf, type Market as Address } from "../address";
+import { dateOf } from "../dates";
 import { MarketFitCard } from "./market-fit-card";
+import { NewJobs } from "./new-jobs";
 import { SkillTable } from "./skill-table";
+import { SkillTrend } from "./skill-trend";
 import { ThinMark } from "./thin-mark";
 
-type Props = { data: MarketInsights; scope: Scope };
+type Props = { data: MarketInsights; market: Address };
 
-/** The days of the numbers are UTC ones. Noon is the same day in Rome. */
-export const dateOf = (day: string, locale: string) =>
-  formatDate(new Date(`${day}T12:00:00Z`), locale);
-
-/** What one role's jobs ask for: a sentence, then its skills. Or why there is nothing to show. */
-export function Market({ data, scope }: Props) {
+/** What one role's jobs ask for: a sentence, its skills, then how many there are each week. Or why there is nothing to show. */
+export function Market({ data, market }: Props) {
   const t = useTranslations("insights");
   const locale = useLocale();
-  if (data.pool.status === "insufficient") return <TooFew data={data} scope={scope} />;
+  if (data.pool.status === "insufficient") return <TooFew data={data} market={market} />;
 
   const role = data.role?.label[locale === "it" ? "it" : "en"] ?? t("allRoles");
   const said = {
     role,
     jobs: data.pool.n,
-    where: t(`where.${scopeName(scope)}`),
+    where: t(`where.${scopeName(market)}`),
     b: (chunks: React.ReactNode) => <b className="font-bold">{chunks}</b>,
   };
   const day = data.since && dateOf(data.since, locale);
   const { cv, fit } = data;
+  const open = data.skills.find(({ id }) => id === market.skillId);
   return (
     <>
       <p className="max-w-[58ch] font-display text-[21px] leading-[1.35] font-semibold text-pretty">
@@ -71,11 +70,14 @@ export function Market({ data, scope }: Props) {
         </p>
         <SkillTable
           // Another role or scope starts folded again.
-          key={`${data.role?.id ?? 0} ${scopeName(scope)}`}
+          key={`${data.role?.id ?? 0} ${scopeName(market)}`}
           title={t("skills")}
           skills={data.skills}
           counted={fit?.of}
           isRequiredKnown={data.isRequiredKnown}
+          changes={data.changes}
+          market={{ ...market, roleId: data.role?.id ?? 0, skillId: open?.id ?? null }}
+          trend={open && <SkillTrend skill={open} data={data} market={market} />}
         />
         {!data.isRequiredKnown && (
           <p className="mt-3.5 flex max-w-[75ch] gap-2 text-meta text-mute">
@@ -84,32 +86,43 @@ export function Market({ data, scope }: Props) {
           </p>
         )}
       </section>
+      {data.trends && (
+        <NewJobs trends={data.trends} asOf={t("asOf", { day: dateOf(data.asOf, locale) })} />
+      )}
     </>
   );
 }
 
 /** The buttons lead only to where there are enough jobs, and to all the roles. */
-function TooFew({ data, scope }: Props) {
+function TooFew({ data, market }: Props) {
   const t = useTranslations("insights");
   const locale = useLocale() === "it" ? "it" : "en";
   const { role, pool, minimum, enoughIn } = data;
   const id = role?.id ?? 0;
+  const { remote, italy, span } = market;
   return (
     <EmptyState
       mark={<ThinMark n={pool.n} size="figure" />}
       title={t("thinTitle", {
         role: role?.label[locale] ?? t("allRoles"),
         n: pool.n,
-        where: t(`where.${scopeName(scope)}`),
+        where: t(`where.${scopeName(market)}`),
       })}
       text={t("thin", { minimum })}
     >
       {enoughIn.map((other) => (
-        <ButtonLink key={scopeName(other)} href={addressOf({ ...other, roleId: id })}>
+        <ButtonLink
+          key={scopeName(other)}
+          href={addressOf({ ...other, ...(span && { span }), roleId: id })}
+        >
           {t(`tryScope.${scopeName(other)}`)}
         </ButtonLink>
       ))}
-      {role && <ButtonLink href={addressOf({ ...scope, roleId: 0 })}>{t("allRoles")}</ButtonLink>}
+      {role && (
+        <ButtonLink href={addressOf({ remote, italy, ...(span && { span }), roleId: 0 })}>
+          {t("allRoles")}
+        </ButtonLink>
+      )}
     </EmptyState>
   );
 }
