@@ -20,6 +20,7 @@ type Props = {
   problem: DateProblem | null;
   limits: CvLimits["entry"];
   tags: TagTools;
+  hasTagsPrinted: boolean;
   idOf: (field: TrayField) => string;
   onChange: (changes: Partial<Entry>) => void;
   onOngoing: (isOngoing: boolean) => void;
@@ -84,7 +85,7 @@ export function EntryTray(props: Props) {
     <div
       role="group"
       aria-label={t("details", { entry: title })}
-      className="mt-1.5 rounded-b-control border-t border-line bg-ground p-3 font-ui text-body"
+      className="@container mt-1.5 rounded-b-control border-t border-line bg-ground p-3 text-left font-ui text-body"
     >
       <div className="mb-3 flex flex-wrap items-center gap-1.5">
         <button
@@ -131,7 +132,7 @@ export function EntryTray(props: Props) {
           </span>
         )}
       </div>
-      <div className="grid gap-x-4 sm:grid-cols-2">
+      <div className="grid gap-x-4 gap-y-2 @2xs:grid-cols-2">
         {dateField("start")}
         {isCertification ? null : entry.isOngoing ? (
           <div>
@@ -201,7 +202,9 @@ export function EntryTray(props: Props) {
           />
         )}
       </div>
-      <p className="mt-2 text-meta text-mute">{t(hasTags ? "notPrintedTags" : "notPrinted")}</p>
+      <p className="mt-2 text-meta text-mute">
+        {t(hasTags && !props.hasTagsPrinted ? "notPrintedTags" : "notPrinted")}
+      </p>
     </div>
   );
 }

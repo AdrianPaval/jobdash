@@ -23,7 +23,7 @@ import it from "../../../../../messages/it.json";
 const sourceSerif = Source_Serif_4({ subsets: ["latin"], variable: "--font-source-serif" });
 
 /** What a CV prints follows its own language, which can be changed on the page. */
-const WORDS = { en: en.cvs.letterWords, it: it.cvs.letterWords };
+const WORDS = { en: en.cvs.printWords, it: it.cvs.printWords };
 
 /** For the page and its title. */
 const getCv = cache(async (id: string) => {

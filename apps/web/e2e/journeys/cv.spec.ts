@@ -304,7 +304,7 @@ test("a member fills in the rest of the page, and finds it again", async ({
     checked: isItalian,
   });
   if (!isItalian) await privacy.press("Space");
-  await expect(paper.getByText(cvs.letterWords.privacy)).toBeVisible();
+  await expect(paper.getByText(cvs.printWords.privacy)).toBeVisible();
 
   // A link waits for the save.
   await page.getByRole("link", { name: cvs.all }).click();
@@ -318,7 +318,7 @@ test("a member fills in the rest of the page, and finds it again", async ({
   await expect(paper.getByRole("button", { name: /2014 – 2018/ })).toBeVisible();
   await expect(box(section.certifications.subtitle)).toHaveValue("Scuola del porto (demo)");
   await expect(paper.getByRole("button", { name: /2019/ })).toBeVisible();
-  await expect(paper.getByText(cvs.letterWords.privacy)).toBeVisible();
+  await expect(paper.getByText(cvs.printWords.privacy)).toBeVisible();
   for (const width of [1366, 1024, 820]) {
     await page.setViewportSize({ width, height: 900 });
     await expectNothingCutOff(page);
@@ -410,6 +410,71 @@ test("a member says where each skill was used, and takes the years from the date
     await page.setViewportSize({ width, height: 900 });
     await expectNothingCutOff(page);
   }
+});
+
+test("a member picks the other template and what prints with it, and finds it again", async ({
+  page,
+  messages,
+  app,
+}) => {
+  const { cvs } = messages;
+  const { printWords } = cvs;
+  const { picker, years, saved } = partsOf(page, messages);
+  await makeCv(page, messages, "One");
+  for (const skill of ["React", "TypeScript"]) {
+    await picker.fill(skill);
+    await picker.press("Enter");
+    await expect(years(skill)).toBeVisible();
+  }
+  await years("React").fill("4");
+  await expect(saved).toBeVisible();
+  const react = await app.DB.prepare("SELECT id FROM skill WHERE slug = 'react'").first<number>(
+    "id",
+  );
+  const entry = { start: "2019-03", end: null, description: null, highlights: ["One"] };
+  const job = {
+    ...entry,
+    id: "job-01",
+    role: "Lead developer",
+    organisation: "Cantiere Nove (demo)",
+  };
+  const school = { start: "2014", end: "2018", notes: null, institution: "Università (demo)" };
+  const experience = [{ ...job, location: "Genova", skillIds: [react] }];
+  const education = [{ ...school, id: "edu-01", qualification: "Laurea in Informatica" }];
+  await app.DB.prepare(
+    "UPDATE cv SET content = json_set(content, '$.experience', json(?), '$.education', json(?))",
+  )
+    .bind(JSON.stringify(experience), JSON.stringify(education))
+    .run();
+  await page.reload();
+
+  const paper = page.getByRole("group", { name: cvs.page });
+  const headings = paper.getByRole("heading", { level: 2 });
+  await expect(headings.first()).toHaveText(printWords.summary);
+  await expect(paper.getByText(`${printWords.tech}: React`)).toBeVisible();
+  await page.getByText(cvs.settings).click();
+  await page.getByRole("combobox", { name: cvs.template }).selectOption({ label: cvs.compact });
+  await page.getByRole("checkbox", { name: cvs.skillYears }).press("Space");
+  const four = printWords.manyYears.replace("{years}", "4");
+  const group = paper.getByText(`${printWords.groups.frameworks}: React · ${four}`);
+  await expect(headings.first()).toHaveText(printWords.skills);
+  await expect(group).toBeVisible();
+  await expect(saved).toBeVisible();
+
+  await page.reload();
+  await expect(group).toBeVisible();
+  await page.getByRole("button", { name: cvs.section.certifications.add }).click();
+  await expectAccessible(page);
+  for (const width of [1680, 1366, 1024, 820]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expectNothingCutOff(page);
+  }
+  await expectBigTargets(page.locator("main"));
+
+  await page.setViewportSize({ width: 390, height: 800 });
+  const reading = page.getByRole("group", { name: cvs.reading });
+  await expect(reading.getByText(`React · ${four}`)).toBeVisible();
+  await expect(reading.getByText(`${printWords.tech}: React`)).toBeVisible();
 });
 
 test("what a CV lacks is counted, and one press leads to it", async ({ page, messages }) => {

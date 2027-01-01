@@ -11,6 +11,7 @@ test("a CV can name every skill by its label or by any other name", async () => 
   expect(find("Kubernetes")).toMatchObject({
     label: { en: "Kubernetes", it: "Kubernetes" },
     aliases: ["K8s"],
+    category: "tool",
     isLanguage: false,
   });
   expect(find("Web accessibility")?.aliases).toContain("WCAG");

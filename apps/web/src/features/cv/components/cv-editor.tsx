@@ -32,13 +32,14 @@ import {
   type Link,
 } from "../entries";
 import { findChecks, type Check } from "../checks";
+import { printSkills, printTags } from "../print-skills";
 import { useMarket, type ReadMarket } from "../use-market";
 import { CV_DETAILS, CvDetails, CvDetailsSheet } from "./cv-details";
 import { CvSettings, type Settings } from "./cv-settings";
 import { CvSkills } from "./cv-skills";
 import { Entries } from "./entries";
 import { FieldReport, type FocusedField } from "./field-report";
-import { LetterPage, type LetterWords, type PageText, type TextField } from "./letter-page";
+import { PaperPage, type PrintWords, type PageText, type TextField } from "./paper-page";
 import { Links } from "./links";
 import { MarketFit } from "./market-fit";
 import { ReadingPage } from "./reading-page";
@@ -52,7 +53,7 @@ type Props = {
   roles: RoleOption[];
   limits: CvLimits;
   /** The template's own words, in each language a CV can have. */
-  words: Record<"en" | "it", LetterWords>;
+  words: Record<"en" | "it", PrintWords>;
   save: (changes: CvChanges) => Promise<ActionResult<SavedCv>>;
   /** What the jobs of the target role ask for, in the scope that the user looks at. */
   market: Market;
@@ -161,9 +162,12 @@ export function CvEditor(props: Props) {
   const addSkill = (skillId: number) => {
     const option = options.find(({ id }) => id === skillId);
     if (!option || latestSkills.current.some((one) => one.skillId === skillId)) return;
-    const { label, isLanguage } = option;
+    const { label, category, isLanguage } = option;
     const added = { skillId, years: null, level: null };
-    changeSkills([...latestSkills.current, { ...added, label, isLanguage, isRetired: false }]);
+    changeSkills([
+      ...latestSkills.current,
+      { ...added, label, category, isLanguage, isRetired: false },
+    ]);
     edit({ skills: new Map([[skillId, added]]) });
   };
   const changeSkill = (skill: CvSkill) => {
@@ -191,12 +195,14 @@ export function CvEditor(props: Props) {
   });
   const changeSettings = (changes: Partial<Settings>) => {
     setSettings((now) => ({ ...now, ...changes }));
-    const { language, targetRoleId, privacyConsent } = changes;
+    const { language, targetRoleId, template, templateOptions, privacyConsent } = changes;
     if (language !== undefined) edit({ language });
     if (targetRoleId !== undefined) {
       expectNewRole();
       edit({ targetRoleId });
     }
+    if (template !== undefined) edit({ template });
+    if (templateOptions) edit({ templateOptions });
     if (typeof privacyConsent === "boolean") edit({ text: { privacyConsent } });
   };
 
@@ -264,6 +270,14 @@ export function CvEditor(props: Props) {
     field?.focus({ preventScroll: true });
     field?.scrollIntoView({ block: "center" });
   };
+  const { language, template, templateOptions } = settings;
+  const printed = printSkills(skills, {
+    ...{ language, asked, words: words[language] },
+    hasYears: templateOptions.skillYears,
+  });
+  const tagsOf = templateOptions.techLine
+    ? (tags: number[]) => printTags(tags, skills, language)
+    : null;
   const { label, length, max } = focused ?? { label: "", length: 0, max: Infinity };
   const counter = length >= max * 0.8 && t("counter", { count: length, max });
 
@@ -333,19 +347,21 @@ export function CvEditor(props: Props) {
               <ReadingPage
                 text={text}
                 lists={lists}
-                skills={skills}
-                language={settings.language}
-                words={words[settings.language]}
+                printed={printed}
+                tagsOf={tagsOf}
+                language={language}
+                words={words[language]}
                 hasPrivacyLine={settings.privacyConsent === true}
               />
             </div>
             <div className="handheld:hidden">
               <FieldReport value={onFocus}>
-                <LetterPage
+                <PaperPage
+                  template={template}
                   text={text}
-                  skills={skills}
-                  language={settings.language}
-                  words={words[settings.language]}
+                  printed={printed}
+                  language={language}
+                  words={words[language]}
                   limits={limits}
                   onChange={write}
                   onEmailLeft={() => {
@@ -368,10 +384,10 @@ export function CvEditor(props: Props) {
                       onTyping={setIsTyping}
                     />
                   }
-                >
-                  {SECTIONS.map((section) => (
+                  list={(section) => (
                     <Entries
-                      key={section}
+                      template={template}
+                      tagsOf={tagsOf}
                       section={section}
                       entries={lists[section]}
                       change={(update) => {
@@ -384,18 +400,18 @@ export function CvEditor(props: Props) {
                       }}
                       selected={selected}
                       onSelect={setSelected}
-                      language={settings.language}
-                      words={words[settings.language]}
+                      language={language}
+                      words={words[language]}
                       limits={limits.entry}
                       tags={{
-                        ...{ options, skills, onCv, asked, language: settings.language },
+                        ...{ options, skills, onCv, asked, language },
                         isCvFull: skills.length >= limits.skills,
                         onNewSkill: addSkill,
                       }}
                       onTyping={setIsTyping}
                     />
-                  ))}
-                </LetterPage>
+                  )}
+                />
               </FieldReport>
             </div>
           </>

@@ -542,6 +542,7 @@ test("skills are added, changed and removed, and saving the same again changes n
   expect(skills).toContainEqual({
     skillId: react,
     label: { en: "React", it: "React" },
+    category: "framework_library",
     isLanguage: false,
     isRetired: false,
     years: 0,
@@ -676,4 +677,47 @@ test("a user's CVs go with the user", async () => {
   await makeCv(world, actor, { skills: ["react", "english"] });
   await env.DB.prepare("DELETE FROM user WHERE id = ?").bind(actor.userId).run();
   expect(await world.db.select().from(cv).where(eq(cv.userId, actor.userId))).toEqual([]);
+});
+
+test("a template and its options are saved, and a CV keeps them through other changes", async () => {
+  const { world, actor, cvs, get } = await signedIn();
+  const id = await makeCv(world, actor);
+  expect(await get(id)).toMatchObject({
+    template: "letter",
+    templateOptions: { techLine: true, skillYears: false },
+  });
+  await cvs.update({ id, template: "compact" });
+  await cvs.update({ id, templateOptions: { techLine: false, skillYears: true } });
+  await cvs.update({ id, language: "it", text: { summary: "Barche." } });
+  expect(await get(id)).toMatchObject({
+    template: "compact",
+    templateOptions: { techLine: false, skillYears: true },
+  });
+  expect(cvChangesSchema.safeParse({ id, template: "sidebar" }).success).toBe(false);
+});
+
+test("template options that can't be read are the usual ones, until the user picks again", async () => {
+  const { world, actor, cvs, get } = await signedIn();
+  const id = await makeCv(world, actor);
+  await world.db.update(cv).set({ templateOptions: "broken" }).where(eq(cv.id, id));
+  expect((await get(id)).templateOptions).toEqual({ techLine: true, skillYears: false });
+  await cvs.update({ id, templateOptions: { techLine: false, skillYears: false } });
+  expect((await get(id)).templateOptions).toEqual({ techLine: false, skillYears: false });
+});
+
+test("a CV's skills say what kind they are", async () => {
+  const { world, actor, cvs, get } = await signedIn();
+  const id = await makeCv(world, actor);
+  const [typescript = 0, react = 0] = await skillIds(world, "typescript", "react");
+  await cvs.update({
+    id,
+    setSkills: [typescript, react].map((skillId) => ({ skillId, years: null, level: null })),
+  });
+  const kinds = new Map((await get(id)).skills.map((one) => [one.label.en, one.category]));
+  expect(kinds).toEqual(
+    new Map([
+      ["TypeScript", "programming_language"],
+      ["React", "framework_library"],
+    ]),
+  );
 });

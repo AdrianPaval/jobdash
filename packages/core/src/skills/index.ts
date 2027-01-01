@@ -1,4 +1,4 @@
-import { role, skill, skillAlias } from "@jobdash/db/schema/skills";
+import { role, skill, skillAlias, type SKILL_CATEGORIES } from "@jobdash/db/schema/skills";
 import { asc, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { can, type Actor } from "../access/index";
@@ -11,6 +11,7 @@ export type SkillOption = {
   label: Label;
   /** Its other names, to find it by. */
   aliases: string[];
+  category: (typeof SKILL_CATEGORIES)[number];
   isLanguage: boolean;
 };
 export type RoleOption = { id: number; label: Label };
@@ -30,6 +31,7 @@ export const createSkills = ({ db }: Deps, actor: Actor) => ({
           label: { en: skill.labelEn, it: italianLabel(skill) },
           aliases: sql<string>`json_group_array(${skillAlias.alias})
             filter (where ${skillAlias.alias} not in (${skill.labelEn}, ${italianLabel(skill)}))`,
+          category: skill.category,
           isLanguage: sql<number>`${skill.category} = 'spoken_language'`.mapWith(Boolean),
         })
         .from(skill)

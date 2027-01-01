@@ -47,6 +47,8 @@ function Harness({ first }: { first: Entry[] }) {
   const latest = useRef(jobs);
   return (
     <Entries
+      template="letter"
+      tagsOf={null}
       section="experience"
       entries={jobs}
       selected={selected}
@@ -57,7 +59,7 @@ function Harness({ first }: { first: Entry[] }) {
         onSave(toSaved("experience", latest.current));
       }}
       language="en"
-      words={en.cvs.letterWords}
+      words={en.cvs.printWords}
       limits={LIMITS}
       tags={{
         ...{ options: [], skills: [], onCv: new Set(), isCvFull: false, asked: null },
