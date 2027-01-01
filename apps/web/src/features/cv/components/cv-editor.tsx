@@ -9,19 +9,30 @@ import type {
   Scope,
   SkillOption,
 } from "@jobdash/core";
-import type { CvChanges } from "@jobdash/core/schemas";
+import type { CvChanges, CvText } from "@jobdash/core/schemas";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ActionResult } from "@/server/define-action";
 import { SelectField } from "@/ui/field";
-import { toJob, toSaved, type Job } from "../jobs";
+import {
+  isWaiting,
+  readEntries,
+  readLinks,
+  readUrl,
+  SECTIONS,
+  toSaved,
+  toSavedLinks,
+  type Entries as AllEntries,
+  type Link,
+} from "../entries";
 import { useMarket, type ReadMarket } from "../use-market";
 import { CvDetails, CvDetailsSheet } from "./cv-details";
 import { CvSettings, type Settings } from "./cv-settings";
 import { CvSkills } from "./cv-skills";
-import { Experience, isWaiting } from "./experience";
+import { Entries } from "./entries";
 import { FieldReport, type FocusedField } from "./field-report";
 import { LetterPage, type LetterWords, type PageText, type TextField } from "./letter-page";
+import { Links } from "./links";
 import { MarketFit } from "./market-fit";
 import { RoleOptions } from "./role-options";
 import { SaveStatus } from "./save-status";
@@ -45,16 +56,23 @@ type Props = {
   children?: ReactNode;
 };
 
+type Lists = AllEntries & { links: Link[] };
+
 /** A CV: its page to write on, with its settings and skills beside it. It saves by itself. */
 export function CvEditor(props: Props) {
   const { cv, skills: options, roles, limits, words, save, startWithSkills = false } = props;
   const t = useTranslations("cvs");
-  const [settings, setSettings] = useState<Settings>(cv);
+  const [settings, setSettings] = useState<Settings>({
+    ...cv,
+    privacyConsent: cv.content?.privacyConsent ?? null,
+  });
   const [skills, setSkills] = useState(cv.skills);
   const [text, setText] = useState(() => textOf(cv));
   const [focused, setFocused] = useState<FocusedField | null>(null);
-  const [jobs, setJobs] = useState(() => (cv.content?.experience ?? []).map(toJob));
-  const [isTypingDate, setIsTypingDate] = useState(false);
+  const [lists, setLists] = useState(() => listsOf(cv));
+  /** The entry that is worked on, or the links. */
+  const [selected, setSelected] = useState<string | null>(null);
+  const [isTyping, setIsTyping] = useState(false);
   const [isEmailWrong, setIsEmailWrong] = useState(false);
   const [isSheetOpen, setIsSheetOpen] = useState(startWithSkills);
   /** Until the text is touched. Later, a turned tablet must not take the focus out of it. */
@@ -77,12 +95,17 @@ export function CvEditor(props: Props) {
     const trimmed = email.trim();
     return trimmed === "" || new RegExp(limits.email).test(trimmed);
   };
+  const hasWaiting = ({ links, ...entries }: Lists) =>
+    links.some(({ urlText }) => readUrl(urlText, limits.link.url) === undefined) ||
+    SECTIONS.some((section) =>
+      entries[section].some((entry) => isWaiting(entry, limits.entry.url)),
+    );
   const write = (field: TextField, value: string) => {
     setText((now) => ({ ...now, [field]: value }));
     if (field === "email") {
       // The server refuses half an address, and with it all that is saved beside it.
       const isWhole = isAddress(value);
-      hold(!isWhole || jobs.some(isWaiting));
+      hold(!isWhole || hasWaiting(lists));
       if (!isWhole) return;
       setIsEmailWrong(false);
     }
@@ -94,7 +117,7 @@ export function CvEditor(props: Props) {
   }, []);
 
   // Undo can come late: after more changes, or when this page has been left.
-  const latestJobs = useRef(jobs);
+  const latest = useRef(lists);
   const isHere = useRef(true);
   useEffect(() => {
     isHere.current = true;
@@ -102,24 +125,25 @@ export function CvEditor(props: Props) {
       isHere.current = false;
     };
   }, []);
-  const changeJobs = (update: (jobs: Job[]) => Job[]) => {
-    const next = update(latestJobs.current);
-    latestJobs.current = next;
-    setJobs(next);
-    hold(next.some(isWaiting) || !isAddress(text.email));
-    edit({ text: { experience: next.map(toSaved) } });
+  const change = (changes: Partial<Lists>, saved: CvText) => {
+    const next = { ...latest.current, ...changes };
+    latest.current = next;
+    setLists(next);
+    hold(hasWaiting(next) || !isAddress(text.email));
+    edit({ text: saved });
     if (!isHere.current) void flush().then(() => window.location.assign(`/cvs/${cv.id}`));
   };
 
   const onCv = useMemo(() => new Set(skills.map(({ skillId }) => skillId)), [skills]);
   const changeSettings = (changes: Partial<Settings>) => {
     setSettings((now) => ({ ...now, ...changes }));
-    const { language, targetRoleId } = changes;
+    const { language, targetRoleId, privacyConsent } = changes;
     if (language !== undefined) edit({ language });
     if (targetRoleId !== undefined) {
       expectNewRole();
       edit({ targetRoleId });
     }
+    if (typeof privacyConsent === "boolean") edit({ text: { privacyConsent } });
   };
 
   const details = (
@@ -197,7 +221,7 @@ export function CvEditor(props: Props) {
               {isEmailWrong && t("emailWrong")}
             </p>
             <p role="status" className="font-semibold empty:hidden">
-              {!isTypingDate && jobs.some(isWaiting) && t("job.datesWrong")}
+              {!isTyping && hasWaiting(lists) && t("entry.waiting")}
             </p>
           </div>
           <CvDetailsSheet isOpen={isSheetOpen} onOpenChange={setIsSheetOpen}>
@@ -220,15 +244,40 @@ export function CvEditor(props: Props) {
                     setIsEmailWrong(!isAddress(text.email));
                   }}
                   emailErrorId={isEmailWrong ? emailErrorId : undefined}
+                  hasPrivacyLine={settings.privacyConsent === true}
+                  links={
+                    <Links
+                      links={lists.links}
+                      change={(update) => {
+                        const links = update(latest.current.links);
+                        change({ links }, { links: toSavedLinks(links) });
+                      }}
+                      isOpen={selected === "links"}
+                      onOpen={() => {
+                        setSelected("links");
+                      }}
+                      limits={limits.link}
+                      onTyping={setIsTyping}
+                    />
+                  }
                 >
-                  <Experience
-                    jobs={jobs}
-                    change={changeJobs}
-                    language={settings.language}
-                    words={words[settings.language]}
-                    limits={limits.job}
-                    onDateFocus={setIsTypingDate}
-                  />
+                  {SECTIONS.map((section) => (
+                    <Entries
+                      key={section}
+                      section={section}
+                      entries={lists[section]}
+                      change={(update) => {
+                        const entries = update(latest.current[section]);
+                        change({ [section]: entries }, { [section]: toSaved(section, entries) });
+                      }}
+                      selected={selected}
+                      onSelect={setSelected}
+                      language={settings.language}
+                      words={words[settings.language]}
+                      limits={limits.entry}
+                      onTyping={setIsTyping}
+                    />
+                  ))}
                 </LetterPage>
               </FieldReport>
             </div>
@@ -251,4 +300,12 @@ const textOf = ({ content }: Cv): PageText => ({
   phone: content?.basics.phone ?? "",
   city: content?.basics.location.city ?? "",
   summary: content?.summary ?? "",
+});
+
+const listsOf = ({ content }: Cv): Lists => ({
+  links: readLinks(content?.basics.links ?? []),
+  experience: readEntries("experience", content?.experience ?? []),
+  projects: readEntries("projects", content?.projects ?? []),
+  education: readEntries("education", content?.education ?? []),
+  certifications: readEntries("certifications", content?.certifications ?? []),
 });

@@ -1,5 +1,5 @@
 import type { Cv, MarketFit, RoleOption, Scope, SkillOption } from "@jobdash/core";
-import type { CvChanges } from "@jobdash/core/schemas";
+import type { CvChanges, CvText } from "@jobdash/core/schemas";
 import axe from "axe-core";
 import { NextIntlClientProvider } from "next-intl";
 import { beforeEach, expect, test, vi } from "vitest";
@@ -42,15 +42,16 @@ const LIMITS = {
   years: 40,
   levels: ["A1", "A2", "B1", "B2", "C1", "C2", "native"],
   text: { fullName: 100, headline: 120, email: 254, phone: 40, city: 100, summary: 1200 },
-  job: {
-    role: 120,
-    organisation: 120,
+  entry: {
+    title: 120,
     location: 100,
-    description: 1500,
+    long: 1500,
+    url: 500,
     highlight: 300,
     highlights: 8,
-    jobs: 20,
+    count: { experience: 20, projects: 15, education: 10, certifications: 20 },
   },
+  link: { count: 2, label: 40, url: 500 },
   email: String.raw`^[^\s@]+@[^\s@]+\.[a-z]{2,}$`,
 } as const;
 const CV: Cv = {
@@ -144,7 +145,7 @@ const saves = () => save.mock.calls.map(([changes]) => changes);
 function outcome() {
   const skills = new Map<number, unknown>();
   let settings = {};
-  let text = {};
+  let text: CvText = {};
   for (const { setSkills = [], removeSkills = [], text: typed, ...rest } of saves()) {
     settings = { ...settings, ...rest };
     text = { ...text, ...typed };
@@ -420,10 +421,10 @@ test("a job's half date waits, says so, and holds up nothing else", async () => 
   const content = CV.content && { ...CV.content, experience: [job] };
   await renderEditor({ ...CV, content });
   await page.getByRole("button", { name: /2021 – present/ }).click();
-  await page.getByRole("textbox", { name: t.job.start }).fill("20");
-  await expect.element(page.getByText(t.job.datesWrong)).not.toBeInTheDocument();
-  await page.getByRole("textbox", { name: t.job.location }).fill("Genova");
-  await expect.element(page.getByText(t.job.datesWrong)).toBeVisible();
+  await page.getByRole("textbox", { name: t.entry.start }).fill("20");
+  await expect.element(page.getByText(t.entry.waiting)).not.toBeInTheDocument();
+  await page.getByRole("textbox", { name: t.entry.location }).fill("Genova");
+  await expect.element(page.getByText(t.entry.waiting)).toBeVisible();
   await expect
     .poll(outcome)
     .toMatchObject({ text: { experience: [{ id: "job-01", start: "2021", location: "Genova" }] } });
@@ -434,12 +435,104 @@ test("a job's half date waits, says so, and holds up nothing else", async () => 
   };
   leave();
   await expect.poll(() => confirm.mock.calls).toEqual([[t.leaveUnsaved]]);
-  await page.getByRole("textbox", { name: t.job.start }).fill("2020-02");
-  await expect.element(page.getByText(t.job.datesWrong)).not.toBeInTheDocument();
+  await page.getByRole("textbox", { name: t.entry.start }).fill("2020-02");
+  await expect.element(page.getByText(t.entry.waiting)).not.toBeInTheDocument();
   leave();
   await expect.poll(() => router.push.mock.calls).toHaveLength(1);
   expect(outcome()).toMatchObject({ text: { experience: [{ start: "2020-02" }] } });
   confirm.mockRestore();
+});
+
+const addLink = () => page.getByRole("button", { name: t.link.add });
+const address = () => page.getByRole("textbox", { name: t.link.url });
+const label = () => page.getByRole("textbox", { name: t.link.label });
+
+test("a link is added at the end of the contact line, and saved with its https", async () => {
+  const screen = await renderEditor();
+  await addLink().click();
+  await expect.element(label()).toHaveFocus();
+  await userEvent.keyboard("Code{Tab}code.example/al");
+  await expect.element(page.getByText(t.link.urlWrong)).not.toBeInTheDocument();
+  await expect
+    .element(page.getByRole("button", { name: t.link.edit.replace("{link}", "Code") }))
+    .toHaveTextContent("Code");
+  await expect
+    .poll(outcome)
+    .toMatchObject({ text: { links: [{ label: "Code", url: "https://code.example/al" }] } });
+  expect((await axe.run(screen.container)).violations).toEqual([]);
+
+  await addLink().click();
+  await expect.element(page.getByText(t.link.full.replace("{max, number}", "2"))).toBeVisible();
+  await expect.element(label().nth(1)).toHaveFocus();
+  await page
+    .getByRole("button", { name: t.link.remove.replace("{link}", t.link.untitled) })
+    .click();
+  await expect.element(label()).toHaveFocus();
+  await page.getByRole("button", { name: t.link.remove.replace("{link}", "Code") }).click();
+  await expect.element(addLink()).toHaveFocus();
+  await expect.poll(outcome).toMatchObject({ text: { links: [] } });
+});
+
+test("half a web address waits, says so, and holds up nothing else", async () => {
+  await renderEditor();
+  await addLink().click();
+  await label().fill("Code");
+  await address().fill("code");
+  await expect.element(page.getByText(t.entry.waiting)).not.toBeInTheDocument();
+  await field("phone").fill("+39 000");
+  await expect.element(page.getByText(t.entry.waiting)).toBeVisible();
+  await expect.element(address()).toHaveAttribute("aria-invalid", "true");
+  await expect
+    .poll(outcome)
+    .toMatchObject({ text: { phone: "+39 000", links: [{ label: "Code", url: null }] } });
+  await address().fill("code.example");
+  await field("phone").click();
+  await expect.element(page.getByText(t.entry.waiting)).not.toBeInTheDocument();
+});
+
+test("only one tray is open, and each list is saved on its own", async () => {
+  await renderEditor();
+  const title = (section: "projects" | "certifications") =>
+    page.getByRole("textbox", { name: t.section[section].title, exact: true });
+  await page.getByRole("button", { name: t.section.projects.add }).click();
+  await userEvent.keyboard("Tides");
+  await page.getByRole("button", { name: t.section.certifications.add }).click();
+  await expect.element(title("certifications")).toHaveFocus();
+  await userEvent.keyboard("Skipper");
+  await expect
+    .element(page.getByRole("button", { name: t.entry.remove, exact: true }))
+    .toBeVisible();
+  await page.getByRole("textbox", { name: t.entry.issued }).fill("05/2019");
+  await expect.element(page.getByRole("button", { name: /May 2019/ })).toBeVisible();
+  await title("projects").click();
+  await expect
+    .element(page.getByRole("checkbox", { name: t.section.projects.ongoing }))
+    .toBeVisible();
+  await expect.element(page.getByRole("textbox", { name: t.entry.issued })).not.toBeInTheDocument();
+  // By keyboard: without the app's styles the bar has no height of its own, so the page moves.
+  (addLink().element() as HTMLElement).focus();
+  await userEvent.keyboard("{Enter}");
+  await expect
+    .element(page.getByRole("button", { name: t.entry.remove, exact: true }))
+    .not.toBeInTheDocument();
+  await expect.poll(outcome).toMatchObject({
+    text: {
+      projects: [{ name: "Tides", url: null }],
+      certifications: [{ name: "Skipper", issued: "2019-05" }],
+    },
+  });
+  expect(outcome()).not.toHaveProperty("text.experience");
+});
+
+test("the consent line prints in the CV's language, and can be switched off", async () => {
+  const content = CV.content && { ...CV.content, privacyConsent: true };
+  await renderEditor({ ...CV, language: "it", content });
+  const line = page.getByText(it.cvs.letterWords.privacy);
+  await expect.element(line).toBeVisible();
+  await openSettings();
+  await page.getByRole("checkbox", { name: t.privacy }).click();
+  await expect.element(line).not.toBeInTheDocument();
+  await expect.poll(outcome).toMatchObject({ text: { privacyConsent: false } });
 });
 
 test("the bar names the field, and counts from 80% of its limit", async () => {
@@ -479,6 +572,8 @@ test("a CV that can't be read keeps its skills to edit, and offers no text", asy
   await renderEditor({ ...CV, content: null });
   await expect.element(page.getByText(t.unreadable)).toBeVisible();
   await expect.element(field("fullName")).not.toBeInTheDocument();
+  await openSettings();
+  await expect.element(page.getByRole("checkbox", { name: t.privacy })).not.toBeInTheDocument();
   await years("React").fill("5");
   await expect.poll(outcome).toMatchObject({ skills: { 3: { years: 5 } } });
 });

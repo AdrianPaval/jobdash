@@ -5,43 +5,69 @@ import { useId, useState } from "react";
 import { Button } from "@/ui/button";
 import { Checkbox } from "@/ui/checkbox";
 import { Field } from "@/ui/field";
-import { fieldOf, type DateProblem, type Job } from "../jobs";
+import { fieldOf, readUrl, SHAPES, type DateProblem, type Entry, type Section } from "../entries";
 
-export type DateField = "start" | "end";
+type DateField = "start" | "end";
+export type TrayField = DateField | "url";
 
 type Props = {
-  job: Job;
+  section: Section;
+  entry: Entry;
   title: string;
   index: number;
   count: number;
   problem: DateProblem | null;
-  limits: CvLimits["job"];
-  idOf: (field: DateField) => string;
-  onChange: (changes: Partial<Job>) => void;
+  limits: CvLimits["entry"];
+  idOf: (field: TrayField) => string;
+  onChange: (changes: Partial<Entry>) => void;
   onOngoing: (isOngoing: boolean) => void;
   onAddHighlight: () => void;
   onMove: (by: -1 | 1) => void;
   onSort: () => void;
   onRemove: () => void;
-  onDateFocus: (isTyping: boolean) => void;
+  onTyping: (isTyping: boolean) => void;
 };
 
 const ARROW =
   "grid h-7 w-8 place-items-center rounded-control border border-line bg-sheet hover:bg-hover aria-disabled:cursor-default aria-disabled:text-mute aria-disabled:opacity-60";
 
-/** What belongs to a job but isn't typed on the page. It never prints, so it doesn't look like paper. */
+/** What belongs to an entry but isn't typed on the page. It never prints, so it doesn't look like paper. */
 export function EntryTray(props: Props) {
-  const { job, title, index, count, problem, limits, idOf } = props;
-  const { onChange, onOngoing, onAddHighlight, onMove, onSort, onRemove, onDateFocus } = props;
-  const t = useTranslations("cvs.job");
+  const { section, entry, title, index, count, problem, limits, idOf } = props;
+  const { onChange, onOngoing, onAddHighlight, onMove, onSort, onRemove } = props;
+  const { hasHighlights, hasLocation, hasUrl } = SHAPES[section];
+  const isCertification = section === "certifications";
+  const t = useTranslations("cvs.entry");
+  const tSection = useTranslations("cvs.section");
   const messageId = useId();
-  const [typing, setTyping] = useState<DateField | null>(null);
-  const wrong = typing === null ? fieldOf(problem) : null;
+  const [typing, setTyping] = useState<TrayField | null>(null);
+  /** While something is typed, nothing is wrong with it yet. */
+  const watch = (name: TrayField) => ({
+    onFocus: () => {
+      setTyping(name);
+      props.onTyping(true);
+    },
+    onBlur: () => {
+      setTyping(null);
+      props.onTyping(false);
+    },
+  });
+  const wrong = typing === "start" || typing === "end" ? null : fieldOf(problem);
+  const isUrlWrong = typing !== "url" && readUrl(entry.urlText, limits.url) === undefined;
+  const problemText = (found: DateProblem) => {
+    if (found === "endMissing")
+      return isCertification
+        ? ""
+        : t("problem.endMissing", { ongoing: tSection(`${section}.ongoing`) });
+    if (isCertification && found === "start") return t("problem.issued");
+    if (isCertification && found === "startFuture") return t("problem.issuedFuture");
+    return t(`problem.${found}`);
+  };
   const dateField = (name: DateField) => (
     <Field
       id={idOf(name)}
-      label={t(name)}
-      value={name === "start" ? job.startText : job.endText}
+      label={t(name === "start" && isCertification ? "issued" : name)}
+      value={name === "start" ? entry.startText : entry.endText}
       maxLength={10}
       autoComplete="off"
       aria-describedby={messageId}
@@ -49,26 +75,19 @@ export function EntryTray(props: Props) {
       onChange={({ target }) => {
         onChange(name === "start" ? { startText: target.value } : { endText: target.value });
       }}
-      onFocus={() => {
-        setTyping(name);
-        onDateFocus(true);
-      }}
-      onBlur={() => {
-        setTyping(null);
-        onDateFocus(false);
-      }}
+      {...watch(name)}
     />
   );
   return (
     <div
       role="group"
-      aria-label={t("details", { job: title })}
+      aria-label={t("details", { entry: title })}
       className="mt-1.5 rounded-b-control border-t border-line bg-ground p-3 font-ui text-body"
     >
       <div className="mb-3 flex flex-wrap items-center gap-1.5">
         <button
           type="button"
-          aria-label={t("up", { job: title })}
+          aria-label={t("up", { entry: title })}
           aria-disabled={index === 0}
           onClick={() => {
             onMove(-1);
@@ -79,7 +98,7 @@ export function EntryTray(props: Props) {
         </button>
         <button
           type="button"
-          aria-label={t("down", { job: title })}
+          aria-label={t("down", { entry: title })}
           aria-disabled={index === count - 1}
           onClick={() => {
             onMove(1);
@@ -98,12 +117,13 @@ export function EntryTray(props: Props) {
             {t("sort")}
           </Button>
         )}
-        {job.highlights.length < limits.highlights ? (
+        {hasHighlights && entry.highlights.length < limits.highlights && (
           <Button size="small" onClick={onAddHighlight}>
             <Plus aria-hidden size={16} />
             {t("addHighlight")}
           </Button>
-        ) : (
+        )}
+        {entry.highlights.length >= limits.highlights && (
           <span className="text-meta text-mute">
             {t("highlightsFull", { max: limits.highlights })}
           </span>
@@ -111,7 +131,7 @@ export function EntryTray(props: Props) {
       </div>
       <div className="grid gap-x-4 sm:grid-cols-2">
         {dateField("start")}
-        {job.isOngoing ? (
+        {isCertification ? null : entry.isOngoing ? (
           <div>
             <p className="font-semibold">{t("end")}</p>
             <p className="mt-1 rounded-control border border-dashed border-mute px-3 py-[9px] text-mute">
@@ -128,25 +148,45 @@ export function EntryTray(props: Props) {
         role="status"
         className={`mt-1 min-h-5 text-meta ${wrong ? "font-semibold" : "text-mute"}`}
       >
-        {wrong && problem ? t(`problem.${problem}`) : t("dateHelp")}
+        {wrong && problem ? problemText(problem) : t("dateHelp")}
       </p>
       <div className="mt-2 grid gap-3">
-        <Checkbox
-          label={t("ongoing")}
-          checked={job.isOngoing}
-          onChange={({ target }) => {
-            onOngoing(target.checked);
-          }}
-        />
-        <Field
-          label={t("location")}
-          value={job.location}
-          maxLength={limits.location}
-          autoComplete="off"
-          onChange={({ target }) => {
-            onChange({ location: target.value });
-          }}
-        />
+        {!isCertification && (
+          <Checkbox
+            label={tSection(`${section}.ongoing`)}
+            checked={entry.isOngoing}
+            onChange={({ target }) => {
+              onOngoing(target.checked);
+            }}
+          />
+        )}
+        {hasLocation && (
+          <Field
+            label={t("location")}
+            value={entry.location}
+            maxLength={limits.location}
+            autoComplete="off"
+            onChange={({ target }) => {
+              onChange({ location: target.value });
+            }}
+          />
+        )}
+        {hasUrl && (
+          <Field
+            id={idOf("url")}
+            label={t("url")}
+            help={t("urlHelp")}
+            error={isUrlWrong ? t("urlWrong") : undefined}
+            value={entry.urlText}
+            maxLength={limits.url}
+            inputMode="url"
+            autoComplete="off"
+            onChange={({ target }) => {
+              onChange({ urlText: target.value });
+            }}
+            {...watch("url")}
+          />
+        )}
       </div>
       <p className="mt-2 text-meta text-mute">{t("notPrinted")}</p>
     </div>

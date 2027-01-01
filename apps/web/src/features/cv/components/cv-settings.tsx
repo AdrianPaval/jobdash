@@ -1,12 +1,19 @@
 import type { Cv, CvLimits, RoleOption } from "@jobdash/core";
 import { ChevronRight } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useRef } from "react";
+import { useId, useRef } from "react";
+import { Checkbox } from "@/ui/checkbox";
 import { Field, SelectField } from "@/ui/field";
 import { SECTION_HEADING } from "@/ui/section-heading";
 import { RoleOptions } from "./role-options";
 
-export type Settings = { name: string; language: "en" | "it"; targetRoleId: number | null };
+export type Settings = {
+  name: string;
+  language: "en" | "it";
+  targetRoleId: number | null;
+  /** Whether the consent line prints. Null when the CV's text can't be read. */
+  privacyConsent: boolean | null;
+};
 
 type Props = {
   cv: Cv;
@@ -18,11 +25,12 @@ type Props = {
   onName: (name: string) => void;
 };
 
-/** A CV's name, language and target role, folded behind a line that sums them up. */
+/** A CV's name, language, target role and consent line, folded behind a line that sums them up. */
 export function CvSettings({ cv, settings, roles, limits, onChange, onName }: Props) {
   const t = useTranslations("cvs");
   const locale = useLocale() === "it" ? "it" : "en";
-  const { name, language, targetRoleId } = settings;
+  const { name, language, targetRoleId, privacyConsent } = settings;
+  const privacyHelpId = useId();
   const nameBefore = useRef(cv.name);
   const chosen =
     roles.find(({ id }) => id === targetRoleId)?.label ??
@@ -76,6 +84,21 @@ export function CvSettings({ cv, settings, roles, limits, onChange, onName }: Pr
         >
           <RoleOptions roles={roles} current={cv} />
         </SelectField>
+        {privacyConsent !== null && (
+          <div>
+            <Checkbox
+              label={t("privacy")}
+              aria-describedby={privacyHelpId}
+              checked={privacyConsent}
+              onChange={({ target }) => {
+                onChange({ privacyConsent: target.checked });
+              }}
+            />
+            <p id={privacyHelpId} className="mt-1 text-meta text-mute">
+              {t("privacyHelp")}
+            </p>
+          </div>
+        )}
       </div>
     </details>
   );
