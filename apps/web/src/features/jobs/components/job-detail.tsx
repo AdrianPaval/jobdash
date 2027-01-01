@@ -7,6 +7,7 @@ import { ButtonLink } from "@/ui/button";
 import type { NoCv } from "../no-cv";
 import { NewTag, PostedOn, usePlace } from "./job-facts";
 import { MatchDetail } from "./match";
+import { StatedSalary } from "./salary";
 import { SkillChips } from "./skill-chips";
 import { SOURCE_LINK, SourceLinks } from "./source-links";
 
@@ -34,6 +35,7 @@ export function JobDetail({ job, cv, noCv, saved }: Props) {
           )}
         />
       </p>
+      {job.salary && <StatedSalary salary={job.salary} />}
       {job.closedAt && (
         <p className="mt-2 flex items-center gap-1.5 text-meta font-semibold">
           <Info aria-hidden size={16} className="flex-none" />

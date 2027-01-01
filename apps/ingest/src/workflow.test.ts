@@ -59,6 +59,7 @@ test("a run reads every page and stores the jobs, and a second one adds none", a
   expect(await run(byHand)).toEqual({
     status: "ok",
     sources: { jobicy: { status: "ok", fetched: 16, new: 6, updated: 0, invalid: 0 } },
+    salariesRead: 0,
     skillsRead: 6,
     aggregated: [today()],
     rolledUp: [],
@@ -467,6 +468,7 @@ test("one broken board fails alone, and the next one of its system waits for it"
       "recruitee:pontile-studio": { status: "ok", fetched: 4, new: 2, updated: 0, invalid: 0 },
       "workable:altopiano": { status: "ok", fetched: 4, new: 2, updated: 0, invalid: 0 },
     },
+    salariesRead: 0,
     skillsRead: 10,
     aggregated: [today()],
     rolledUp: [],

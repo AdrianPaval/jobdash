@@ -5,6 +5,7 @@ import { finishSource, unseenPostings } from "./finish-source";
 import { prune } from "./prune";
 import { purgesToDo, purgeSource } from "./purge-source";
 import { rollUpWeek, weeksToRollUp } from "./roll-up";
+import { readSalaries } from "./read-salaries";
 import { finishRun, startRun, takeRequest } from "./runs";
 import { savePostings } from "./save-postings";
 
@@ -24,6 +25,7 @@ type Input<Operation> = Operation extends (deps: Deps, input: infer T) => unknow
 /** Everything the ingest Workflow writes, one call per step. Each call may be repeated safely. */
 export const createIngest = (deps: Deps) => ({
   startRun: (input: Input<typeof startRun>) => startRun(deps, input),
+  readSalaries: (input: Input<typeof readSalaries>) => readSalaries(deps, input),
   takeRequest: (input: Input<typeof takeRequest>) => takeRequest(deps, input),
   savePostings: (input: Input<typeof savePostings>) => savePostings(deps, input),
   unseenPostings: (input: Input<typeof unseenPostings>) => unseenPostings(deps, input),

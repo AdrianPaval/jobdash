@@ -11,6 +11,7 @@ import { inList } from "../in-list";
 import { companyKey, requisitionKeyOf } from "./matchable";
 import { eligibleCountriesSchema, type NormalizedPosting } from "./normalized-posting";
 import { refreshJobs } from "./refresh-jobs";
+import { salaryColumns } from "./salary/index";
 
 /** Later than this, the same company, title and place are another opening (ADR 0016). */
 const SAME_JOB_WITHIN_MS = 30 * 24 * 60 * 60 * 1000;
@@ -24,10 +25,12 @@ async function prepare(item: NormalizedPosting) {
   const { companyName, descriptionHtml, eligibleCountries, ...columns } = item;
   const html = sanitizeDescription(descriptionHtml);
   const nameKey = companyKey(companyName);
+  const textPlain = plainText(html);
   return {
     company: { name: companyName, nameKey },
     posting: {
       ...columns,
+      ...salaryColumns(item, textPlain),
       eligibleCountries: eligibleCountries && JSON.stringify(eligibleCountries),
       contentHash: await hashOf(item.title, html),
     },
@@ -38,6 +41,7 @@ async function prepare(item: NormalizedPosting) {
       workMode: item.workMode,
     },
     html,
+    textPlain,
   };
 }
 type Prepared = Awaited<ReturnType<typeof prepare>>;
@@ -212,7 +216,7 @@ function insertPosting(db: Db, run: Run, item: Prepared): BatchItem<"sqlite">[] 
     db.insert(postingDescription).values({
       postingId: NEW_ROW,
       htmlSanitized: item.html,
-      textPlain: plainText(item.html),
+      textPlain: item.textPlain,
       contentHash: item.posting.contentHash,
     }),
     // The description's key is the posting's id.
@@ -231,7 +235,7 @@ function updatePosting(db: Db, run: Run, { item, known }: Change): BatchItem<"sq
   const { id } = known.posting;
   const description = {
     htmlSanitized: item.html,
-    textPlain: plainText(item.html),
+    textPlain: item.textPlain,
     contentHash: item.posting.contentHash,
   };
   return [

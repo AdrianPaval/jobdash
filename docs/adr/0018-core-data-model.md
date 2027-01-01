@@ -61,7 +61,7 @@ Unique `(ingest_run_id, source_key)`. Index `(source_key, id DESC)` for the admi
 | identity | `id`, `source_key` FK, `source_id`, `job_id` FK (not null), `company_id` FK |
 | content | `title`, `category` (allowlist value), `url`, `apply_url`, `content_hash`, `has_full_description` |
 | location | `work_mode` (remote \| hybrid \| onsite \| unknown), `eligible_countries` JSON (ISO-3166 alpha-2; `[]` = worldwide, null = the source doesn't say), `location_text`, `city` null, `country` null |
-| salary | `salary_min`, `salary_max`, `salary_currency`, `salary_period` (year \| month \| day \| hour), `salary_text`, `salary_annual_eur_min`, `salary_annual_eur_max`, `salary_config_version`, all null when unknown |
+| salary | `salary_min`, `salary_max`, `salary_currency`, `salary_period` (year \| month \| day \| hour), `salary_text`, `salary_annual_eur_min`, `salary_annual_eur_max`, `salary_origin` (field \| text), `salary_parser_version`, `salary_config_version`, all null when unknown |
 | lifecycle | `posted_at`, `expires_at` null, `first_seen_at`, `last_seen_at`, `last_seen_run_id`, `missed_ok_runs`, `closed_at` null, `close_reason` null (expired \| gone_410 \| status_closed \| absent \| stale), `reopened_count`, `updated_at` |
 
 Indexes:
@@ -70,7 +70,10 @@ Indexes:
 - `(source_key) WHERE closed_at IS NULL`, for close detection;
 - `(closed_at)`, for pruning.
 
-The annual EUR values are derived once at ingest from a versioned static FX and working-hours config.
+The annual EUR values are derived at ingest from a versioned static FX and working-hours config, and again when it changes (2027-01-01, [#22](https://github.com/AdrianPaval/jobdash/issues/22)). It lives in code, `core/ingest/salary/annual.ts`, and not in `app_setting`:
+- **Rates:** the European Central Bank's reference rates of 2026-12-31, updated by hand.
+- **Periods:** a month × 12, or × 13 to × 15 when the text says so; an hour × 2,080; a day has no annual value, because daily rates are mostly freelance.
+- **Limits:** outside €8k–€400k a year there is no annual value.
 
 **`posting_description`**: kept separate, so the hot `posting` table stays narrow and pruning is a plain `DELETE`.
 `posting_id` PK/FK (cascade), `html_sanitized`, `text_plain`, `content_hash`. Deleted 90 days after the job closes ([0016](0016-daily-ingestion-sync-design.md)).
