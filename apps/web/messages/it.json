@@ -114,6 +114,23 @@
     "company": "Azienda",
     "where": "Dove",
     "noPlace": "Non indicato",
+    "salary": {
+      "title": "Retribuzione",
+      "none": "n.d.",
+      "thousands": "{amount}k €",
+      "about": "≈ {amount}",
+      "from": "da {amount}",
+      "upTo": "fino a {amount}",
+      "per": {
+        "year": "{amount} all’anno",
+        "month": "{amount} al mese",
+        "day": "{amount} al giorno",
+        "hour": "{amount} all’ora"
+      },
+      "inEuro": "≈ {amount} all’anno",
+      "fromText": "letta nella descrizione",
+      "unplaced": "{words} (valuta o periodo non indicati)"
+    },
     "posted": "Pubblicato",
     "source": "Fonte:",
     "alsoOn": "anche su",

@@ -62,6 +62,8 @@ export async function runIngest(
   if (!started.ok) return { status: started.error.code };
   const { runId, sourceKeys, restingKeys } = started.value;
 
+  // Before the sources: a posting that is up to date by then doesn't count as changed.
+  const salariesRead = await readSalaries(env, step);
   const queues = Map.groupBy(
     sources.filter(({ key }) => sourceKeys.includes(key)),
     ({ key, board }) => board?.ats ?? key,
@@ -90,6 +92,7 @@ export async function runIngest(
     // So that a run which asked nobody can't pass for one that worked.
     status: sourceKeys.length > 0 ? status : "nothing_read",
     sources: Object.fromEntries([...reports.flat(), ...resting]) as Record<string, unknown>,
+    salariesRead,
     skillsRead,
     aggregated,
     rolledUp,
@@ -207,6 +210,29 @@ async function deleteAwayGuests(env: IngestEnv, step: WorkflowStep) {
     );
   } catch (error) {
     console.error("The housekeeping step stopped", error);
+    return null;
+  }
+}
+
+/**
+ * Reads the salaries again when the parser or the rates have changed (ADR 0025). Gives how many postings it
+ * read. Null when that failed: the sources bring their own up to date, and the next run goes on.
+ */
+async function readSalaries(env: IngestEnv, step: WorkflowStep) {
+  let read = 0;
+  let after: number | null = null;
+  try {
+    for (let part = 1; part === 1 || after !== null; part++) {
+      const from: number | null = after;
+      const done: { read: number; next: number | null } = await step.do(`salaries: ${part}`, () =>
+        ingestIn(env).readSalaries({ after: from }),
+      );
+      read += done.read;
+      after = done.next;
+    }
+    return read;
+  } catch (error) {
+    console.error("The salary step stopped", error);
     return null;
   }
 }

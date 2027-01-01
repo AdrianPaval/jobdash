@@ -78,11 +78,13 @@ Salary uses two salary markets instead (below).
 
   There is no Global salary band: US employers dominate it, and it would mislead an Italy-based reader.
 - **Inputs:**
-  - Structured salary fields are used, plus a new **EN/IT description salary parser**. It is a pure, versioned function (`salary_parser_version`) run during normalization, **before the representative posting is chosen**, because a posting with a salary wins that choice. It writes `posting.salary_*` with `salary_origin` (field | text). A version bump reparses open postings. It is fixture-tested on recorded Satispay, WWR and Remotive samples.
+  - Structured salary fields are used, plus a new **EN/IT description salary parser**. It is a pure, versioned function (`salary_parser_version`) run during normalization, **before the representative posting is chosen**, because a posting with a salary wins that choice. It writes `posting.salary_*` with `salary_origin` (field | text). A version bump reparses open postings. It is tested on texts that we wrote ourselves, never on real ones.
+    - **Built 2027-01-01** ([#22](https://github.com/AdrianPaval/jobdash/issues/22)), in `core/ingest/salary`. A field comes before the text. Of several salaries in a text, the first counts. Net pay, bonuses, on-target earnings, budgets, funding and weekly pay aren't read.
+    - The reading again is a step at the start of the run, before the sources, so that a posting which only changed in this way doesn't count as updated. It covers closed postings that still have their text.
   - Predicted salaries are never used ([0019](0019-additional-job-sources.md)).
   - **RemoteOK salaries are excluded** from insights, because the API has no currency or period field. They still display on the job.
 - **Per requisition:** the midpoint of `salary_annual_eur_min/max`, or the single value when only one is given, from the representative posting. Values outside **€8k–€400k a year** are dropped as outliers.
-- **Output:** p25, p50 and p75 in EUR, with n = salaries quoted. The FX/hours config version comes from `app_setting`.
+- **Output:** p25, p50 and p75 in EUR, with n = salaries quoted. The FX/hours config is in code ([0018](0018-core-data-model.md)).
 
 ### Storage
 

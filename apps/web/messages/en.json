@@ -114,6 +114,23 @@
     "company": "Company",
     "where": "Where",
     "noPlace": "Not stated",
+    "salary": {
+      "title": "Salary",
+      "none": "n/a",
+      "thousands": "€{amount}k",
+      "about": "≈ {amount}",
+      "from": "from {amount}",
+      "upTo": "up to {amount}",
+      "per": {
+        "year": "{amount} a year",
+        "month": "{amount} a month",
+        "day": "{amount} a day",
+        "hour": "{amount} an hour"
+      },
+      "inEuro": "≈ {amount} a year",
+      "fromText": "read in the description",
+      "unplaced": "{words} (currency or period not stated)"
+    },
     "posted": "Posted",
     "source": "Source:",
     "alsoOn": "also on",

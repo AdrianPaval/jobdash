@@ -30,6 +30,7 @@ const job = (id: number, title: string, percent: number | null): JobRow => ({
   location: "Anywhere",
   postedAt: new Date("2026-12-20T09:00:00Z"),
   isNew: false,
+  salary: null,
   applyUrl: `https://source.example/${id}/apply`,
   attribution: { source: "Jobicy", url: `https://source.example/${id}`, rel: "noopener" },
   alsoOn: [],

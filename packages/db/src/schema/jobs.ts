@@ -26,6 +26,7 @@ export const CATEGORIES = [
 ] as const;
 export const WORK_MODES = ["remote", "hybrid", "onsite", "unknown"] as const;
 export const SALARY_PERIODS = ["year", "month", "day", "hour"] as const;
+export const SALARY_ORIGINS = ["field", "text"] as const;
 export const CLOSE_REASONS = ["expired", "gone_410", "status_closed", "absent", "stale"] as const;
 export const SENIORITIES = ["intern", "junior", "mid", "senior", "lead", "unknown"] as const;
 /** `dictionary` is final for now. The last two wait for the AI step (issue #13). */
@@ -130,7 +131,16 @@ export const posting = sqliteTable(
     salaryMax: real("salary_max"),
     salaryCurrency: text("salary_currency"),
     salaryPeriod: text("salary_period", { enum: SALARY_PERIODS }),
+    /** The source's own words, when it gives an amount that we can't place. */
     salaryText: text("salary_text"),
+    /** Whether the source gave the amounts above in a field, or we read them in its text (ADR 0025). */
+    salaryOrigin: text("salary_origin", { enum: SALARY_ORIGINS }),
+    /** In whole euros a year. Null when it can't be said, as for a daily rate. */
+    salaryAnnualEurMin: integer("salary_annual_eur_min"),
+    salaryAnnualEurMax: integer("salary_annual_eur_max"),
+    /** What the text was read with, and what the euros were worked out with. */
+    salaryParserVersion: integer("salary_parser_version"),
+    salaryConfigVersion: integer("salary_config_version"),
     postedAt: time("posted_at"),
     expiresAt: time("expires_at"),
     /** Stored before its source's first successful run finished, so its true start isn't known. */
@@ -154,6 +164,7 @@ export const posting = sqliteTable(
     check("posting_category_check", oneOf(table.category, CATEGORIES)),
     check("posting_work_mode_check", oneOf(table.workMode, WORK_MODES)),
     check("posting_salary_period_check", oneOf(table.salaryPeriod, SALARY_PERIODS)),
+    check("posting_salary_origin_check", oneOf(table.salaryOrigin, SALARY_ORIGINS)),
     check("posting_close_reason_check", oneOf(table.closeReason, CLOSE_REASONS)),
   ],
 );

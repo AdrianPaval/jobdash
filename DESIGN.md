@@ -346,6 +346,8 @@ Breakpoints:
 - **768–1023px:** the detail becomes a right slide-over sheet, `min(440px, 92vw)` wide, over a scrim of ink at 35% (black at 55% in dark). Escape or a Back button closes it. The salary column hides.
 - **<768px:** an ink top bar holds the wordmark, the role under it, and the CV select. A four-slot bottom tab bar sits on a sheet, inset for the safe area. Table rows render as a list, with the title and chips on the left and the match on the right. Sort headers become a row of pills, which wraps. The detail opens as a full-screen sheet. Production should render a `<ul>` of rows here, not CSS-blocked table cells.
 
+**Salary in Search** (2027-01-01, ticket 2.5): the column says euros a year in thousands, "€35–45k" / "35–45k €", with "≈" when we worked them out from another currency or period, and a muted "n/a" / "n.d." when nothing is stated. A daily rate stays one. An amount without a currency (RemoteOK) shows only in the detail, with "currency or period not stated". The detail gives the amount as it was stated, its yearly euros, and "read in the description" when a field didn't say it. The column shows from 1280px on. Below that the salary folds under the title, because the Italian table has no room for it beside the detail plane. It can't be sorted yet.
+
 ### Market insights page
 
 Layout "A · Brief", picked by the owner on 2026-12-23. It runs as one reading column in the main area, and it has no detail plane.

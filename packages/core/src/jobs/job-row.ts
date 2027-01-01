@@ -5,8 +5,20 @@ import { sql, type SQLWrapper } from "drizzle-orm";
 import { z } from "zod";
 import type { CvProfile } from "../cv/profile";
 import { matchOf, type Match } from "../scoring/match";
+import type { Range, Salary } from "../ingest/salary/annual";
 import { attributionFor, type Attribution } from "./attribution";
 
+/** What a job pays. Which of these is known depends on its source. */
+export type JobSalary = {
+  /** As it was stated. One end is null when only the other was given. */
+  stated: Salary | null;
+  /** In euros a year, before tax. */
+  annualEuro: Range | null;
+  /** The source's words for an amount whose currency or period it doesn't give. */
+  words: string | null;
+  /** Whether we read it in the description, so that it may be worth a check. */
+  isFromText: boolean;
+};
 export type JobRow = {
   id: number;
   title: string;
@@ -17,6 +29,8 @@ export type JobRow = {
   postedAt: Date;
   /** First seen in the last day. What a source already had when we first read it isn't new. */
   isNew: boolean;
+  /** Null when the posting says nothing of it. */
+  salary: JobSalary | null;
   applyUrl: string;
   /** Which source to name, and its page about this job (ADR 0016). */
   attribution: Attribution;
@@ -79,6 +93,14 @@ export const JOB_ROW = {
   postedAt: job.postedAt,
   firstSeenAt: job.firstSeenAt,
   isBacklog,
+  salaryMin: posting.salaryMin,
+  salaryMax: posting.salaryMax,
+  salaryCurrency: posting.salaryCurrency,
+  salaryPeriod: posting.salaryPeriod,
+  salaryText: posting.salaryText,
+  salaryOrigin: posting.salaryOrigin,
+  salaryAnnualEurMin: posting.salaryAnnualEurMin,
+  salaryAnnualEurMax: posting.salaryAnnualEurMax,
   applyUrl: posting.applyUrl,
   url: posting.url,
   sourceKey: posting.sourceKey,
@@ -90,27 +112,63 @@ export const JOB_ROW = {
   skillWeightTotal: job.skillWeightTotal,
 };
 
-type Stored = Omit<JobRow, "isNew" | "attribution" | "alsoOn" | "skills" | "match"> & {
-  firstSeenAt: Date;
-  isBacklog: number;
-  url: string;
-  sourceKey: string;
-  sourceCompany: string | null;
-  otherPostings: string;
-  jobSkills: string;
-} & Parameters<typeof matchOf>[0];
+type Paid = Pick<
+  typeof posting.$inferSelect,
+  | "salaryMin"
+  | "salaryMax"
+  | "salaryCurrency"
+  | "salaryPeriod"
+  | "salaryText"
+  | "salaryOrigin"
+  | "salaryAnnualEurMin"
+  | "salaryAnnualEurMax"
+>;
+
+/** Anything else, such as "US$", can't be formatted as money. */
+const CODE = /^[A-Z]{3}$/i;
+
+function salaryOf(paid: Paid): JobSalary | null {
+  const { salaryMin: min, salaryMax: max, salaryCurrency: currency, salaryPeriod: period } = paid;
+  const { salaryText: words, salaryAnnualEurMin, salaryAnnualEurMax } = paid;
+  const isStated = (min !== null || max !== null) && CODE.test(currency ?? "") && period !== null;
+  if (!isStated && !words) return null;
+  const hasAnnual = salaryAnnualEurMin !== null || salaryAnnualEurMax !== null;
+  return {
+    stated: isStated && currency ? { min, max, currency, period } : null,
+    annualEuro: hasAnnual ? { min: salaryAnnualEurMin, max: salaryAnnualEurMax } : null,
+    words,
+    isFromText: paid.salaryOrigin === "text",
+  };
+}
+
+type Stored = Omit<JobRow, "isNew" | "salary" | "attribution" | "alsoOn" | "skills" | "match"> &
+  Paid & {
+    firstSeenAt: Date;
+    isBacklog: number;
+    url: string;
+    sourceKey: string;
+    sourceCompany: string | null;
+    otherPostings: string;
+    jobSkills: string;
+  } & Parameters<typeof matchOf>[0];
 
 /** `profile` is the CV to match it against. */
 export function toJobRow(stored: Stored, now: number, profile: CvProfile | null): JobRow {
   const { firstSeenAt, isBacklog, url, sourceKey, sourceCompany, ...rest } = stored;
   const { otherPostings: others, jobSkills: stringified, ...stats } = rest;
-  const { skillsStatus, skillCount, skillWeightTotal, ...row } = stats;
+  const { skillsStatus, skillCount, skillWeightTotal, ...facts } = stats;
+  const { salaryMin, salaryMax, salaryCurrency, salaryPeriod, salaryText, ...unpaid } = facts;
+  const { salaryOrigin, salaryAnnualEurMin, salaryAnnualEurMax, ...row } = unpaid;
   const onCv = new Set(profile?.skills.map(({ skillId }) => skillId));
   const skills = jobSkillsSchema
     .parse(JSON.parse(stringified))
     .map((one) => ({ ...one, isOnCv: onCv.has(one.id) }));
   return {
     ...row,
+    salary: salaryOf({
+      ...{ salaryMin, salaryMax, salaryCurrency, salaryPeriod, salaryText },
+      ...{ salaryOrigin, salaryAnnualEurMin, salaryAnnualEurMax },
+    }),
     isNew: !isBacklog && now - firstSeenAt.getTime() < NEW_FOR_MS,
     attribution: attributionFor({ key: sourceKey, company: sourceCompany }, url),
     alsoOn: otherPostingsSchema

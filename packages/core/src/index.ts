@@ -44,7 +44,15 @@ export type {
 } from "./insights/index";
 export type { InviteListItem, InviteStatus } from "./invites/index";
 export { KNOWN_ATS, type Attribution } from "./jobs/attribution";
-export type { JobDetail, JobList, JobRow, JobSearch, JobSkill, JobSort } from "./jobs/index";
+export type {
+  JobDetail,
+  JobList,
+  JobRow,
+  JobSalary,
+  JobSearch,
+  JobSkill,
+  JobSort,
+} from "./jobs/index";
 export type { Label } from "./labels";
 export { fail, ok, type Result } from "./result";
 export { DEMO_PERSONA } from "./sandbox/persona";

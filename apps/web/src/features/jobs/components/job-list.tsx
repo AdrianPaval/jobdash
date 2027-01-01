@@ -10,6 +10,7 @@ import type { NoCv } from "../no-cv";
 import { NewTag, PostedOn, usePlace } from "./job-facts";
 import { JobRows, OpenJobLink, RowLink } from "./job-rows";
 import { MatchCell } from "./match";
+import { useShortSalary } from "./salary";
 import { SearchLink } from "./search-navigation";
 import { SkillChips } from "./skill-chips";
 import { SOURCE_LINK, SourceLinks } from "./source-links";
@@ -72,6 +73,7 @@ function JobTable({ list, search, noCv, saved }: Props) {
             </SortHead>
             <SortHead by="company" order={list} className="max-2xl:hidden" />
             <th className={`${HEAD} max-2xl:hidden`}>{t("where")}</th>
+            <th className={`${HEAD} max-xl:hidden`}>{t("salary.title")}</th>
             {noCv ? (
               <th className={HEAD}>
                 <NoMatchSort noCv={noCv} className="min-h-7" />
@@ -97,6 +99,9 @@ function JobTable({ list, search, noCv, saved }: Props) {
               <td className={`${CELL} max-2xl:hidden`}>{job.company}</td>
               <td className={`${CELL} max-2xl:hidden`}>
                 <Where job={job} />
+              </td>
+              <td className={`${CELL} max-xl:hidden`}>
+                <Salary job={job} />
               </td>
               <td className={CELL}>
                 <MatchCell match={job.match} noCv={noCv} />
@@ -238,6 +243,7 @@ type TitleProps = { job: JobRow; search: SearchAddress; hasColumns?: boolean };
 function JobTitle({ job, search, hasColumns }: TitleProps) {
   const t = useTranslations("jobs");
   const where = usePlace(job);
+  const salary = useShortSalary(job.salary);
   return (
     <>
       <p className="text-row-title font-bold break-words">
@@ -255,6 +261,7 @@ function JobTitle({ job, search, hasColumns }: TitleProps) {
       <p className={`text-meta text-mute ${hasColumns ? "2xl:hidden" : ""}`}>
         {[job.company, where].filter(Boolean).join(" · ")}
       </p>
+      {salary && <p className={`text-meta ${hasColumns ? "xl:hidden" : ""}`}>{salary}</p>}
       <p className="text-meta text-mute">
         <SourceLinks
           job={job}
@@ -278,6 +285,11 @@ function JobTitle({ job, search, hasColumns }: TitleProps) {
 function Where({ job }: { job: JobRow }) {
   const t = useTranslations("jobs");
   return usePlace(job) || <span className="text-mute">{t("noPlace")}</span>;
+}
+
+function Salary({ job }: { job: JobRow }) {
+  const t = useTranslations("jobs.salary");
+  return useShortSalary(job.salary) ?? <span className="text-mute">{t("none")}</span>;
 }
 
 function ApplyLink({ job }: { job: JobRow }) {
