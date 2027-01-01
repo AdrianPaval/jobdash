@@ -17,20 +17,37 @@ type Props = {
   options: SkillOption[];
   /** The CV's, not the page's. */
   language: "en" | "it";
-  /** The skills that are on the CV already. */
-  onCv: ReadonlySet<number>;
+  /** The skills that are there already. */
+  picked: ReadonlySet<number>;
+  /** When these go into a job: the skills of the CV, which are marked. The others get onto it as well. */
+  onCv?: ReadonlySet<number>;
   /** How many of the target role's jobs ask for each skill, from 0 to 1. Null when that isn't known. */
   asked?: ReadonlyMap<number, { share: number }> | null;
   onAdd: (skillId: number) => void;
   /** No more fit. The field stays, because the focus may be in it. */
   isFull?: boolean;
+  /** No more fit on the CV, so only its own skills can be picked. */
+  isCvFull?: boolean;
   autoFocus?: boolean;
+  id?: string;
+  describedBy?: string;
 };
 
 /** Finds a skill in the fixed list as you type. Adding one leaves the focus here, ready for the next. */
 export function SkillPicker(props: Props) {
-  const { options, language, onCv, asked, onAdd, isFull = false, autoFocus } = props;
+  const {
+    options,
+    language,
+    picked,
+    onCv,
+    asked,
+    onAdd,
+    isFull = false,
+    isCvFull,
+    autoFocus,
+  } = props;
   const t = useTranslations("cvs.picker");
+  const label = t(onCv ? "tagLabel" : "label");
   const id = useId();
   const box = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
@@ -43,8 +60,14 @@ export function SkillPicker(props: Props) {
   const maxHeight = useRoomBelow(box, hasList);
   const otherLanguage = language === "en" ? "it" : "en";
 
+  const isBlocked = ({ id: skillId }: SkillOption) =>
+    isFull || picked.has(skillId) || (isCvFull === true && !onCv?.has(skillId));
+  const markOf = ({ id: skillId }: SkillOption) => {
+    if (onCv && picked.has(skillId)) return t("tagged");
+    return picked.has(skillId) || onCv?.has(skillId) ? t("onCv") : null;
+  };
   const add = (option: SkillOption | undefined) => {
-    if (!option || isFull || onCv.has(option.id)) return;
+    if (!option || isBlocked(option)) return;
     onAdd(option.id);
     setLastAdded(option.label[language]);
     setQuery("");
@@ -73,16 +96,18 @@ export function SkillPicker(props: Props) {
     <div className="relative">
       <label className="flex min-h-10 items-center gap-2 rounded-control border border-mute bg-sheet px-3 focus-within:border-focus focus-within:outline-1 focus-within:outline-focus">
         <Search aria-hidden size={18} className="flex-none text-mute" />
-        <span className="sr-only">{t("label")}</span>
+        <span className="sr-only">{label}</span>
         <input
           ref={box}
+          id={props.id}
+          aria-describedby={props.describedBy}
           role="combobox"
           aria-expanded={hasList}
           aria-controls={`${id}-list`}
           aria-autocomplete="list"
           aria-activedescendant={hasList ? `${id}-${active}` : undefined}
           value={query}
-          placeholder={t("placeholder")}
+          placeholder={t(onCv ? "tagPlaceholder" : "placeholder")}
           autoFocus={autoFocus}
           autoComplete="off"
           autoCorrect="off"
@@ -109,7 +134,7 @@ export function SkillPicker(props: Props) {
       <ul
         id={`${id}-list`}
         role="listbox"
-        aria-label={t("label")}
+        aria-label={label}
         hidden={!hasList}
         style={{ maxHeight }}
         // Keeps the focus, and with it a phone's keyboard, in the field.
@@ -121,13 +146,14 @@ export function SkillPicker(props: Props) {
         {found.map((option, index) => {
           const other = option.label[otherLanguage];
           const share = asked?.get(option.id)?.share;
+          const mark = markOf(option);
           return (
             <li
               key={option.id}
               id={`${id}-${index}`}
               role="option"
               aria-selected={index === active}
-              aria-disabled={isFull || onCv.has(option.id)}
+              aria-disabled={isBlocked(option)}
               onClick={() => {
                 add(option);
               }}
@@ -135,10 +161,10 @@ export function SkillPicker(props: Props) {
             >
               <b>{option.label[language]}</b>{" "}
               {other !== option.label[language] && <span className="text-mute">{other}</span>}
-              {onCv.has(option.id) ? (
+              {mark ? (
                 <span className="ml-auto flex items-center gap-1 text-meta">
                   <Check aria-hidden size={14} />
-                  {t("onCv")}
+                  {mark}
                 </span>
               ) : (
                 share !== undefined && (

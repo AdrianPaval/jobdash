@@ -31,7 +31,7 @@ const highlights = z
   .array(z.string().trim().min(1).max(CV_ENTRY_LIMITS.highlight))
   .max(CV_ENTRY_LIMITS.highlights);
 /** Tags: each is also one of the CV's own skills. */
-const skillIds = z.array(z.number().int().positive()).max(15).default([]);
+const skillIds = z.array(z.number().int().positive()).max(CV_ENTRY_LIMITS.tags);
 
 /** An entry with a start and an end. A null end is "present". */
 const dated = <Shape extends z.ZodRawShape>(shape: Shape) =>
@@ -87,13 +87,13 @@ const list = <Entry extends z.ZodType<{ id: string }>>(entry: Entry, max: number
       message: "Two entries have the same ID",
     });
 /**
- * The lists as the page saves them, each as a whole. Jobs and projects come without their tags, which
- * it doesn't show yet (issue #25).
+ * The lists as the page saves them, each as a whole. A page from before the tags sends none: then a job or
+ * a project keeps those it has.
  */
 export const CvLists = z.object({
   links: list(link, CV_LINK_LIMITS.count),
-  experience: list(dated(jobText), count.experience),
-  projects: list(dated(projectText), count.projects),
+  experience: list(dated({ ...jobText, skillIds: skillIds.optional() }), count.experience),
+  projects: list(dated({ ...projectText, skillIds: skillIds.optional() }), count.projects),
   education: list(education, count.education),
   certifications: list(certification, count.certifications),
 });
@@ -113,9 +113,13 @@ export const CvContent = z
       links: z.array(link).max(CV_LINK_LIMITS.count),
     }),
     summary: text(CV_TEXT_LIMITS.summary),
-    experience: z.array(dated({ ...jobText, skillIds })).max(count.experience),
+    experience: z
+      .array(dated({ ...jobText, skillIds: skillIds.default([]) }))
+      .max(count.experience),
     education: z.array(education).max(count.education),
-    projects: z.array(dated({ ...projectText, skillIds })).max(count.projects),
+    projects: z
+      .array(dated({ ...projectText, skillIds: skillIds.default([]) }))
+      .max(count.projects),
     certifications: z.array(certification).max(count.certifications),
     privacyConsent: z.boolean(),
   })
@@ -194,6 +198,20 @@ function damageOf(raw: unknown, issue: z.core.$ZodIssue | undefined): CvDamage {
 export const logDamage = ({ path, reason }: CvDamage) => {
   console.error(`The content of a CV doesn't fit: ${path.join(".") || "all of it"} (${reason})`);
 };
+
+/** The content with only the tags that are skills of the CV, each once. */
+export function keepTags(content: CvContent, onCv: ReadonlySet<number>): CvContent {
+  const keep = <Entry extends { skillIds: number[] }>(entries: Entry[]) =>
+    entries.map((entry) => ({
+      ...entry,
+      skillIds: [...new Set(entry.skillIds)].filter((id) => onCv.has(id)),
+    }));
+  return {
+    ...content,
+    experience: keep(content.experience),
+    projects: keep(content.projects),
+  };
+}
 
 /** A CV with nothing written yet, and valid as it is. */
 export const emptyCvContent = (language: CvLanguage, headline: string | null): CvContent => ({

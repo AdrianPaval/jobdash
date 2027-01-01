@@ -9,6 +9,7 @@ import { italianLabel, type Label } from "../labels";
 import { fail, ok, type Result } from "../result";
 import {
   emptyCvContent,
+  keepTags,
   logDamage,
   parseCvContent,
   type CvContent,
@@ -116,7 +117,10 @@ export const createCv = (deps: Deps, actor: Actor) => {
       const { stored, version, ...rest } = found;
       const parsed = parseCvContent(stored, version);
       const cvOf = { ...rest, role: labelOrNone(rest.role), skills };
-      if (parsed.ok) return ok({ ...cvOf, content: parsed.content });
+      if (parsed.ok) {
+        const onCv = new Set(skills.map(({ skillId }) => skillId));
+        return ok({ ...cvOf, content: keepTags(parsed.content, onCv) });
+      }
       logDamage(parsed.issue);
       return ok({ ...cvOf, content: null, damaged: { ...parsed.issue, stored } });
     },

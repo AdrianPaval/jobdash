@@ -5,10 +5,11 @@ import { useId, useState } from "react";
 import { Button } from "@/ui/button";
 import { Checkbox } from "@/ui/checkbox";
 import { Field } from "@/ui/field";
+import { EntryTags, type TagTools } from "./entry-tags";
 import { fieldOf, readUrl, SHAPES, type DateProblem, type Entry, type Section } from "../entries";
 
 type DateField = "start" | "end";
-export type TrayField = DateField | "url";
+export type TrayField = DateField | "url" | "tags";
 
 type Props = {
   section: Section;
@@ -18,6 +19,7 @@ type Props = {
   count: number;
   problem: DateProblem | null;
   limits: CvLimits["entry"];
+  tags: TagTools;
   idOf: (field: TrayField) => string;
   onChange: (changes: Partial<Entry>) => void;
   onOngoing: (isOngoing: boolean) => void;
@@ -35,7 +37,7 @@ const ARROW =
 export function EntryTray(props: Props) {
   const { section, entry, title, index, count, problem, limits, idOf } = props;
   const { onChange, onOngoing, onAddHighlight, onMove, onSort, onRemove } = props;
-  const { hasHighlights, hasLocation, hasUrl } = SHAPES[section];
+  const { hasHighlights, hasLocation, hasUrl, hasTags } = SHAPES[section];
   const isCertification = section === "certifications";
   const t = useTranslations("cvs.entry");
   const tSection = useTranslations("cvs.section");
@@ -187,8 +189,19 @@ export function EntryTray(props: Props) {
             {...watch("url")}
           />
         )}
+        {hasTags && (
+          <EntryTags
+            id={idOf("tags")}
+            tagged={entry.skillIds}
+            max={limits.tags}
+            tools={props.tags}
+            onChange={(skillIds) => {
+              onChange({ skillIds });
+            }}
+          />
+        )}
       </div>
-      <p className="mt-2 text-meta text-mute">{t("notPrinted")}</p>
+      <p className="mt-2 text-meta text-mute">{t(hasTags ? "notPrintedTags" : "notPrinted")}</p>
     </div>
   );
 }

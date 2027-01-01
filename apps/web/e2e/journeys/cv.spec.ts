@@ -325,6 +325,93 @@ test("a member fills in the rest of the page, and finds it again", async ({
   }
 });
 
+test("a member says where each skill was used, and takes the years from the dates", async ({
+  page,
+  messages,
+}) => {
+  const { cvs } = messages;
+  const { entry, section, tags, use } = cvs;
+  const { picker, years, remove, saved } = partsOf(page, messages);
+  await makeCv(page, messages, "One");
+  await page.keyboard.type("react");
+  await page.keyboard.press("Enter");
+  await expect(years("React")).toBeVisible();
+  const box = (name: string) => page.getByRole("textbox", { name, exact: true });
+  const tagPicker = page.getByRole("combobox", { name: cvs.picker.tagLabel });
+  const untag = (skill: string) =>
+    page.getByRole("button", { name: fill(tags.remove, { skill }), exact: true });
+  const row = (skill: string) => page.getByRole("listitem").filter({ has: remove(skill) });
+  const tag = async (typed: string, skill: string) => {
+    await tagPicker.fill(typed);
+    await page.keyboard.press("Enter");
+    await expect(untag(skill)).toBeVisible();
+    await expect(tagPicker).toBeFocused();
+  };
+
+  // Four years in all, two of them in both jobs.
+  for (const [role, start, end] of [
+    ["Junior developer", "2018", "2020"],
+    ["Lead developer", "2019", "2021"],
+  ] as const) {
+    await page.getByRole("button", { name: section.experience.add }).click();
+    await page.keyboard.type(role);
+    await box(entry.start).fill(start);
+    await page.getByRole("checkbox", { name: section.experience.ongoing }).press("Space");
+    await box(entry.end).fill(end);
+    await tag("react", "React");
+  }
+  await page.getByRole("button", { name: section.projects.add }).click();
+  await page.keyboard.type("Orari delle maree (demo)");
+  await tag("react", "React");
+  await tag("k8s", "Kubernetes");
+  await expect(years("Kubernetes"), "a new one is on the CV too").toHaveValue("");
+  await expect(row("Kubernetes")).toContainText("1");
+  await expectAccessible(page);
+  await tagPicker.fill("re");
+  await expect(page.getByRole("listbox").getByRole("option").first()).toBeVisible();
+  await expectAccessible(page);
+  await page.keyboard.press("Escape");
+  await tagPicker.fill("");
+  await expectNothingCutOff(page);
+  await expectBigTargets(page.locator("main"));
+
+  const suggestion = row("React").getByRole("button", { name: /4 .*2/ });
+  await expect(years("React")).toHaveValue("");
+  await suggestion.click();
+  await expect(years("React")).toHaveValue("4");
+  await expect(years("React")).toBeFocused();
+  await expect(saved).toBeVisible();
+
+  // Undo brings the tags back, also once the page is left.
+  await box(section.experience.title).first().click();
+  await page.getByRole("button", { name: entry.remove, exact: true }).click();
+  await expect(box(section.experience.title)).toHaveCount(1);
+  await page.getByRole("link", { name: cvs.all }).click();
+  await expect(page).toHaveURL("/cvs");
+  await page.getByRole("button", { name: entry.undo }).click();
+  await expect(page).toHaveURL(/\/cvs\/.+/);
+  await expect(box(section.experience.title)).toHaveCount(2);
+  await expect(row("React")).toContainText("2");
+  await box(section.experience.title).first().click();
+  await expect(untag("React")).toBeVisible();
+
+  await remove("React").click();
+  await expect(untag("React")).toBeHidden();
+  await expect(saved).toBeVisible();
+  await page.reload();
+  await expect(picker).toBeVisible();
+  await expect(years("React")).toBeHidden();
+  await box(section.projects.title).click();
+  await expect(untag("Kubernetes")).toBeVisible();
+  await expect(untag("React")).toBeHidden();
+  await remove("Kubernetes").click();
+  await expect(page.getByText(use.none)).toHaveCount(0);
+  for (const width of [1366, 1024, 820]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expectNothingCutOff(page);
+  }
+});
+
 test("what a CV lacks is counted, and one press leads to it", async ({ page, messages }) => {
   const { cvs } = messages;
   const { field, saved } = partsOf(page, messages);

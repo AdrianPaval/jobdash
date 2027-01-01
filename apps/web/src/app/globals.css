@@ -165,6 +165,10 @@
   --color-line: #d9dfe8;
   --color-line-soft: #edf0f5;
   --color-hover: #f5f8fc;
+  --color-selected: #e6edfa;
+  --color-ok: #116b47;
+  --color-ok-bg: #e4f2eb;
+  --color-ok-line: #a9d3bd;
   --color-focus: #17306b;
   --color-button-ink: #17306b;
   --color-on-button-ink: #ffffff;

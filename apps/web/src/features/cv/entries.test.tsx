@@ -96,11 +96,11 @@ const URL = "https://tides.example";
 test("an entry of each kind is saved as it was read, without the lines that are still empty", () => {
   const job = {
     ...{ id: "job-01", role: "Developer", organisation: "Fiordo (demo)", location: "Genova" },
-    ...{ description: "", highlights: ["One", "Two"], ...DATES },
+    ...{ description: "", highlights: ["One", "Two"], skillIds: [3], ...DATES },
   };
   const project = {
     ...{ id: "project-01", name: "Tides", role: "Author", url: URL },
-    ...{ description: "When to sail", highlights: ["One"], ...DATES },
+    ...{ description: "When to sail", highlights: ["One"], skillIds: [], ...DATES },
   };
   const school = {
     ...{ id: "school-01", qualification: "BSc", institution: "Fiordo", notes: "Boats", ...DATES },

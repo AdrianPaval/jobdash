@@ -38,7 +38,7 @@ function Form({ language = "en" as "en" | "it", start = [] as number[] }) {
       <SkillPicker
         options={OPTIONS}
         language={language}
-        onCv={new Set(onCv)}
+        picked={new Set(onCv)}
         onAdd={(id) => {
           setOnCv([...onCv, id]);
         }}

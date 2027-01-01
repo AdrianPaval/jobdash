@@ -1,48 +1,36 @@
-import type { CvLimits, CvSkill, MarketFit, SkillOption } from "@jobdash/core";
-import type { CvSkillInput } from "@jobdash/core/schemas";
+import type { CvLimits, CvSkill, SkillOption } from "@jobdash/core";
 import { useTranslations } from "next-intl";
-import { FIT_SKILLS } from "@jobdash/core/fit";
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { SECTION_HEADING } from "@/ui/section-heading";
 import { SkillPicker } from "./skill-picker";
-import { SkillRow } from "./skill-row";
+import { SkillRow, type SkillUse } from "./skill-row";
+import type { Asked } from "../use-market";
 
 type Props = {
   skills: CvSkill[];
   /** Their ids. */
   onCv: ReadonlySet<number>;
-  /** The skills go by the demand of its jobs, when there are enough. */
-  market: MarketFit;
+  /** They go by the demand in the target role's jobs, when there are enough. */
+  asked: Asked | null;
+  /** Where a skill was used. Null when the CV's text can't be read. */
+  usageOf: ((skillId: number) => SkillUse) | null;
   options: SkillOption[];
   /** The CV's, not the page's. */
   language: "en" | "it";
   limits: CvLimits;
-  setSkills: (update: (skills: CvSkill[]) => CvSkill[]) => void;
-  /** What to save. A skill that is null was removed. */
-  onEdit: (skills: Map<number, CvSkillInput | null>) => void;
+  onAdd: (skillId: number) => void;
+  onChange: (skill: CvSkill) => void;
+  onRemove: (skillId: number) => void;
   autoFocus: boolean;
 };
 
 /** The skills and languages of a CV, with the field that adds them. */
 export function CvSkills(props: Props) {
-  const { skills, onCv, market, options, language, limits, setSkills, onEdit, autoFocus } = props;
+  const { skills, onCv, asked, usageOf, options, language, limits, autoFocus } = props;
   const t = useTranslations("cvs");
   const [lastRemoved, setLastRemoved] = useState("");
   const list = useRef<HTMLDivElement>(null);
 
-  /** What the market asks for: the share of jobs, and the place in the order of demand. */
-  const asked = useMemo(
-    () =>
-      market.status === "ok"
-        ? new Map(
-            market.skills.map(({ id, share }, index) => [
-              id,
-              { share, rank: index + 1, isCounted: index < FIT_SKILLS },
-            ]),
-          )
-        : null,
-    [market],
-  );
   const rankOf = ({ skillId }: CvSkill) => asked?.get(skillId)?.rank ?? Number.MAX_SAFE_INTEGER;
   const sorted = skills.toSorted(
     (a, b) => rankOf(a) - rankOf(b) || a.label[language].localeCompare(b.label[language]),
@@ -54,28 +42,13 @@ export function CvSkills(props: Props) {
   const inOrder = groups.flatMap(({ rows }) => rows);
   const isFull = skills.length >= limits.skills;
 
-  const change = (skill: CvSkill) => {
-    const { skillId, years, level } = skill;
-    setSkills((all) => all.map((one) => (one.skillId === skillId ? skill : one)));
-    onEdit(new Map([[skillId, { skillId, years, level }]]));
-  };
-  const add = (skillId: number) => {
-    const option = options.find(({ id }) => id === skillId);
-    if (!option) return;
-    const { label, isLanguage } = option;
-    const added = { skillId, years: null, level: null };
-    setSkills((all) => [...all, { ...added, label, isLanguage, isRetired: false }]);
-    setLastRemoved("");
-    onEdit(new Map([[skillId, added]]));
-  };
   const remove = ({ skillId, label }: CvSkill) => {
     const index = inOrder.findIndex((one) => one.skillId === skillId);
     const next = inOrder[index + 1] ?? inOrder[index - 1];
     // The button that had the focus goes away: on to the next one, or back to the picker.
     const target = next ? `[data-remove="${next.skillId}"]` : "[role=combobox]";
-    setSkills((all) => all.filter((one) => one.skillId !== skillId));
+    props.onRemove(skillId);
     setLastRemoved(label[language]);
-    onEdit(new Map([[skillId, null]]));
     list.current?.querySelector<HTMLElement>(target)?.focus();
   };
 
@@ -91,9 +64,12 @@ export function CvSkills(props: Props) {
         <SkillPicker
           options={options}
           language={language}
-          onCv={onCv}
+          picked={onCv}
           asked={asked}
-          onAdd={add}
+          onAdd={(skillId) => {
+            setLastRemoved("");
+            props.onAdd(skillId);
+          }}
           isFull={isFull}
           autoFocus={autoFocus}
         />
@@ -115,7 +91,8 @@ export function CvSkills(props: Props) {
                   name={skill.label[language]}
                   limits={limits}
                   demand={asked && (asked.get(skill.skillId) ?? "rare")}
-                  onChange={change}
+                  use={skill.isLanguage || !usageOf ? null : usageOf(skill.skillId)}
+                  onChange={props.onChange}
                   onRemove={() => {
                     remove(skill);
                   }}

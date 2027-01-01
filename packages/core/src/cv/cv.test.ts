@@ -14,6 +14,7 @@ import {
 } from "../testing/index";
 import { cvCompleteness } from "./completeness";
 import { parseCvContent } from "./content";
+import { exportCvs } from "./export";
 import { cvChangesSchema } from "./schemas";
 
 const NOT_FOUND = { ok: false, error: { code: "not_found" } };
@@ -236,9 +237,10 @@ const JOB = {
   highlights: ["Shipped the first boat"],
 };
 
-test("jobs are saved together, in their order, and keep the tags that the page doesn't send", async () => {
+test("jobs are saved together, in their order, and keep the tags that an older page doesn't send", async () => {
   const { world, actor, cvs, get } = await signedIn();
-  const id = await makeCv(world, actor);
+  const id = await makeCv(world, actor, { skills: ["react"] });
+  const [react = 0] = await skillIds(world, "react");
   const second = { ...JOB, id: "job-02", role: null, start: null, highlights: [] };
   await cvs.update({ id, text: { fullName: "Alex Rossi", experience: [JOB, second] } });
   const content = await contentOf(world, id);
@@ -246,18 +248,15 @@ test("jobs are saved together, in their order, and keep the tags that the page d
     { ...JOB, skillIds: [] },
     { ...second, skillIds: [] },
   ]);
-  content.experience[0]?.skillIds.push(7);
-  await world.db
-    .update(cv)
-    .set({ content: JSON.stringify(content) })
-    .where(eq(cv.id, id));
+  const tagged = { ...JOB, skillIds: [react] };
+  await cvs.update({ id, text: { experience: [tagged, second] } });
 
   await cvs.update({ id, text: { experience: [second, { ...JOB, role: "Lead" }] } });
   expect((await get(id)).content).toMatchObject({
     basics: { fullName: "Alex Rossi" },
     experience: [
       { id: "job-02", skillIds: [] },
-      { id: "job-01", role: "Lead", skillIds: [7] },
+      { id: "job-01", role: "Lead", skillIds: [react] },
     ],
   });
   await cvs.update({ id, text: { experience: [] } });
@@ -336,18 +335,119 @@ test("projects, education, certifications and links are saved, each list on its 
   });
 });
 
-test("a project keeps the tags that the page doesn't send", async () => {
+test("a project keeps the tags that an older page doesn't send", async () => {
   const { world, actor, cvs, get } = await signedIn();
   const id = await makeCv(world, actor);
-  await cvs.update({ id, text: { projects: [PROJECT] } });
+  const [react = 0] = await skillIds(world, "react");
+  await cvs.update({ id, text: { projects: [{ ...PROJECT, skillIds: [react] }] } });
+  await cvs.update({ id, text: { projects: [{ ...PROJECT, name: "Tides" }] } });
+  expect((await get(id)).content?.projects).toEqual([
+    { ...PROJECT, name: "Tides", skillIds: [react] },
+  ]);
+});
+
+/** A CV with React, used for 4 years, and one job. */
+async function withJob() {
+  const signed = await signedIn();
+  const { world, actor, cvs, get } = signed;
+  const id = await makeCv(world, actor);
+  const [react = 0, docker = 0, english = 0] = await skillIds(world, "react", "docker", "english");
+  await cvs.update({ id, setSkills: [{ skillId: react, years: 4, level: null }] });
+  const tag = (...skillIds: number[]) =>
+    cvs.update({ id, text: { experience: [{ ...JOB, skillIds }] } });
+  const read = async () => {
+    const { skills, content } = await get(id);
+    return {
+      skills: skills.map(({ skillId, years }) => [skillId, years]),
+      tags: [content?.experience[0]?.skillIds, content?.projects[0]?.skillIds],
+    };
+  };
+  return { ...signed, id, react, docker, english, tag, read };
+}
+
+test("a tag that the CV lacks becomes one of its skills, and the others keep their years", async () => {
+  const { react, docker, tag, read } = await withJob();
+  expect(await tag(react, docker, react)).toEqual({ ok: true, value: {} });
+  const { skills, tags } = await read();
+  expect(tags[0], "each once").toEqual([react, docker]);
+  expect(skills).toHaveLength(2);
+  expect(skills).toEqual(
+    expect.arrayContaining([
+      [react, 4],
+      [docker, null],
+    ]),
+  );
+  await tag();
+  expect((await read()).skills, "a skill outlives its tags").toHaveLength(2);
+});
+
+test("a skill takes its tags along when it is removed, in jobs and in projects", async () => {
+  const { world, cvs, id, react, docker, tag, read } = await withJob();
+  await tag(react, docker);
+  await cvs.update({ id, text: { projects: [{ ...PROJECT, skillIds: [react] }] } });
+  expect(await cvs.update({ id, removeSkills: [react] })).toEqual({ ok: true, value: {} });
+  expect(await read()).toEqual({ skills: [[docker, null]], tags: [[docker], []] });
+  expect((await contentOf(world, id)).projects[0]?.skillIds, "also where it is stored").toEqual([]);
+
+  // One save may hold both: then it is gone.
+  await cvs.update({
+    ...{ id, removeSkills: [docker] },
+    text: { experience: [{ ...JOB, skillIds: [docker] }] },
+  });
+  expect(await read()).toEqual({ skills: [], tags: [[], []] });
+});
+
+test("a job that comes back brings the tags it is sent with", async () => {
+  const { cvs, id, react, tag, read } = await withJob();
+  await tag(react);
+  await cvs.update({ id, text: { experience: [] } });
+  await tag(react);
+  expect((await read()).tags[0]).toEqual([react]);
+});
+
+test("a tag without its skill is left behind, on the page and in the export", async () => {
+  const { world, actor, id, react, docker, tag, read } = await withJob();
+  await tag(react);
   const content = await contentOf(world, id);
-  content.projects[0]?.skillIds.push(7);
+  content.experience[0]?.skillIds.push(docker);
   await world.db
     .update(cv)
     .set({ content: JSON.stringify(content) })
     .where(eq(cv.id, id));
-  await cvs.update({ id, text: { projects: [{ ...PROJECT, name: "Tides" }] } });
-  expect((await get(id)).content?.projects).toEqual([{ ...PROJECT, name: "Tides", skillIds: [7] }]);
+  expect((await read()).tags[0]).toEqual([react]);
+  const [exported] = await exportCvs(world.db, actor.userId);
+  expect(exported?.content).toMatchObject({ experience: [{ skills: ["react"] }] });
+});
+
+test("a tag has to be a skill of the list, and no language", async () => {
+  const { react, english, tag, read } = await withJob();
+  expect(await tag(react, english)).toEqual(INVALID);
+  expect(await tag(99_999_999)).toEqual(INVALID);
+  expect(await read()).toEqual({ skills: [[react, 4]], tags: [undefined, undefined] });
+  const isTaken = (count: number) =>
+    cvChangesSchema.safeParse({
+      id: "cv-1",
+      text: { experience: [{ ...JOB, skillIds: Array.from({ length: count }, (_, n) => n + 1) }] },
+    }).success;
+  expect([isTaken(15), isTaken(16)]).toEqual([true, false]);
+});
+
+test("a tag doesn't make a CV hold more than 80 skills, and then nothing of the save is kept", async () => {
+  const { world, actor, cvs, id, react, docker, english, tag, read } = await withJob();
+  const options = await world.core.as(actor).skills.options();
+  if (!options.ok) throw new Error(options.error.code);
+  const others = options.value.skills
+    .map((option) => option.id)
+    .filter((one) => ![react, docker, english].includes(one))
+    .slice(0, 79);
+  await cvs.update({
+    id,
+    setSkills: others.map((skillId) => ({ skillId, years: null, level: null })),
+  });
+  expect(await tag(docker)).toEqual({ ok: false, error: { code: "skill_cap_reached" } });
+  const { skills, tags } = await read();
+  expect([skills.length, tags[0]]).toEqual([80, undefined]);
+  expect((await tag(react)).ok, "one that is there already").toBe(true);
 });
 
 // ADR 0026, "Hard limits".
