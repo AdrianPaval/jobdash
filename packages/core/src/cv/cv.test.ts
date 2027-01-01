@@ -271,6 +271,99 @@ test("a CV holds 20 jobs, each with its own ID", () => {
   expect([jobs(20), jobs(21), [JOB, JOB]].map(isTaken)).toEqual([true, false, false]);
 });
 
+const PROJECT = {
+  id: "project-01",
+  name: "Tide tables",
+  role: "Author",
+  url: "https://tides.example",
+  start: "2020",
+  end: "2021-06",
+  description: "Shows when to sail.",
+  highlights: ["Used by two harbours"],
+};
+const LISTS = {
+  links: [{ id: "link-01", label: "Site", url: "https://alex.example" }],
+  projects: [PROJECT],
+  education: [
+    {
+      ...{ id: "school-01", qualification: "BSc Computer Science", institution: "Fiordo" },
+      ...{ start: "2014", end: "2018", notes: null },
+    },
+  ],
+  certifications: [
+    { id: "cert-01", name: "Skipper", issuer: "Harbour school", issued: "2019-05", url: null },
+  ],
+};
+
+test("projects, education, certifications and links are saved, each list on its own", async () => {
+  const { world, actor, cvs, get } = await signedIn();
+  const id = await makeCv(world, actor);
+  await cvs.update({ id, text: { fullName: "Alex Rossi", experience: [JOB] } });
+  const { links, ...sections } = LISTS;
+  for (const [name, list] of Object.entries(LISTS))
+    expect(await cvs.update({ id, text: { [name]: list } })).toEqual({ ok: true, value: {} });
+  const read = async () => (await get(id)).content;
+  expect(await read()).toMatchObject({
+    basics: { fullName: "Alex Rossi", links },
+    ...sections,
+    experience: [JOB],
+    privacyConsent: false,
+  });
+  await cvs.update({ id, text: { privacyConsent: true, education: [] } });
+  expect(await read()).toMatchObject({
+    basics: { links },
+    projects: [PROJECT],
+    education: [],
+    privacyConsent: true,
+  });
+});
+
+test("a project keeps the tags that the page doesn't send", async () => {
+  const { world, actor, cvs, get } = await signedIn();
+  const id = await makeCv(world, actor);
+  await cvs.update({ id, text: { projects: [PROJECT] } });
+  const content = await contentOf(world, id);
+  content.projects[0]?.skillIds.push(7);
+  await world.db
+    .update(cv)
+    .set({ content: JSON.stringify(content) })
+    .where(eq(cv.id, id));
+  await cvs.update({ id, text: { projects: [{ ...PROJECT, name: "Tides" }] } });
+  expect((await get(id)).content?.projects).toEqual([{ ...PROJECT, name: "Tides", skillIds: [7] }]);
+});
+
+// ADR 0026, "Hard limits".
+test.each([
+  ["7 links", "links", 6],
+  ["16 projects", "projects", 15],
+  ["11 schools", "education", 10],
+  ["21 certifications", "certifications", 20],
+] as const)("%s are refused, and so are two with one ID", (_, name, max) => {
+  const [first] = LISTS[name];
+  const isTaken = (ids: number[]) =>
+    cvChangesSchema.safeParse({
+      ...{ id: "cv-1", text: { [name]: ids.map((id) => ({ ...first, id: `entry-${id}` })) } },
+    }).success;
+  const ids = Array.from({ length: max }, (_, index) => index);
+  expect([isTaken(ids), isTaken([...ids, max]), isTaken([1, 1])]).toEqual([true, false, false]);
+});
+
+test("a CV that gets too big says so, and keeps what it had", async () => {
+  const { world, actor, cvs, get } = await signedIn();
+  const id = await makeCv(world, actor);
+  const long = {
+    ...{ ...PROJECT, description: "è".repeat(1500) },
+    highlights: Array<string>(8).fill("è".repeat(300)),
+  };
+  const projects = Array.from({ length: 15 }, (_, index) => ({ ...long, id: `long-${index}` }));
+  await cvs.update({ id, text: { summary: "Builds boats." } });
+  expect(await cvs.update({ id, text: { projects } })).toEqual({
+    ok: false,
+    error: { code: "cv_too_big" },
+  });
+  expect((await get(id)).content).toMatchObject({ summary: "Builds boats.", projects: [] });
+});
+
 test("text and settings saved at the same moment both count", async () => {
   const { world, actor, cvs, get } = await signedIn();
   const id = await makeCv(world, actor);

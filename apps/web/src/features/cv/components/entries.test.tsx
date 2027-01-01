@@ -6,17 +6,17 @@ import { render } from "vitest-browser-react";
 import { page, userEvent } from "vitest/browser";
 import { ToastProvider } from "@/ui/toast";
 import en from "../../../../messages/en.json";
-import { toJob, toSaved, type Job } from "../jobs";
-import { Experience } from "./experience";
+import { readEntries, toSaved, type Entry } from "../entries";
+import { Entries } from "./entries";
 
 const LIMITS = {
-  role: 120,
-  organisation: 120,
+  title: 120,
   location: 100,
-  description: 1500,
+  long: 1500,
+  url: 500,
   highlight: 300,
   highlights: 8,
-  jobs: 4,
+  count: { experience: 4, projects: 4, education: 4, certifications: 4 },
 };
 const saved = (id: string, role: string, start: string, end: string | null) => ({
   id,
@@ -34,26 +34,30 @@ const JOBS = [
   saved("job-03", "Lead", "2022-06", null),
 ];
 
-const onSave = vi.fn<(jobs: ReturnType<typeof toSaved>[]) => void>();
+const onSave = vi.fn<(jobs: ReturnType<typeof toSaved<"experience">>) => void>();
 beforeEach(() => {
   vi.clearAllMocks();
 });
 
-function Harness({ first }: { first: Job[] }) {
+function Harness({ first }: { first: Entry[] }) {
   const [jobs, setJobs] = useState(first);
+  const [selected, setSelected] = useState<string | null>(null);
   const latest = useRef(jobs);
   return (
-    <Experience
-      jobs={jobs}
+    <Entries
+      section="experience"
+      entries={jobs}
+      selected={selected}
+      onSelect={setSelected}
       change={(update) => {
         latest.current = update(latest.current);
         setJobs(latest.current);
-        onSave(latest.current.map(toSaved));
+        onSave(toSaved("experience", latest.current));
       }}
       language="en"
       words={en.cvs.letterWords}
       limits={LIMITS}
-      onDateFocus={() => undefined}
+      onTyping={() => undefined}
     />
   );
 }
@@ -61,16 +65,18 @@ const renderJobs = (jobs = JOBS) =>
   render(
     <NextIntlClientProvider locale="en" messages={{ cvs: en.cvs }}>
       <ToastProvider dismiss="Dismiss">
-        <Harness first={jobs.map(toJob)} />
+        <Harness first={readEntries("experience", jobs)} />
       </ToastProvider>
     </NextIntlClientProvider>,
   );
 
-const t = en.cvs.job;
-const fill = (text: string, job: string) => text.replace("{job}", job);
+const { entry: t, section } = en.cvs;
+const words = section.experience;
+const fill = (text: string, title: string) => text.replace("{entry}", title);
 const entry = (title: string) =>
   page.getByRole("group", { name: `${title} · Fiordo`, exact: true });
-const role = (title: string) => entry(title).getByRole("textbox", { name: t.role, exact: true });
+const role = (title: string) =>
+  entry(title).getByRole("textbox", { name: words.title, exact: true });
 const up = (title: string) => page.getByRole("button", { name: fill(t.up, `${title} · Fiordo`) });
 const start = () => page.getByRole("textbox", { name: t.start });
 const end = () => page.getByRole("textbox", { name: t.end });
@@ -79,9 +85,9 @@ const order = () => lastSave().map((job) => job.role);
 
 test("a new job starts at its role, and its tray is open", async () => {
   await renderJobs([]);
-  await page.getByRole("button", { name: t.add }).click();
+  await page.getByRole("button", { name: words.add }).click();
   await userEvent.keyboard("Developer");
-  const field = page.getByRole("textbox", { name: t.role, exact: true });
+  const field = page.getByRole("textbox", { name: words.title, exact: true });
   await expect.element(field).toHaveFocus();
   await expect.element(field).toHaveValue("Developer");
   await start().fill("2021-04");
@@ -119,7 +125,7 @@ test("a job moves by the arrows and by Alt with an arrow key, and keeps the focu
 test("a removed job hands the focus on, and Undo brings it back to its place", async () => {
   await renderJobs();
   await role("Senior").click();
-  await page.getByRole("button", { name: t.remove }).click();
+  await page.getByRole("button", { name: t.remove, exact: true }).click();
   await expect.element(role("Lead")).toHaveFocus();
   expect(order()).toEqual(["Junior", "Lead"]);
   await role("Junior").fill("Trainee");
@@ -131,8 +137,8 @@ test("a removed job hands the focus on, and Undo brings it back to its place", a
 test("after the last job is removed, the focus is on the button that adds one", async () => {
   await renderJobs(JOBS.slice(0, 1));
   await role("Junior").click();
-  await page.getByRole("button", { name: t.remove }).click();
-  await expect.element(page.getByRole("button", { name: t.add })).toHaveFocus();
+  await page.getByRole("button", { name: t.remove, exact: true }).click();
+  await expect.element(page.getByRole("button", { name: words.add })).toHaveFocus();
 });
 
 test("a date that is wrong isn't saved, and says why once the field is left", async () => {
@@ -145,17 +151,19 @@ test("a date that is wrong isn't saved, and says why once the field is left", as
   await expect.element(start()).toHaveAttribute("aria-invalid", "true");
   expect(lastSave()[2]).toMatchObject({ start: "2022-06", end: null });
   await start().fill("2023");
-  await page.getByRole("checkbox", { name: t.ongoing }).click();
+  await page.getByRole("checkbox", { name: words.ongoing }).click();
   await expect.element(end()).toHaveFocus();
   await userEvent.keyboard("{Tab}");
-  await expect.element(page.getByText(t.problem.endMissing)).toBeVisible();
+  await expect
+    .element(page.getByText(t.problem.endMissing.replace("{ongoing}", words.ongoing)))
+    .toBeVisible();
   expect(lastSave()[2], "still as it was, not half of it").toMatchObject({
     start: "2023",
     end: null,
   });
   await end().fill("2024-02");
   expect(lastSave()[2]).toMatchObject({ start: "2023", end: "2024-02" });
-  await page.getByRole("checkbox", { name: t.ongoing }).click();
+  await page.getByRole("checkbox", { name: words.ongoing }).click();
   expect(lastSave()[2]).toMatchObject({ start: "2023", end: null });
 });
 
@@ -174,8 +182,8 @@ test("Enter adds a highlight after this one, and Backspace takes an empty one aw
 
 test("a full CV says so instead of offering another job", async () => {
   await renderJobs([...JOBS, saved("job-04", "Fourth", "2023", null)]);
-  await expect.element(page.getByText(t.full.replace("{max, number}", "4"))).toBeVisible();
-  await expect.element(page.getByRole("button", { name: t.add })).not.toBeInTheDocument();
+  await expect.element(page.getByText(words.full.replace("{max, number}", "4"))).toBeVisible();
+  await expect.element(page.getByRole("button", { name: words.add })).not.toBeInTheDocument();
 });
 
 test("axe finds nothing with a tray open", async () => {

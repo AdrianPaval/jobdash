@@ -27,7 +27,7 @@ export async function updateCv(
   { db, clock }: Deps,
   userId: string,
   { id, name, language, targetRoleId, text, setSkills = [], removeSkills = [] }: CvChanges,
-): Promise<Result<SavedCv, "not_found" | "invalid_input" | "skill_cap_reached">> {
+): Promise<Result<SavedCv, "not_found" | "invalid_input" | "skill_cap_reached" | "cv_too_big">> {
   const skills = [...new Map(setSkills.map((one) => [one.skillId, one])).values()];
   for (let tries = 0; tries < TRIES; tries++) {
     const [stored] = await db.select().from(cv).where(ownCv(userId, id));
@@ -45,8 +45,9 @@ export async function updateCv(
     const newHeadline = changesSettings ? await followRole(db, stored, headline) : undefined;
     const written = { ...(newHeadline !== undefined && { headline: newHeadline }), ...text };
     const isWritten = Object.keys(written).length > 0;
-    const content = isWritten ? write(stored, written) : null;
-    if (isWritten && content === null) return fail("invalid_input");
+    const next = isWritten ? write(stored, written) : null;
+    if (next && !next.ok) return next;
+    const content = next?.value;
     // The new content was worked out from these, so they must still be the same.
     const isUnchanged = and(
       eq(cv.content, stored.content),
@@ -92,25 +93,38 @@ async function followRole(db: Db, stored: Stored, headline: string | null) {
   return isWritten || now === headline ? undefined : headline;
 }
 
-/** The content with these texts in it. Null when what is stored can't be read, or it gets too big. */
-function write(stored: Stored, { summary, city, experience, ...basics }: CvText) {
+/** The content with these texts in it. A page sends no tags, so an entry keeps those it has. */
+function write(stored: Stored, text: CvText): Result<string, "invalid_input" | "cv_too_big"> {
   const parsed = parseCvContent(stored.content, stored.contentSchemaVersion);
-  if (!parsed.ok) return null;
+  if (!parsed.ok) return fail("invalid_input");
   const { content } = parsed;
-  const tags = new Map(content.experience.map(({ id, skillIds }) => [id, skillIds]));
+  const { fullName, headline, email, phone, city, links, ...sections } = text;
+  const { experience, projects } = sections;
   const { success, data } = CvContent.safeParse({
     ...content,
-    ...(summary !== undefined && { summary }),
-    ...(experience && {
-      experience: experience.map((job) => ({ ...job, skillIds: tags.get(job.id) ?? [] })),
-    }),
+    ...sections,
+    ...(experience && { experience: withTags(experience, content.experience) }),
+    ...(projects && { projects: withTags(projects, content.projects) }),
     basics: {
       ...content.basics,
-      ...basics,
+      ...(fullName !== undefined && { fullName }),
+      ...(headline !== undefined && { headline }),
+      ...(email !== undefined && { email }),
+      ...(phone !== undefined && { phone }),
+      ...(links && { links }),
       ...(city !== undefined && { location: { ...content.basics.location, city } }),
     },
   });
-  return success ? JSON.stringify(data) : null;
+  // Each field was checked on its way in, so only all of them together can be too much.
+  return success ? ok(JSON.stringify(data)) : fail("cv_too_big");
+}
+
+function withTags<Entry extends { id: string }>(
+  entries: Entry[],
+  before: { id: string; skillIds: number[] }[],
+) {
+  const tags = new Map(before.map(({ id, skillIds }) => [id, skillIds]));
+  return entries.map((entry) => ({ ...entry, skillIds: tags.get(entry.id) ?? [] }));
 }
 
 /** Every skill exists, a retired one was on the CV before, and only languages have a level. */

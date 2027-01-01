@@ -1,14 +1,14 @@
 import type { CvLimits, CvSkill } from "@jobdash/core";
-import type { CvText } from "@jobdash/core/schemas";
 import { useTranslations } from "next-intl";
 import { Fragment, type ComponentProps, type ReactNode } from "react";
+import type { Section } from "../entries";
 import { PaperField } from "./paper-field";
 
-export type TextField = Exclude<keyof CvText, "experience">;
+export type TextField = keyof CvLimits["text"];
 export type PageText = Record<TextField, string>;
 /** What the template prints around the user's text, in the CV's language. */
 export type LetterWords = Record<
-  "summary" | "experience" | "present" | "skills" | "languages" | "native",
+  Section | "summary" | "present" | "skills" | "languages" | "native" | "privacy",
   string
 >;
 
@@ -22,7 +22,10 @@ type Props = {
   onEmailLeft: () => void;
   /** Said about the email address when it isn't one. */
   emailErrorId: string | undefined;
-  /** The jobs. */
+  /** At the end of the contact line. */
+  links: ReactNode;
+  hasPrivacyLine: boolean;
+  /** The lists, such as the jobs. */
   children: ReactNode;
 };
 
@@ -90,6 +93,7 @@ export function LetterPage(props: Props) {
               {one}
             </Fragment>
           ))}
+          {props.links}
         </div>
         <div className="mx-1 mt-3 border-b border-ink" />
       </div>
@@ -117,6 +121,7 @@ export function LetterPage(props: Props) {
           </p>
         </section>
       )}
+      {props.hasPrivacyLine && <p className="mx-1 mt-6 text-[11px] text-mute">{words.privacy}</p>}
     </div>
   );
 }
