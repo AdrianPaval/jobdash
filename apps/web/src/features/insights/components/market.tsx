@@ -10,6 +10,7 @@ import { addressOf, type Market as Address } from "../address";
 import { dateOf } from "../dates";
 import { MarketFitCard } from "./market-fit-card";
 import { NewJobs } from "./new-jobs";
+import { Salaries } from "./salaries";
 import { SkillTable } from "./skill-table";
 import { SkillTrend } from "./skill-trend";
 import { ThinMark } from "./thin-mark";
@@ -20,7 +21,13 @@ type Props = { data: MarketInsights; market: Address };
 export function Market({ data, market }: Props) {
   const t = useTranslations("insights");
   const locale = useLocale();
-  if (data.pool.status === "insufficient") return <TooFew data={data} market={market} />;
+  if (data.pool.status === "insufficient")
+    return (
+      <>
+        <TooFew data={data} market={market} />
+        <Salaries data={data} />
+      </>
+    );
 
   const role = data.role?.label[locale === "it" ? "it" : "en"] ?? t("allRoles");
   const said = {
@@ -89,6 +96,7 @@ export function Market({ data, market }: Props) {
       {data.trends && (
         <NewJobs trends={data.trends} asOf={t("asOf", { day: dateOf(data.asOf, locale) })} />
       )}
+      <Salaries data={data} />
     </>
   );
 }

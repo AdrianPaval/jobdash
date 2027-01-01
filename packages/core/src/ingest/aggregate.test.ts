@@ -177,9 +177,9 @@ test("the same day twice gives the same rows, and what is gone since doesn't sta
     .bind(source)
     .run();
   await ingest.aggregate(day);
-  // How many are open doesn't depend on their skills.
+  // How many are open, and what they pay, doesn't depend on their skills.
   const left = (await rowsOn(day)).map(({ metric }) => metric);
-  expect([...new Set(left)]).toEqual(["open_jobs"]);
+  expect([...new Set(left)].sort()).toEqual(["open_jobs", "salary_disclosed_share"]);
 });
 
 test("only the 50 skills in most demand are kept for a role, the same ones in each metric", async () => {
@@ -234,6 +234,10 @@ test("a day is complete only once it is closed, and names the sources that faile
     skill_required_share: 1,
     new_jobs: 1,
     open_jobs: 1,
+    salary_p25: 1,
+    salary_p50: 1,
+    salary_p75: 1,
+    salary_disclosed_share: 1,
   });
   expect(await isComplete(day)).toBe(true);
   await ingest.openDay(day);

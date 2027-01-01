@@ -294,7 +294,26 @@
     "missingWeek": "nessun dato",
     "unrankedWeek": "fuori dalle prime 50",
     "seeJobs": "Vedi gli annunci che chiedono {skill}",
-    "loading": "Carico la tendenza…"
+    "loading": "Carico la tendenza…",
+    "salary": {
+      "title": "Retribuzione (RAL)",
+      "definition": "La metà centrale delle retribuzioni indicate, dal 25° al 75° percentile, con la mediana evidenziata. Un annuncio in più città conta una volta sola. Le altre valute sono convertite in euro a cambi fissi.",
+      "markets": {
+        "italy_based": "In Italia",
+        "remote_italy": "Da remoto, aperto all’Italia"
+      },
+      "market": "Mercato",
+      "quoted": "Retribuzioni indicate",
+      "quotedCount": "retribuzioni indicate: {n, number}",
+      "disclosed": "la indica il {share, number, percent} di {n, number} annunci",
+      "disclosedHead": "Annunci con retribuzione",
+      "p25": "25° percentile",
+      "p50": "Mediana",
+      "p75": "75° percentile",
+      "inWords": "25° percentile {p25}, mediana {p50}, 75° percentile {p75}",
+      "bothShown": "I due mercati sono sempre visibili, qualunque sia la scelta tra Da remoto e Italia.",
+      "curated": "I dati sull’Italia riflettono il nostro elenco selezionato di aziende italiane, non l’intero mercato."
+    }
   },
   "applyNext": {
     "emptyTitle": "Ancora nessun annuncio salvato",

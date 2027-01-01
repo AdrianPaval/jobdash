@@ -25,6 +25,8 @@ export const MIN_SAMPLE = {
   pool: 30,
   /** Requisitions that name the skill and whose importance was read. */
   requiredShare: 10,
+  /** Requisitions that say what they pay. */
+  salaries: 30,
 } as const;
 
 /** Market fit counts only this many skills of a role, those with the most demand (ADR 0020). */

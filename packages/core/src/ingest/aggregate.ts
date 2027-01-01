@@ -1,6 +1,6 @@
 import type { Db } from "@jobdash/db/client";
 import { ingestRun, sourceRun } from "@jobdash/db/schema/ingest";
-import { marketDay, marketStat, STAT_SCOPES } from "@jobdash/db/schema/insights";
+import { marketDay, marketStat, SALARY_MARKETS, STAT_SCOPES } from "@jobdash/db/schema/insights";
 import { job, jobSkill, posting } from "@jobdash/db/schema/jobs";
 import { role, skill } from "@jobdash/db/schema/skills";
 import { and, eq, gte, inArray, isNotNull, min, sql, type SQL } from "drizzle-orm";
@@ -12,6 +12,7 @@ import {
   SCOPES,
   TOP_SKILLS,
   type Metric,
+  type SalaryMarket,
   type StatScope,
 } from "../insights/metrics";
 import { CATEGORY_FACTOR, IMPORTANCE_WEIGHT } from "../scoring/config";
@@ -153,10 +154,71 @@ const skillStats = (day: string, scope: StatScope) =>
   select 'skill_required_share', ${text(scope)}, role_id, ${text(day)}, skill_id, '', 1.0 * required / done, done, ${number(METRIC_VERSIONS.skill_required_share)}
   from top where done > 0`;
 
+/** Amounts of this source have no currency or period, so they never count (ADR 0025). */
+const UNCLEAR_SALARIES = "remoteok";
+
+/**
+ * What the requisitions of both salary markets pay, one row for each role and one for all of them. One in
+ * several cities has one salary: the middle of its range, and the average of the cities when they differ.
+ * Jobs that aren't open to Italy are in neither market, and nor is what they pay.
+ */
+const paidIn = (day: string) => {
+  const end = Date.parse(day) + DAY;
+  const isInItaly = sql`exists (select 1 from ${posting} where ${posting.jobId} = ${job.id} and ${posting.country} = 'IT')`;
+  const [min, max] = [posting.salaryAnnualEurMin, posting.salaryAnnualEurMax];
+  return sql`requisitions as materialized (
+    select max(${job.roleId}) as role_id, max(${isInItaly}) as is_in_italy,
+      avg(case when ${posting.sourceKey} <> ${text(UNCLEAR_SALARIES)}
+        then (coalesce(${min}, ${max}) + coalesce(${max}, ${min})) / 2.0 end) as salary
+    from ${job} left join ${posting} on ${posting.id} = ${job.representativePostingId}
+    where ${job.firstSeenAt} >= ${number(end - POOL_DAYS * DAY)} and ${job.firstSeenAt} < ${number(end)}
+      and ${job.italyEligible} = 1
+    group by ${job.requisitionKey}
+  ),
+  paid as (
+    select case when is_in_italy then 'italy_based' else 'remote_italy' end as market, role_id, salary
+    from requisitions where role_id is not null
+    union all
+    select case when is_in_italy then 'italy_based' else 'remote_italy' end, ${number(ALL_ROLES)}, salary
+    from requisitions
+  )`;
+};
+
+/** Between two salaries, a percentile lies as far along as its share says. */
+const salaryPercentiles = (day: string) =>
+  sql`with ${paidIn(day)},
+  placed as (
+    select market, role_id, salary,
+      row_number() over (partition by market, role_id order by salary) - 1 as place,
+      count(*) over (partition by market, role_id) - 1 as last
+    from paid where salary is not null
+  ),
+  wanted(metric, share, version) as (values
+    ('salary_p25', 0.25, ${number(METRIC_VERSIONS.salary_p25)}),
+    ('salary_p50', 0.5, ${number(METRIC_VERSIONS.salary_p50)}),
+    ('salary_p75', 0.75, ${number(METRIC_VERSIONS.salary_p75)})
+  )
+  select metric, market, role_id, ${text(day)}, 0, '',
+    sum(salary * max(0, 1 - abs(place - share * last))), last + 1, version
+  from placed cross join wanted group by metric, market, role_id`;
+
+const salaryShares = (day: string) =>
+  sql`with ${paidIn(day)}
+  select 'salary_disclosed_share', market, role_id, ${text(day)}, 0, '', avg(salary is not null), count(*),
+    ${number(METRIC_VERSIONS.salary_disclosed_share)}
+  from paid group by market, role_id`;
+
+const SALARY_METRICS: Metric[] = [
+  "salary_p25",
+  "salary_p50",
+  "salary_p75",
+  "salary_disclosed_share",
+];
+
 /** Every role, so that the key finds a day's rows without reading the other days'. */
 const anyRole = sql`${marketStat.roleId} in (select ${number(ALL_ROLES)} union all select ${role.id} from ${role})`;
 
-const forget = (db: Db, metrics: Metric[], day: string, scope: StatScope) =>
+const forget = (db: Db, metrics: Metric[], day: string, scope: StatScope | SalaryMarket) =>
   db
     .delete(marketStat)
     .where(
@@ -184,6 +246,14 @@ export const scopeStatements = (db: Db, day: string, scope: StatScope) =>
     ...newJobsStatements(db, day, scope),
     forget(db, ["skill_demand", "skill_share", "skill_required_share"], day, scope),
     db.insert(marketStat).select(skillStats(day, scope)),
+  ] as const;
+
+/** Replaces what one day says about salaries, in both markets. */
+export const salaryStatements = (db: Db, day: string) =>
+  [
+    ...SALARY_MARKETS.map((market) => forget(db, SALARY_METRICS, day, market)),
+    db.insert(marketStat).select(salaryPercentiles(day)),
+    db.insert(marketStat).select(salaryShares(day)),
   ] as const;
 
 /** As each day stores them. */
@@ -257,6 +327,12 @@ export const aggregateScope = async (
   await db.batch(scopeStatements(db, day, scope));
 };
 
+/** The step of `aggregate(day)` about salaries, in one batch. */
+export const aggregateSalaries = async ({ db }: Deps, day: string) => {
+  const [first, ...others] = salaryStatements(db, day);
+  if (first) await db.batch([first, ...others]);
+};
+
 export const closeDay = async ({ db, clock }: Deps, day: string) => {
   await closeDayStatement(db, day, new Date(clock.now()));
 };
@@ -265,5 +341,6 @@ export const closeDay = async ({ db, clock }: Deps, day: string) => {
 export async function aggregate(deps: Deps, day: string) {
   await openDay(deps, day);
   for (const scope of STAT_SCOPES) await aggregateScope(deps, { day, scope });
+  await aggregateSalaries(deps, day);
   await closeDay(deps, day);
 }

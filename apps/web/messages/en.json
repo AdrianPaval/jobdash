@@ -294,7 +294,26 @@
     "missingWeek": "no data",
     "unrankedWeek": "outside the top 50",
     "seeJobs": "See jobs asking for {skill}",
-    "loading": "Loading the trend…"
+    "loading": "Loading the trend…",
+    "salary": {
+      "title": "Salary range (gross per year)",
+      "definition": "The middle half of the stated salaries, from the 25th to the 75th percentile, with the median marked. A job in several cities counts once. Other currencies are turned into euros at fixed rates.",
+      "markets": {
+        "italy_based": "Based in Italy",
+        "remote_italy": "Remote, open to Italy"
+      },
+      "market": "Market",
+      "quoted": "Salaries stated",
+      "quotedCount": "salaries stated: {n, number}",
+      "disclosed": "{share, number, percent} of {n, number} jobs state one",
+      "disclosedHead": "Jobs stating a salary",
+      "p25": "25th percentile",
+      "p50": "Median",
+      "p75": "75th percentile",
+      "inWords": "25th percentile {p25}, median {p50}, 75th percentile {p75}",
+      "bothShown": "Both markets are always shown, whatever Remote and Italy are set to.",
+      "curated": "The figures for Italy reflect our chosen list of Italian companies, not the whole market."
+    }
   },
   "applyNext": {
     "emptyTitle": "Nothing saved yet",

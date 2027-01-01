@@ -82,7 +82,7 @@ test("a role with too few jobs says how many, and offers only what has enough", 
   await signInAs("user");
   const world = testCore({ DB: app.DB, FILES: {} as R2Bucket });
   await page.goto(`/insights?role=${await roleId(world, "penetration-tester")}&scope=remote-italy`);
-  await expect(page.getByText(insights.tooFew.replace("{n, number}", "0"))).toBeVisible();
+  await expect(page.getByText(insights.tooFew.replace("{n, number}", "0")).first()).toBeVisible();
   await expect(table).toHaveCount(0);
   for (const width of [1366, 390]) {
     await page.setViewportSize({ width, height: 800 });
@@ -94,6 +94,45 @@ test("a role with too few jobs says how many, and offers only what has enough", 
   await links.filter({ hasText: insights.allRoles }).click();
   await expect(headline(insights.allRoles, "remote-italy")).toBeVisible();
   await expect(role).toHaveValue("0");
+});
+
+test("what jobs pay shows for both markets, whatever the toggles say and however few jobs there are", async ({
+  page,
+  app,
+  signInAs,
+  messages,
+}) => {
+  const { salary, chart, table } = messages.insights;
+  await signInAs("user");
+  const panel = page.getByRole("region", { name: salary.title }).first();
+  const rowOf = (market: string) => panel.getByRole("row").filter({ hasText: market });
+  await page.goto("/insights?role=0&scope=remote-italy");
+  await expect(panel.getByRole("listitem")).toHaveCount(2);
+  await expect(panel.locator("rect[data-mark=range]").filter({ visible: true })).toHaveCount(2);
+  await expectAccessible(page);
+  await expectNothingCutOff(page);
+
+  await panel.getByRole("radio", { name: table }).click();
+  const inItaly = await rowOf(salary.markets.italy_based).textContent();
+  expect(inItaly).toMatch(/\dk/);
+  await expect(rowOf(salary.markets.remote_italy)).toContainText("k");
+  await expectAccessible(page);
+  await expectNothingCutOff(page);
+  await page.goto("/insights?role=0&scope=global");
+  await panel.getByRole("radio", { name: table }).click();
+  await expect(rowOf(salary.markets.italy_based)).toHaveText(inItaly ?? "");
+  await panel.getByRole("radio", { name: chart }).click();
+  await expect(panel.getByRole("row")).toHaveCount(0);
+
+  // A role with no jobs: the page has nothing else to show.
+  const world = testCore({ DB: app.DB, FILES: {} as R2Bucket });
+  const role = await roleId(world, "penetration-tester");
+  await page.goto(`/insights?role=${role}&scope=remote-italy`);
+  const tooFew = messages.insights.tooFew.replace("{n, number}", "0");
+  await expect(panel.getByText(tooFew)).toHaveCount(2);
+  await expect(panel.getByRole("radio")).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 800 });
+  await expectAccessible(page);
 });
 
 test("it opens on the role of the active CV, shows 10 skills on a phone, and waits for a first day", async ({

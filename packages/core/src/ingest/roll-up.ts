@@ -1,5 +1,5 @@
 import type { Db } from "@jobdash/db/client";
-import { marketStat, METRICS, STAT_SCOPES } from "@jobdash/db/schema/insights";
+import { marketStat, METRICS, SALARY_MARKETS, STAT_SCOPES } from "@jobdash/db/schema/insights";
 import { role } from "@jobdash/db/schema/skills";
 import { and, between, eq, inArray, lt, sql } from "drizzle-orm";
 import type { Deps } from "../create-core";
@@ -18,7 +18,7 @@ export const rollUpStatements = (db: Db, monday: string) => {
   const sunday = addDays(monday, 6);
   // The key's first columns, so that it finds the week without reading the others.
   const ofAny = [
-    inArray(marketStat.scope, [...STAT_SCOPES]),
+    inArray(marketStat.scope, [...STAT_SCOPES, ...SALARY_MARKETS]),
     sql`${marketStat.roleId} in (select ${ALL_ROLES} union all select ${role.id} from ${role})`,
   ];
   const newJobs = and(

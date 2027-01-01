@@ -215,10 +215,10 @@ function randomFrom(seed: number) {
   };
 }
 
-/** What half of the jobs say they pay, in the shapes that real ones do. By the job's number, so that the rest stays as it was. */
+/** What half of the jobs say they pay, and more of those in Italy, in the shapes that real ones do. By the job's number, so that the rest stays as it was. */
 function statedSalary(n: number, country?: string | null): Parameters<typeof salaryColumns>[0] {
   const none = { salaryMin: null, salaryMax: null, salaryCurrency: null, salaryPeriod: null };
-  if (n % 4 > 1) return none;
+  if (n % 4 > (country === "IT" ? 2 : 1)) return none;
   const step = (n * 37) % 11;
   if (n % 40 === 0)
     return { ...none, salaryMin: 2_000 + step * 100, salaryCurrency: "EUR", salaryPeriod: "month" };

@@ -35,6 +35,7 @@ export type {
   Gap,
   MarketInsights,
   MarketRole,
+  MarketSalary,
   MarketSkill,
   Measured,
   Trend,

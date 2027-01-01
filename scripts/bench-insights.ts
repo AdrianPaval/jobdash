@@ -14,7 +14,7 @@ import "./bundler-imports.ts";
 
 const { createDb } = await import("../packages/db/src/client.ts");
 const { STAT_SCOPES } = await import("../packages/db/src/schema/insights.ts");
-const { closeDayStatement, openDayStatement, scopeStatements } =
+const { closeDayStatement, openDayStatement, salaryStatements, scopeStatements } =
   await import("../packages/core/src/ingest/aggregate.ts");
 
 /** More than 90 days of today's sources, and research 22's worst case. Each gets the skills of a real job. */
@@ -97,10 +97,13 @@ async function measure(DB: D1Database, today: string) {
   await openDayStatement(db, today);
   // Back to back, as the Workflow does. After the first run, each one replaces the rows of the last.
   for (let run = 1; run <= RUNS; run++)
-    for (const scope of STAT_SCOPES) {
+    for (const scope of [...STAT_SCOPES, "salaries"] as const) {
+      const [first, ...others] =
+        scope === "salaries" ? salaryStatements(db, today) : scopeStatements(db, today, scope);
+      if (!first) continue;
       let results;
       try {
-        results = await db.batch(scopeStatements(db, today, scope));
+        results = await db.batch([first, ...others]);
       } catch (error) {
         if (!isOverload(error)) throw error;
         refusals++;
@@ -160,6 +163,17 @@ async function fill(DB: D1Database, today: number, start: number, end: number) {
       select i + 1, 1 + cast(x * x * 600 as integer),
         case (i + k) % 3 when 0 then 'required' when 1 then 'preferred' else 'unspecified' end, 'dict', 'x', 1
       from drawn`;
-    await write(DB, [jobs, skills]);
+    // Every seventh is in Italy, and half of them say what they pay.
+    const postings = `insert into posting (id, source_key, source_id, job_id, company_id, title, category, url,
+        apply_url, content_hash, has_full_description, work_mode, country, is_backlog, first_seen_at,
+        last_seen_at, last_seen_run_id, updated_at, salary_annual_eur_min, salary_annual_eur_max)
+      ${numbers}
+      select i + 1, 'bench', 's' || i, i + 1, 1, 't', 'software', 'u', 'u', 'h', 1, 'remote',
+        case when i % 7 = 0 then 'IT' end, 0, 0, 0, 0, 0,
+        case when i % 2 = 0 then 20000 + (i * 7919) % 90000 end,
+        case when i % 2 = 0 then 30000 + (i * 7919) % 90000 end
+      from n`;
+    const shown = `update job set representative_posting_id = id where id > ${from} and id <= ${from + JOBS_PER_STATEMENT}`;
+    await write(DB, [jobs, skills, postings, shown]);
   }
 }
