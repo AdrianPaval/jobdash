@@ -2,7 +2,10 @@ import type { SavedCv } from "@jobdash/core";
 import type { CvChanges, CvSkillInput, CvText } from "@jobdash/core/schemas";
 import type { ActionResult } from "@/server/define-action";
 
-type Settings = Pick<CvChanges, "name" | "language" | "targetRoleId">;
+type Settings = Pick<
+  CvChanges,
+  "name" | "language" | "targetRoleId" | "template" | "templateOptions"
+>;
 /** What changed on the CV. A skill that is null was removed. */
 export type Edits = Settings & { text?: CvText; skills?: Map<number, CvSkillInput | null> };
 

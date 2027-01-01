@@ -19,6 +19,7 @@ const skill = (id: number, en: string, it = en, isLanguage = false): SkillOption
   id,
   label: { en, it },
   aliases: [],
+  category: isLanguage ? "spoken_language" : "framework_library",
   isLanguage,
 });
 const SKILLS = [
@@ -34,8 +35,8 @@ const ROLES: RoleOption[] = [
 const onCv = (id: number, years: number | null = null) => {
   const found = SKILLS.find((one) => one.id === id);
   if (!found) throw new Error(`No skill ${id}`);
-  const { label, isLanguage } = found;
-  return { skillId: id, label, isLanguage, isRetired: false, years, level: null };
+  const { label, category, isLanguage } = found;
+  return { skillId: id, label, category, isLanguage, isRetired: false, years, level: null };
 };
 const LIMITS = {
   name: 80,
@@ -66,6 +67,7 @@ const CV: Cv = {
   role: { en: "Frontend developer", it: "Sviluppatore frontend" },
   skills: [onCv(3, 4), onCv(2)],
   template: "letter",
+  templateOptions: { techLine: true, skillYears: false },
   content: {
     basics: {
       fullName: "Alex Rossi",
@@ -115,7 +117,7 @@ beforeEach(() => {
   readMarket.mockResolvedValue({ ok: true, value: MARKET });
 });
 
-const words = { en: en.cvs.letterWords, it: it.cvs.letterWords };
+const words = { en: en.cvs.printWords, it: it.cvs.printWords };
 const renderEditor = (cv = CV, locale: "en" | "it" = "en", market: MarketFit = MARKET) => {
   const { cvs, errors, insights, jobs } = { en, it }[locale];
   return render(
@@ -531,7 +533,7 @@ test("only one tray is open, and each list is saved on its own", async () => {
 test("the consent line prints in the CV's language, and can be switched off", async () => {
   const content = CV.content && { ...CV.content, privacyConsent: true };
   await renderEditor({ ...CV, language: "it", content });
-  const line = page.getByRole("group", { name: t.page }).getByText(it.cvs.letterWords.privacy);
+  const line = page.getByRole("group", { name: t.page }).getByText(it.cvs.printWords.privacy);
   await expect.element(line).toBeVisible();
   await openSettings();
   await page.getByRole("checkbox", { name: t.privacy }).click();
@@ -570,6 +572,82 @@ test("what the template prints follows the CV's language, and the skills beside 
   await expect.element(paper.getByText("Inglese (madrelingua)")).toBeVisible();
   await remove("React").click();
   await expect.element(paper.getByText("Accessibilità", { exact: true })).toBeVisible();
+});
+
+const textsOf = (found: { elements: () => Element[] }) =>
+  found.elements().map((one) => one.textContent);
+const JOB = {
+  ...{ id: "job-01", role: "Developer", organisation: "Fiordo (demo)", location: "Genova" },
+  ...{ start: "2021-04", end: null, description: null, highlights: [], skillIds: [4, 3] },
+};
+const withJob = CV.content && { ...CV.content, experience: [JOB] };
+/** Where the headings of the page are, from top to bottom. */
+const headings = () =>
+  textsOf(page.getByRole("group", { name: t.page }).getByRole("heading", { level: 2 }));
+
+test("the other template is saved, and puts the skills first, in groups", async () => {
+  await renderEditor({ ...CV, content: withJob, skills: [onCv(3, 4), onCv(4), onCv(2)] });
+  const paper = page.getByRole("group", { name: t.page });
+  await expect.element(paper.getByText("TypeScript · React")).toBeVisible();
+  expect(headings().slice(0, 2)).toEqual(["Profile", "Experience"]);
+  await field("headline").fill("Builds boats");
+  await openSettings();
+  await page.getByRole("combobox", { name: t.template }).selectOptions(t.compact);
+  await expect
+    .poll(headings)
+    .toEqual([
+      ...["Skills", "Languages", "Profile", "Experience", "Projects"],
+      ...["Education", "Certifications"],
+    ]);
+  await expect
+    .element(paper.getByText("Frameworks and libraries: TypeScript, React"))
+    .toBeVisible();
+  await expect.element(field("headline")).toHaveValue("Builds boats");
+  await expect
+    .poll(outcome)
+    .toEqual({ id: "cv-1", template: "compact", text: { headline: "Builds boats" }, skills: {} });
+});
+
+test("the skills of a job print under it, on the phone too, unless their line is off", async () => {
+  await renderEditor({ ...CV, content: withJob, skills: [onCv(3), onCv(4)] });
+  const pages = [t.page, t.reading].map((name) => page.getByRole("group", { name, exact: true }));
+  const line = (within: (typeof pages)[number]) => within.getByText("Tech: TypeScript, React");
+  for (const one of pages) await expect.element(line(one)).toBeInTheDocument();
+  (page.getByRole("button", { name: /^Dates: / }).element() as HTMLElement).focus();
+  await expect.element(page.getByText(t.entry.notPrinted)).toBeVisible();
+  await openSettings();
+  await page.getByRole("checkbox", { name: t.techLine }).click();
+  for (const one of pages) await expect.element(line(one)).not.toBeInTheDocument();
+  await expect.element(page.getByText(t.entry.notPrintedTags)).toBeVisible();
+  await expect
+    .poll(outcome)
+    .toMatchObject({ templateOptions: { techLine: false, skillYears: false } });
+});
+
+test("the years print beside each skill once they are switched on", async () => {
+  await renderEditor({ ...CV, language: "it", skills: [onCv(3, 1), onCv(4, 12), onCv(1, 0)] });
+  await openSettings();
+  await page.getByRole("checkbox", { name: t.skillYears }).click();
+  await expect
+    .element(
+      page
+        .getByRole("group", { name: t.page })
+        .getByText("TypeScript · 12 anni, React · 1 anno, Accessibilità · meno di 1 anno"),
+    )
+    .toBeVisible();
+  await expect
+    .poll(outcome)
+    .toMatchObject({ templateOptions: { techLine: true, skillYears: true } });
+});
+
+test("axe finds nothing in the Compact template with both trays tried", async () => {
+  const content = withJob && { ...withJob, education: [], experience: [JOB] };
+  const screen = await renderEditor({ ...CV, template: "compact", content });
+  await page.getByRole("button", { name: t.link.add }).click();
+  expect((await axe.run(screen.container)).violations).toEqual([]);
+  await field("email").click();
+  await page.getByRole("button", { name: t.section.education.add }).click();
+  expect((await axe.run(screen.container)).violations).toEqual([]);
 });
 
 test("the things to check are counted, and each press goes to the next one", async () => {
@@ -629,7 +707,7 @@ test("the page to read has what the CV says, without fields and without what is 
   await renderEditor({ ...CV, language: "it", content });
   const reading = page.getByRole("group", { name: t.reading });
   await expect
-    .element(reading.getByRole("heading", { name: it.cvs.letterWords.experience }))
+    .element(reading.getByRole("heading", { name: it.cvs.printWords.experience }))
     .toBeVisible();
   await expect.element(reading.getByText("apr 2021 – in corso · Genova")).toBeVisible();
   await expect
@@ -637,7 +715,7 @@ test("the page to read has what the CV says, without fields and without what is 
     .toHaveAttribute("href", "https://www.alex.example/");
   await expect.element(reading.getByRole("listitem").getByText("Shipped")).toBeVisible();
   await expect
-    .element(reading.getByRole("heading", { name: it.cvs.letterWords.projects }))
+    .element(reading.getByRole("heading", { name: it.cvs.printWords.projects }))
     .not.toBeInTheDocument();
   expect(reading.element().querySelectorAll("textarea, input, button")).toHaveLength(0);
   expect(reading.element().textContent, "the empty job isn't there").not.toContain("…");
@@ -667,8 +745,6 @@ test("a CV that can't be read keeps its skills to edit, and offers no text", asy
 
 const card = () => page.getByRole("region", { name: t.fit.title });
 const list = (name: RegExp) => card().getByRole("list", { name });
-const textsOf = (found: { elements: () => Element[] }) =>
-  found.elements().map((one) => one.textContent);
 
 test("the figure and both lists follow each skill at once", async () => {
   await renderEditor();

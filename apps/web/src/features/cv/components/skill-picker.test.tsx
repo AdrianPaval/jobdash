@@ -17,6 +17,7 @@ const option = (
   id,
   label: { en: label, it: italian },
   aliases,
+  category: "tool",
   isLanguage: false,
 });
 const OPTIONS = [

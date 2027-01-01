@@ -76,7 +76,7 @@ export function Links({ links, change, isOpen, onOpen, limits, onTyping }: Props
     <>
       {links.map((link) => (
         <Fragment key={link.id}>
-          <span aria-hidden className="py-0.5">
+          <span aria-hidden className="py-0.5 in-data-[template=compact]:hidden">
             ·
           </span>
           <button
@@ -110,11 +110,11 @@ export function Links({ links, change, isOpen, onOpen, limits, onTyping }: Props
         <div
           role="group"
           aria-label={t("links")}
-          className="mt-1.5 w-full rounded-control border border-line bg-ground p-3 font-ui text-body"
+          className="@container mt-1.5 w-full rounded-control border border-line bg-ground p-3 text-left font-ui text-body"
         >
           <ul className="grid gap-3">
             {links.map((link) => (
-              <li key={link.id} className="grid gap-x-4 gap-y-2 sm:grid-cols-[1fr_1.6fr_auto]">
+              <li key={link.id} className="grid gap-x-4 gap-y-2 @md:grid-cols-[1fr_1.6fr_auto]">
                 <Field
                   id={place(link.id)}
                   label={t("label")}
@@ -152,7 +152,7 @@ export function Links({ links, change, isOpen, onOpen, limits, onTyping }: Props
                   onClick={() => {
                     remove(link);
                   }}
-                  className="mt-6 grid size-10 place-items-center rounded-control text-mute hover:bg-hover hover:text-ink"
+                  className="grid size-10 @md:mt-6 place-items-center rounded-control text-mute hover:bg-hover hover:text-ink"
                 >
                   <Trash2 aria-hidden size={16} />
                 </button>

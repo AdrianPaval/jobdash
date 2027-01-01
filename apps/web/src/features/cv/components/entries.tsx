@@ -19,19 +19,22 @@ import {
 } from "../entries";
 import type { TagTools } from "./entry-tags";
 import { EntryTray, type TrayField } from "./entry-tray";
-import { HEADING, type LetterWords } from "./letter-page";
+import { HEADINGS, type PrintWords, type Template } from "./paper-page";
 import { PaperField } from "./paper-field";
 
 type Props = {
+  template: Template;
   section: Section;
   entries: Entry[];
+  /** The names of an entry's skills, as they print. Null when they don't. */
+  tagsOf: ((tags: number[]) => string) | null;
   /** Changes the entries as they are now, and saves them. */
   change: (update: (entries: Entry[]) => Entry[]) => void;
   /** The entry that is worked on, in any section. */
   selected: string | null;
   onSelect: (id: string | null) => void;
   language: "en" | "it";
-  words: LetterWords;
+  words: PrintWords;
   limits: CvLimits["entry"];
   tags: TagTools;
   /** While a date or an address is typed, nothing is wrong with it yet. */
@@ -46,7 +49,7 @@ export const ADD =
  * with what isn't typed on paper.
  */
 export function Entries(props: Props) {
-  const { section, entries, change, selected, language, words, limits, onTyping } = props;
+  const { template, section, entries, change, selected, language, words, limits, onTyping } = props;
   const max = limits.count[section];
   const t = useTranslations("cvs");
   const showToast = useToast();
@@ -187,6 +190,7 @@ export function Entries(props: Props) {
   const show = (entry: Entry, index: number) => {
     const isSelected = keyOf(entry.id) === selected;
     const problem = problemOf(entry);
+    const tech = props.tagsOf?.(entry.skillIds);
     const dates = printDates(section, entry.dates, language, words.present);
     const place = (part: string) => placeOf(entry.id, part);
     return (
@@ -251,7 +255,7 @@ export function Entries(props: Props) {
           </button>
         </div>
         {[entry.location.trim(), entry.url && shortUrl(entry.url)].filter(Boolean).map((line) => (
-          <p key={line} className="px-1 text-[13px] [overflow-wrap:anywhere] text-mute">
+          <p key={line} className="px-1 text-[0.93em] [overflow-wrap:anywhere] text-mute">
             {line}
           </p>
         ))}
@@ -293,6 +297,11 @@ export function Entries(props: Props) {
             ))}
           </ul>
         )}
+        {tech && (
+          <p className="px-1 text-[0.93em] [overflow-wrap:anywhere] text-mute">
+            {words.tech}: {tech}
+          </p>
+        )}
         {isSelected && (
           <EntryTray
             section={section}
@@ -303,6 +312,7 @@ export function Entries(props: Props) {
             problem={problem}
             limits={limits}
             tags={props.tags}
+            hasTagsPrinted={props.tagsOf !== null}
             idOf={(field: TrayField) => place(field)}
             onChange={(changes) => {
               edit(entry.id, changes);
@@ -336,7 +346,7 @@ export function Entries(props: Props) {
 
   return (
     <section className="mb-5">
-      <h2 className={HEADING}>{words[section]}</h2>
+      <h2 className={HEADINGS[template]}>{words[section]}</h2>
       <div ref={list}>{entries.map(show)}</div>
       {entries.length < max ? (
         <button id={placeOf("new", "add")} type="button" onClick={add} className={ADD}>
