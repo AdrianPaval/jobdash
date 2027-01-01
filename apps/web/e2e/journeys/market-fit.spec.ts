@@ -64,16 +64,16 @@ test("a member picks a role, adds a skill and sees the figure go up, here and on
   await pickRole.selectOption(String(await roleId(world, "front-end-developer")));
   await expect(figure).toHaveText(/^0\s?%$/);
 
-  await expect(gaps.filter({ hasText: "JavaScript" })).toBeVisible();
-  await picker.fill("javascript");
+  await expect(gaps.filter({ hasText: "React" })).toBeVisible();
+  await picker.fill("react");
   await expect(page.getByRole("listbox").getByRole("option").first()).toContainText("%");
   await page.keyboard.press("Enter");
   await expect(figure).not.toHaveText(/^0\s?%$/);
-  const withJavaScript = await percentOf(figure);
-  await expect(gaps.filter({ hasText: "JavaScript" })).toHaveCount(0);
-  await picker.fill("react");
+  const withReact = await percentOf(figure);
+  await expect(gaps.filter({ hasText: "React" })).toHaveCount(0);
+  await picker.fill("javascript");
   await page.keyboard.press("Enter");
-  await expect.poll(() => percentOf(figure)).toBeGreaterThan(withJavaScript);
+  await expect.poll(() => percentOf(figure)).toBeGreaterThan(withReact);
   await expect(saved).toBeVisible();
   const both = await percentOf(figure);
   await expectAccessible(page);
@@ -92,11 +92,11 @@ test("a member picks a role, adds a skill and sees the figure go up, here and on
   expect(await percentOf(figure)).toBe(both);
 
   await page.getByRole("link", { name: insights.openCv.replace("{cv}", "One") }).click();
-  await remove("JavaScript").click();
-  await expect(gaps.filter({ hasText: "JavaScript" })).toBeVisible();
+  await remove("React").click();
+  await expect(gaps.filter({ hasText: "React" })).toBeVisible();
   await expect(saved).toBeVisible();
   await page.reload();
-  await expect(gaps.filter({ hasText: "JavaScript" }), "after the next load too").toBeVisible();
+  await expect(gaps.filter({ hasText: "React" }), "after the next load too").toBeVisible();
 
   await italy.click();
   await expect(card.getByText(new RegExp(insights.where.remote))).toBeVisible();

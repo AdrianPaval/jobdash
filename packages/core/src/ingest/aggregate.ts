@@ -1,7 +1,7 @@
 import type { Db } from "@jobdash/db/client";
 import { ingestRun, sourceRun } from "@jobdash/db/schema/ingest";
 import { marketDay, marketStat, STAT_SCOPES } from "@jobdash/db/schema/insights";
-import { job, jobSkill } from "@jobdash/db/schema/jobs";
+import { job, jobSkill, posting } from "@jobdash/db/schema/jobs";
 import { role, skill } from "@jobdash/db/schema/skills";
 import { and, eq, gte, inArray, isNotNull, min, sql, type SQL } from "drizzle-orm";
 import type { Deps } from "../create-core";
@@ -38,7 +38,6 @@ const number = (value: number) => sql.raw(String(value));
  */
 const poolOf = (day: string, scope: StatScope) => {
   const end = Date.parse(day) + DAY;
-  const { remote, italy } = SCOPES[scope];
   return sql`pool as materialized (
     select ${job.id} as job_id, ${job.skillsStatus} = 'done' as is_done,
       min(${job.id}) over same as requisition, max(${job.roleId}) over same as role_id,
@@ -46,7 +45,7 @@ const poolOf = (day: string, scope: StatScope) => {
     from ${job}
     where ${job.firstSeenAt} >= ${number(end - POOL_DAYS * DAY)} and ${job.firstSeenAt} < ${number(end)}
       and ${job.skillsStatus} <> 'pending'
-      ${remote ? sql`and ${job.isRemote} = 1` : sql``} ${italy ? sql`and ${job.italyEligible} = 1` : sql``}
+      ${inScope(scope)}
     window same as (partition by ${job.requisitionKey})
   ),
   sized as (
@@ -60,6 +59,50 @@ const poolSize = (day: string, scope: StatScope) =>
   sql`with ${poolOf(day, scope)}
     select 'pool_size', ${text(scope)}, role_id, ${text(day)}, 0, '', size, size, ${number(METRIC_VERSIONS.pool_size)}
     from sized`;
+
+const inScope = (scope: StatScope) => {
+  const { remote, italy } = SCOPES[scope];
+  return sql`${remote ? sql`and ${job.isRemote} = 1` : sql``} ${italy ? sql`and ${job.italyEligible} = 1` : sql``}`;
+};
+
+/** One row for each role, and one for all of them, from a table `counted` of requisitions. */
+const countOf = (metric: "new_jobs" | "open_jobs", day: string, scope: StatScope) =>
+  sql`select ${text(metric)}, ${text(scope)}, role_id, ${text(day)}, 0, '', size, size, ${number(METRIC_VERSIONS[metric])}
+    from (
+      select role_id, count(*) as size from counted where role_id is not null group by role_id
+      union all
+      select ${number(ALL_ROLES)}, count(*) from counted having count(*) > 0
+    )`;
+
+/**
+ * The requisitions first seen on one day, whatever is known of their skills. One that had a job in the 90
+ * days before is the same opening in another city, or posted again. What a new source already listed has no
+ * true start date, so it isn't new.
+ */
+const newJobs = (day: string, scope: StatScope) => {
+  const start = Date.parse(day);
+  const isBacklog = sql`(select ${posting.isBacklog} from ${posting} where ${posting.jobId} = ${job.id}
+    order by ${posting.firstSeenAt}, ${posting.id} limit 1)`;
+  return sql`with counted as materialized (
+    select max(${job.roleId}) as role_id from ${job}
+    where ${job.firstSeenAt} >= ${number(start - POOL_DAYS * DAY)} and ${job.firstSeenAt} < ${number(start + DAY)}
+      ${inScope(scope)}
+    group by ${job.requisitionKey}
+    having min(${job.firstSeenAt}) >= ${number(start)}
+      and max(case when ${job.firstSeenAt} >= ${number(start)} then ${isBacklog} else 0 end) = 0
+  ) ${countOf("new_jobs", day, scope)}`;
+};
+
+/** The requisitions that were still open at the end of one day, however old. */
+const openJobs = (day: string, scope: StatScope) => {
+  const end = number(Date.parse(day) + DAY);
+  return sql`with counted as materialized (
+    select max(${job.roleId}) as role_id from ${job}
+    where ${job.firstSeenAt} < ${end} and (${job.closedAt} is null or ${job.closedAt} >= ${end})
+      ${inScope(scope)}
+    group by ${job.requisitionKey}
+  ) ${countOf("open_jobs", day, scope)}`;
+};
 
 /** The three numbers of each skill, in one statement, so that they are about the same 50 skills. */
 const skillStats = (day: string, scope: StatScope) =>
@@ -110,7 +153,9 @@ const skillStats = (day: string, scope: StatScope) =>
   select 'skill_required_share', ${text(scope)}, role_id, ${text(day)}, skill_id, '', 1.0 * required / done, done, ${number(METRIC_VERSIONS.skill_required_share)}
   from top where done > 0`;
 
-/** Names every role, so that the key finds one day's rows without reading the other days'. */
+/** Every role, so that the key finds a day's rows without reading the other days'. */
+const anyRole = sql`${marketStat.roleId} in (select ${number(ALL_ROLES)} union all select ${role.id} from ${role})`;
+
 const forget = (db: Db, metrics: Metric[], day: string, scope: StatScope) =>
   db
     .delete(marketStat)
@@ -118,19 +163,31 @@ const forget = (db: Db, metrics: Metric[], day: string, scope: StatScope) =>
       and(
         inArray(marketStat.metric, metrics),
         eq(marketStat.scope, scope),
-        sql`${marketStat.roleId} in (select ${number(ALL_ROLES)} union all select ${role.id} from ${role})`,
+        anyRole,
         eq(marketStat.day, day),
       ),
     );
 
+/** Apart, because of a day that is kept by the week only this is all that counts. */
+export const newJobsStatements = (db: Db, day: string, scope: StatScope) =>
+  [
+    forget(db, ["new_jobs"], day, scope),
+    db.insert(marketStat).select(newJobs(day, scope)),
+  ] as const;
+
 /** Replaces the numbers of one day in one scope. */
 export const scopeStatements = (db: Db, day: string, scope: StatScope) =>
   [
-    forget(db, ["pool_size"], day, scope),
+    forget(db, ["pool_size", "open_jobs"], day, scope),
     db.insert(marketStat).select(poolSize(day, scope)),
+    db.insert(marketStat).select(openJobs(day, scope)),
+    ...newJobsStatements(db, day, scope),
     forget(db, ["skill_demand", "skill_share", "skill_required_share"], day, scope),
     db.insert(marketStat).select(skillStats(day, scope)),
   ] as const;
+
+/** As each day stores them. */
+export const VERSIONS = JSON.stringify(METRIC_VERSIONS);
 
 /** Marks a day as being worked on. Until it is closed, readers stay with the last complete one. */
 export const openDayStatement = (db: Db, day: string) => {
@@ -145,7 +202,7 @@ export const openDayStatement = (db: Db, day: string) => {
   const values = {
     completedAt: null,
     degradedSources: degraded,
-    metricVersions: JSON.stringify(METRIC_VERSIONS),
+    metricVersions: VERSIONS,
   };
   return db
     .insert(marketDay)
@@ -157,8 +214,9 @@ export const closeDayStatement = (db: Db, day: string, now: Date) =>
   db.update(marketDay).set({ completedAt: now }).where(eq(marketDay.day, day));
 
 /**
- * The days to work out, oldest first: today, and every day of the last 90 that isn't complete, from the
- * first one we saw a job on. So the first run fills in the past, and the next one a day that failed.
+ * The days to work out, oldest first: today, and every day of the last 90 that isn't complete, or that was
+ * worked out with another definition of a metric, from the first one we saw a job on. So the first run fills
+ * in the past, and the next one a day that failed.
  */
 export async function daysToAggregate({ db, clock }: Deps) {
   const today = dayOf(clock.now());
@@ -171,7 +229,13 @@ export async function daysToAggregate({ db, clock }: Deps) {
     db
       .select({ day: marketDay.day })
       .from(marketDay)
-      .where(and(gte(marketDay.day, dayOf(start)), isNotNull(marketDay.completedAt))),
+      .where(
+        and(
+          gte(marketDay.day, dayOf(start)),
+          isNotNull(marketDay.completedAt),
+          eq(marketDay.metricVersions, VERSIONS),
+        ),
+      ),
   ]);
   const done = new Set(complete.map(({ day }) => day));
   const days = [];

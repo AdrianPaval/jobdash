@@ -11,6 +11,9 @@ import { fail, ok, type Result } from "../result";
 import { MIN_SAMPLE } from "../scoring/config";
 import { fitOf, type Fit } from "../scoring/fit";
 import { ALL_ROLES, POOL_DAYS, SCOPES, type StatScope } from "./metrics";
+import { readChanges, readTrends, type Changes, type Trends, type TrendSpan } from "./trends";
+
+export type { Change, Changes, Gap, Trend, Trends, TrendSpan, TrendWeek } from "./trends";
 
 /** A number, or how many it would have been worked out from when those are too few to show it. */
 export type Measured =
@@ -56,6 +59,10 @@ export type MarketInsights = {
   fit: Fit | null;
   /** Whether any job of the pool says what it requires. Until the AI step (issue #13), none does. */
   isRequiredKnown: boolean;
+  /** Null when nobody asked for it, and when the pool is too small. */
+  trends: Trends | null;
+  /** How each skill's share changed in 90 days. Null when the trends are. */
+  changes: Changes | null;
 };
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -81,17 +88,22 @@ export const createInsights = (
   market: async ({
     roleId,
     scope,
+    trends,
   }: {
     roleId?: number;
     scope: Scope;
+    trends?: Asked;
   }): Promise<Result<MarketInsights | null, "not_found">> => {
     if (!can(actor.role, "insight:read")) return fail("not_found");
     const cv = await activeProfile();
-    return ok(await readMarket(db, { roleId: roleId ?? cv?.targetRoleId ?? ALL_ROLES, scope, cv }));
+    const wanted = { roleId: roleId ?? cv?.targetRoleId ?? ALL_ROLES, scope, cv };
+    return ok(await readMarket(db, { ...wanted, ...(trends && { trends }) }));
   },
 });
 
-type Wanted = { roleId: number; scope: Scope; cv: CvProfile | null };
+/** How far back the trends go, and the one skill to show the trend of. */
+type Asked = { span: TrendSpan; skillId?: number };
+type Wanted = { roleId: number; scope: Scope; cv: CvProfile | null; trends?: Asked };
 
 /**
  * The one reader of the daily numbers, for the insights and for market fit, so that both say the same.
@@ -99,7 +111,7 @@ type Wanted = { roleId: number; scope: Scope; cv: CvProfile | null };
  */
 export async function readMarket(
   db: Db,
-  { roleId, scope, cv }: Wanted,
+  { roleId, scope, cv, trends: asked }: Wanted,
 ): Promise<MarketInsights | null> {
   const [days] = await db
     .select({ first: min(marketDay.day), last: max(marketDay.day) })
@@ -153,6 +165,8 @@ export async function readMarket(
       skills: [],
       fit: null,
       isRequiredKnown: false,
+      trends: null,
+      changes: null,
     };
 
   const statsOf = (metric: "skill_demand" | "skill_share" | "skill_required_share") =>
@@ -166,6 +180,7 @@ export async function readMarket(
     skillId: marketStat.skillId,
     value: marketStat.value,
     n: marketStat.sampleSize,
+    version: marketStat.version,
   };
   const [demand, shares, required] = await db.batch([
     db
@@ -183,6 +198,10 @@ export async function readMarket(
   ]);
   const shareOf = new Map(shares.map((one) => [one.skillId, one.value]));
   const requiredOf = new Map(required.map((one) => [one.skillId, one]));
+  const past = { scope: statScope, roleId: id, first, asOf };
+  const [trends, changes] = asked
+    ? await Promise.all([readTrends(db, { ...past, ...asked }), readChanges(db, past, shares)])
+    : [null, null];
   const onCv = new Set(cv?.skills.map(({ skillId }) => skillId));
   const skills = demand.map((one) => {
     const found = requiredOf.get(one.id);
@@ -199,5 +218,7 @@ export async function readMarket(
     skills,
     fit: chosen && chosen.id === cv?.targetRoleId ? fitOf(skills) : null,
     isRequiredKnown: required.length > 0,
+    trends,
+    changes,
   };
 }

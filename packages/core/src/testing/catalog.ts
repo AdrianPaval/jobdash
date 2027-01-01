@@ -81,11 +81,13 @@ const TITLES: Record<(typeof posting.$inferInsert)["category"], Title[]> = {
     titled("Analista di sicurezza informatica", "security-analyst"),
   ],
 };
-/** More companies for the past, because insights count a title only once for each company. */
+/** Far more companies for the past, because insights count a title only once in 90 days for each. */
 const PAST_COMPANIES = "Aurora Brezza Corallo Duna Eco Faro Golfo Isola Laguna Marea Nebbia Onda"
   .split(" ")
   .flatMap((name) =>
-    ["Labs", "Digitale", "Systems", "& Figli", "Works"].map((kind) => `${name} ${kind}`),
+    "Labs|Digitale|Systems|& Figli|Works|Studio|Cloud|Software|Servizi|Data|Mobile|Group"
+      .split("|")
+      .flatMap((kind) => [`${name} ${kind}`, `Nuova ${name} ${kind}`]),
   );
 const FRONTEND = "front-end-developer";
 /**
@@ -133,6 +135,10 @@ const SKILLS: Record<keyof typeof TITLES, string[]> = {
   ),
 };
 const FOR_ANYONE = list("agile english italian teamwork problem-solving communication autonomy");
+/** How likely a job is to ask for a skill. */
+const ASKED = 0.55;
+/** For this one, a year ago and today, so that the trends have something to show. */
+const CHANGING: Record<string, [number, number]> = { react: [0.35, 0.75] };
 /** Every so many jobs, one names no skill at all. */
 const NO_SKILLS_EVERY = 10;
 
@@ -292,7 +298,11 @@ function buildRows({ count, seed, now }: Options, kind: Kind) {
     const skills =
       n % NO_SKILLS_EVERY === NO_SKILLS_EVERY - 1
         ? []
-        : [...SKILLS[category], ...FOR_ANYONE].filter(() => random() < 0.55);
+        : [...SKILLS[category], ...FOR_ANYONE].filter((slug) => {
+            const [before, after] = (kind.areClosed && CHANGING[slug]) || [ASKED, ASKED];
+            const ago = (now.getTime() - postedAt.getTime()) / (kind.days * DAY);
+            return random() < after + (before - after) * ago;
+          });
     const otherUrl = `https://remoteok.example/jobs/${id}`;
     return {
       company: { name: companyName, nameKey, createdAt: now },

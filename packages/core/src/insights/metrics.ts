@@ -4,16 +4,23 @@ import type { Scope } from "../account/scope";
 export type Metric = (typeof METRICS)[number];
 export type StatScope = (typeof STAT_SCOPES)[number];
 
-/** Raise a metric's version when its definition changes (ADR 0025). */
+/**
+ * Raise a metric's version when its definition changes (ADR 0025). The next run then works out the last 90
+ * days again, and the trends mark the day from which the new one counts.
+ */
 export const METRIC_VERSIONS: Record<Metric, number> = {
   pool_size: 1,
   skill_demand: 1,
   skill_share: 1,
   skill_required_share: 1,
+  new_jobs: 1,
+  open_jobs: 1,
 };
 
 /** The jobs that the numbers of one day are about: those first seen in this many days up to it. */
 export const POOL_DAYS = 90;
+/** The bucket of a row that holds the sum of a whole week, on its Monday. */
+export const WEEK = "week";
 /** Only this many skills are stored for each role in each scope. */
 export const TOP_SKILLS = 50;
 /** The role id of all tech roles together. */

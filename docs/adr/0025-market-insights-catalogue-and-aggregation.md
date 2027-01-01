@@ -43,7 +43,7 @@ Salary uses two salary markets instead (below).
 | `skill_demand` | role × skill × scope, top 50 | Σ importance weight (required 2, else 1) ÷ `pool_size` × category factor ([0020](0020-relevancy-and-market-fit-scoring.md)) | `pool_size` | 90 days |
 | `skill_share` | role × skill × scope, same top 50 | share of pool requisitions that mention the skill (the "asked in" bar) | `pool_size` | 90 days |
 | `skill_required_share` | role × skill × scope, same top 50 | share of the `done` requisitions with the skill that require it | `done` requisitions with the skill | 90 days |
-| `new_jobs` | role × scope | requisitions first seen on day D, excluding backlog; on a downsampled Monday row (`bucket = 'week'`), the ISO week's sum | same | day D (or the week) |
+| `new_jobs` | role × scope | requisitions first seen on day D, excluding backlog, and those that had a job in the 90 days before (2027-01-01); on a downsampled Monday row (`bucket = 'week'`), the ISO week's sum | same | day D (or the week) |
 | `open_jobs` | role × scope | requisitions open at the end of day D | same | day D |
 | `salary_p25`, `salary_p50`, `salary_p75` | role × salary market | annual EUR percentile of per-requisition salaries | salaries quoted | 90 days |
 | `salary_disclosed_share` | role × scope | share of requisitions quoting a salary | `pool_size` (all statuses) | 90 days |
@@ -54,7 +54,7 @@ Salary uses two salary markets instead (below).
 **Derived at read time, not stored:**
 - top roles by demand (`pool_size` across roles);
 - remote share and Italy vs Global (`pool_size` across scopes);
-- skill trend and "Δ vs 90 days ago" (the series of `skill_demand` values).
+- skill trend and "Δ vs 90 days ago" (the series of `skill_share` values: the share the table shows, so "+3 pts" is about the number beside it; amended 2027-01-01, was `skill_demand`).
 
 **Not in P2:**
 - closed per day: most closes are expiries, not hires;
@@ -115,6 +115,7 @@ market_day
 - **Downsampling:** daily rows are kept for 90 days. After that, only the Monday of each ISO week is kept, forever. A weekly step in the same Workflow does this.
   - Rolling-window and stock metrics (`pool_size`, the skill metrics, `open_jobs`) keep the Monday's own value.
   - The flow metric **`new_jobs`** cannot, because one Monday's count is not the week's. Before the week's daily rows are dropped, the step writes the **ISO week's sum** onto the Monday row with `bucket = 'week'`. The page's weekly columns read those rows, plus the sum of daily rows for recent weeks.
+  - **Built 2027-01-01** ([#21](https://github.com/AdrianPaval/jobdash/issues/21)), in `core/ingest/roll-up.ts`: a week goes once the day of 90 days ago is past it, in one batch for each week. `market_day` keeps every day, because a week's outage and its missing days are read from there.
 - **Readers** take "as of" from the latest `market_day` with `completed_at` set, so a half-written day is never shown.
 
 ### Trust rules
@@ -128,6 +129,7 @@ market_day
   | `skill_required_share` | ≥ 10 `done` requisitions with the skill |
 
 - Below a threshold, `core/insights` returns `{ status: 'insufficient', n }` and the page shows "n = 12, too few to show". The value never leaves `core`. Trend points below a threshold are gaps, never interpolated.
+- **A week of a trend** (2027-01-01) is a gap when its Monday's `pool_size` is below 30, when one of its days was never worked out, or, for a skill, when it was outside the top 50. Only whole weeks are drawn: half a week would look like a fall. The Δ isn't given across a change of the metric's version.
 - **Outage days:** the sources that were `degraded` or `failed` on a day are recorded in `market_day.degraded_sources`. The page marks those days ("Himalayas unavailable") and buckets trends by week. There is no correction maths.
 - **Composition honesty:** the `source_share` footnote ("Italy: 85% Himalayas") sits under the charts and links to the Data sources page. Italy-based figures are labelled as reflecting the curated company list.
 - **Attribution:** a source line ("Job data from Himalayas, Jobicy, … · Data sources") goes under the charts. It is good practice, not a source requirement.
@@ -156,7 +158,7 @@ market_day
 - **Idempotent:** a rerun replaces the day atomically, per metric × scope.
 - **Catch-up:** the run also aggregates every day in the last 90 that has no completed `market_day`, from the first day we saw a job on (amended 2026-12-31, was the last 7 days). So the first run fills in the days before this step existed.
 - **Failure isolation:** an aggregation failure marks the `ingest_run` `partial` and never changes any `source_run` status. The page keeps showing the last completed day.
-- **`version`:** each metric has an integer version in the code config. A bump makes the next run **recompute the last 90 days** through `aggregate(day)`, as far as the underlying rows still exist. Older days keep their old version, and the trend marks the break ("method changed on …").
+- **`version`:** each metric has an integer version in the code config. A bump, or a new metric, makes the next run **recompute the last 90 days** through `aggregate(day)`, as far as the underlying rows still exist (`daysToAggregate` compares `market_day.metric_versions`). Older days keep their old version, and the trend marks the break ("method changed on …").
 - **Percentiles** use window functions in SQL if [#22](https://github.com/AdrianPaval/jobdash/issues/22) confirms them. Otherwise the salary values are read (at most a few thousand per role × market) and the percentiles are computed in TypeScript, then written in a chunked `db.batch()`.
 
 ### Cold start

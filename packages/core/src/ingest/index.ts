@@ -4,6 +4,7 @@ import { extractSkills } from "./extract-skills";
 import { finishSource, unseenPostings } from "./finish-source";
 import { prune } from "./prune";
 import { purgesToDo, purgeSource } from "./purge-source";
+import { rollUpWeek, weeksToRollUp } from "./roll-up";
 import { finishRun, startRun, takeRequest } from "./runs";
 import { savePostings } from "./save-postings";
 
@@ -34,6 +35,8 @@ export const createIngest = (deps: Deps) => ({
   closeDay: (day: string) => closeDay(deps, day),
   /** The four calls above in one, for whoever has no steps. */
   aggregate: (day: string) => aggregate(deps, day),
+  weeksToRollUp: () => weeksToRollUp(deps),
+  rollUpWeek: (monday: string) => rollUpWeek(deps, monday),
   prune: () => prune(deps),
   finishRun: (runId: number, input?: { isAggregated: boolean }) => finishRun(deps, runId, input),
   purgesToDo: () => purgesToDo(deps),
