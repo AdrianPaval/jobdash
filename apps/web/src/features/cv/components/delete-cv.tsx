@@ -4,11 +4,19 @@ import { Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, useTransition } from "react";
+import { Button } from "@/ui/button";
 import { ConfirmDialog } from "@/ui/confirm-dialog";
 import { useToast } from "@/ui/toast";
 import { deleteCv } from "../actions";
 
-export function DeleteCv({ id, name }: { id: string; name: string }) {
+type Props = {
+  id: string;
+  name: string;
+  /** On the CV's own page, which goes away with it. */
+  isOnItsPage?: boolean;
+};
+
+export function DeleteCv({ id, name, isOnItsPage = false }: Props) {
   const t = useTranslations();
   const router = useRouter();
   const showToast = useToast();
@@ -40,19 +48,27 @@ export function DeleteCv({ id, name }: { id: string; name: string }) {
           ? t("cvs.deleted", { name })
           : t("cvs.deletedNewActive", { name, active: newActive }),
       );
+      if (isOnItsPage) router.replace("/cvs");
       router.refresh();
     });
   };
   return (
     <ConfirmDialog
       trigger={
-        <button
-          type="button"
-          className="grid size-8 flex-none place-items-center rounded-control text-mute hover:bg-hover hover:text-ink phone:size-10"
-        >
-          <Trash2 aria-hidden size={16} />
-          <span className="sr-only">{t("cvs.delete", { name })}</span>
-        </button>
+        isOnItsPage ? (
+          <Button size="small" className="phone:min-h-10">
+            <Trash2 aria-hidden size={16} />
+            {t("cvs.deleteThis")}
+          </Button>
+        ) : (
+          <button
+            type="button"
+            className="grid size-8 flex-none place-items-center rounded-control text-mute hover:bg-hover hover:text-ink phone:size-10"
+          >
+            <Trash2 aria-hidden size={16} />
+            <span className="sr-only">{t("cvs.delete", { name })}</span>
+          </button>
+        )
       }
       title={t("cvs.deleteTitle")}
       text={t("cvs.deleteText", { name })}

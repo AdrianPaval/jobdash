@@ -5,7 +5,13 @@ import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import type { Deps } from "../create-core";
 import { inList } from "../in-list";
 import { fail, ok, type Result } from "../result";
-import { CV_CONTENT_VERSION, CvContent, parseCvContent, type CvLanguage } from "./content";
+import {
+  CV_CONTENT_VERSION,
+  CvContent,
+  logDamage,
+  parseCvContent,
+  type CvLanguage,
+} from "./content";
 import { MAX_CV_SKILLS } from "./limits";
 import { ownCv, roleLabel } from "./own-cv";
 import type { CvChanges, CvSkillInput, CvText } from "./schemas";
@@ -84,7 +90,7 @@ export async function updateCv(
 async function followRole(db: Db, stored: Stored, headline: string | null) {
   const parsed = parseCvContent(stored.content, stored.contentSchemaVersion);
   if (!parsed.ok) {
-    console.error(`The content of a CV doesn't fit: ${parsed.issue.path.map(String).join(".")}`);
+    logDamage(parsed.issue);
     return undefined;
   }
   const { headline: now } = parsed.content.basics;

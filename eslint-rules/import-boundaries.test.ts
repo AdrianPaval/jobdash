@@ -90,6 +90,7 @@ const ALLOWED: [string, string, string][] = [
   ["Drizzle in db", DB, "drizzle-orm/d1"],
   ["core's schemas in a component", COMPONENT, "@jobdash/core/schemas"],
   ["the market-fit figure in a component", COMPONENT, "@jobdash/core/fit"],
+  ["what a CV still lacks, in a component", COMPONENT, "@jobdash/core/completeness"],
   ["a module's own user data", CV, "@jobdash/db/schema/cv"],
   ["any table in the factories", "packages/core/src/testing/factories.ts", "@jobdash/db/schema/cv"],
   [

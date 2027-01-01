@@ -202,6 +202,11 @@ const CASES: IsolationMap<UserFacades> = {
       const [mine, theirs] = await twoOwnersOfCvs(world);
       expect(await mine.cv.get({ id: theirs.id })).toEqual(NOT_FOUND);
     },
+    listDamaged: async (world) => {
+      const [mine, theirs] = await twoOwnersOfCvs(world);
+      await env.DB.prepare("UPDATE cv SET content = '{oops' WHERE id = ?").bind(theirs.id).run();
+      expect(await mine.cv.listDamaged()).toEqual({ ok: true, value: [] });
+    },
     create: async (world) => {
       const [mine, theirs] = await twoOwnersOfCvs(world);
       await mine.cv.create({ name: "New", language: "en", targetRoleId: null });

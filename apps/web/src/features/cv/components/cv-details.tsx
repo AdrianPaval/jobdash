@@ -22,14 +22,19 @@ const useIsTablet = () =>
     () => false, // CSS hides them on a tablet until the browser takes over
   );
 
+/** A phone's page has a link to them: they come after the whole CV. */
+export const CV_DETAILS = "cv-details";
+
 /** What isn't written on the page: settings, market fit and skills. */
 export function CvDetails({ children }: { children: ReactNode }) {
   const t = useTranslations("cvs");
   if (useIsTablet()) return null;
   return (
     <aside
+      id={CV_DETAILS}
+      tabIndex={-1}
       aria-label={t("details")}
-      className="flex flex-col gap-6 tablet:hidden lg:sticky lg:top-0 lg:-mt-[22px] lg:-mb-20 lg:h-dvh lg:overflow-y-auto lg:border-l lg:border-line lg:bg-sheet lg:p-[26px] lg:shadow-plane handheld:mt-3.5 handheld:gap-3.5 handheld:*:rounded-sheet handheld:*:border handheld:*:border-line handheld:*:bg-sheet handheld:*:p-4"
+      className="flex scroll-mt-4 flex-col gap-6 outline-none tablet:hidden lg:sticky lg:top-0 lg:-mt-[22px] lg:-mb-20 lg:h-dvh lg:overflow-y-auto lg:border-l lg:border-line lg:bg-sheet lg:p-[26px] lg:shadow-plane handheld:mt-3.5 handheld:gap-3.5 handheld:*:rounded-sheet handheld:*:border handheld:*:border-line handheld:*:bg-sheet handheld:*:p-4"
     >
       {children}
     </aside>

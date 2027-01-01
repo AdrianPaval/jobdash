@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { cvCompleteness, emptyCvContent, parseCvContent, type CvContent } from "./content";
+import { cvCompleteness } from "./completeness";
+import { emptyCvContent, parseCvContent, type CvContent } from "./content";
 
 const entry = {
   id: "exp-01",
@@ -49,36 +50,45 @@ test("text is trimmed, and nothing but spaces is nothing", () => {
     content: { basics: { email: "sam@example.com" } },
   });
   expect(email("")).toMatchObject({ content: { basics: { email: null } } });
-  expect(email("sam")).toMatchObject({ ok: false, issue: { path: ["basics", "email"] } });
+  expect(email("sam")).toMatchObject({
+    ok: false,
+    issue: { path: ["basics", "email"], reason: "email" },
+  });
 });
 
 // ADR 0026, "Hard limits".
 test.each([
-  ["a summary of 1,201 characters", { summary: "x".repeat(1201) }, ["summary"]],
+  ["a summary of 1,201 characters", { summary: "x".repeat(1201) }, ["summary"], "tooLong"],
   [
     "21 jobs",
     { experience: Array.from({ length: 21 }, (_, n) => ({ ...entry, id: `exp-${n + 10}` })) },
     ["experience"],
+    "tooMany",
   ],
   [
     "a date that is no month",
     { experience: [{ ...entry, start: "04/2021" }] },
     ["experience", 0, "start"],
+    "date",
   ],
   [
     "an end before its start",
     { experience: [{ ...entry, end: "2020" }] },
     ["experience", 0, "end"],
+    "endBefore",
   ],
   [
     "nine highlights",
     { experience: [{ ...entry, highlights: Array(9).fill("Shipped") }] },
     ["experience", 0, "highlights"],
+    "tooMany",
   ],
-])("%s is refused, and what was saved is given back", (_, changes, path) => {
+  ["a job that is gone", { experience: [null] }, ["experience", 0], "other"],
+  ["no list of projects", { projects: undefined }, ["projects"], "missing"],
+])("%s is refused, and what was saved is given back", (_, changes, path, reason) => {
   const raw: unknown = JSON.parse(stored(changes));
   const answer = read(changes);
-  expect(answer).toMatchObject({ ok: false, raw, issue: { path } });
+  expect(answer).toMatchObject({ ok: false, raw, issue: { path, reason } });
 });
 
 test("an end in the same year as a start without a month is fine", () => {
@@ -101,20 +111,34 @@ test("over 64 KB in all is refused, though every field fits", () => {
     highlights: Array(8).fill("è".repeat(300)),
   };
   const experience = Array.from({ length: 20 }, (_, n) => ({ ...long, id: `exp-${n + 10}` }));
-  expect(read({ experience })).toMatchObject({ ok: false, issue: { path: [] } });
+  expect(read({ experience })).toMatchObject({
+    ok: false,
+    issue: { path: [], reason: "tooBig" },
+  });
 });
 
 test("what isn't JSON, or is of a later version, is given back too", () => {
-  expect(parseCvContent("{oops", 1)).toMatchObject({ ok: false, raw: "{oops" });
-  expect(parseCvContent(stored({}), 2)).toMatchObject({ ok: false });
+  expect(parseCvContent("{oops", 1)).toMatchObject({
+    ok: false,
+    raw: "{oops",
+    issue: { reason: "notJson" },
+  });
+  expect(parseCvContent(stored({}), 2)).toMatchObject({ ok: false, issue: { reason: "version" } });
 });
 
 test("an entry warns about its missing essentials", () => {
   const content: CvContent = {
     ...emptyCvContent("en", null),
     experience: [{ ...entry, role: null, start: null }],
+    projects: [{ ...entry, id: "pro-01", name: "  ", role: null, url: null, start: "2020" }],
+    certifications: [{ id: "cer-01", name: null, issuer: null, issued: null, url: null }],
   };
   content.basics.fullName = "Alex Rossi";
   content.basics.phone = "+39 000";
-  expect(cvCompleteness(content)).toEqual(["experience.exp-01.role", "experience.exp-01.start"]);
+  expect(cvCompleteness(content)).toEqual([
+    "experience.exp-01.role",
+    "experience.exp-01.start",
+    "projects.pro-01.name",
+    "certifications.cer-01.name",
+  ]);
 });

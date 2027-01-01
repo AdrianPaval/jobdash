@@ -23,15 +23,16 @@ export default async function CvsPage({ searchParams }: PageProps<"/cvs">) {
   const actor = await getActor();
   if (!actor) notFound();
   const core = getCore().as(actor);
-  const [mine, options, scope, t, { cvs: texts, errors }, params] = await Promise.all([
+  const [mine, damaged, options, scope, t, { cvs: texts, errors }, params] = await Promise.all([
     getMyCvs(),
+    core.cv.listDamaged(),
     core.skills.options(),
     core.account.scope(),
     getTranslations(),
     getMessages(),
     searchParams,
   ]);
-  if (!mine || !options.ok || !scope.ok) notFound();
+  if (!mine || !damaged.ok || !options.ok || !scope.ok) notFound();
   const { cvs, cap } = mine;
   const fits = await Promise.all(
     cvs
@@ -76,6 +77,7 @@ export default async function CvsPage({ searchParams }: PageProps<"/cvs">) {
           </div>
           <CvList
             cvs={cvs}
+            damaged={damaged.value}
             fits={new Map(fits.flatMap(([id, fit]) => (fit.ok ? [[id, fit.value]] : [])))}
             scope={scope.value}
           />

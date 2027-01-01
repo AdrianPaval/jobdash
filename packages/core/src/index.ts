@@ -11,6 +11,7 @@ export {
 export type { ApplyNext, ApplyNextRow, SavedJobs, UndoRemove } from "./applications/index";
 export { systemClock, type Clock } from "./clock";
 export { createCore, type Core, type Deps } from "./create-core";
+export type { CvDamage } from "./cv/content";
 export type { Cv, CvSkill, CvSummary } from "./cv/index";
 export { CV_LIMITS, type CvLimits } from "./cv/limits";
 export type { SavedCv } from "./cv/update";

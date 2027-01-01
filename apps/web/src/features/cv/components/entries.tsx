@@ -1,9 +1,10 @@
 import type { CvLimits } from "@jobdash/core";
 import { Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useEffectEvent, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent } from "react";
 import { flushSync } from "react-dom";
 import { useToast } from "@/ui/toast";
+import { entryFieldId } from "../checks";
 import {
   moveEntry,
   newEntry,
@@ -47,10 +48,9 @@ export function Entries(props: Props) {
   const max = limits.count[section];
   const t = useTranslations("cvs");
   const showToast = useToast();
-  const id = useId();
   const [news, setNews] = useState("");
   const list = useRef<HTMLDivElement>(null);
-  const placeOf = (entry: string, part: string) => `${id}-${entry}-${part}`;
+  const placeOf = (entry: string, part: string) => entryFieldId(section, entry, part);
   const keyOf = (entry: string) => `${section}-${entry}`;
   const select = (entry: string | null) => {
     props.onSelect(entry === null ? null : keyOf(entry));
@@ -222,6 +222,7 @@ export function Entries(props: Props) {
             ·
           </span>
           <PaperField
+            id={place("subtitle")}
             label={t(`section.${section}.subtitle`)}
             value={entry.subtitle}
             max={limits.title}

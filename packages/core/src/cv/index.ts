@@ -7,7 +7,14 @@ import type { Deps } from "../create-core";
 import { insertCapped } from "../insert-capped";
 import { italianLabel, type Label } from "../labels";
 import { fail, ok, type Result } from "../result";
-import { emptyCvContent, parseCvContent, type CvContent, type CvLanguage } from "./content";
+import {
+  emptyCvContent,
+  logDamage,
+  parseCvContent,
+  type CvContent,
+  type CvDamage,
+  type CvLanguage,
+} from "./content";
 import { CV_CAPS } from "./limits";
 import { ownCv, roleLabel } from "./own-cv";
 import type { CvSkillInput, NewCv } from "./schemas";
@@ -35,6 +42,8 @@ export type Cv = Omit<CvSummary, "skillCount"> & {
   template: (typeof CV_TEMPLATES)[number];
   /** What is written on its page. Null when what is stored can't be read. */
   content: CvContent | null;
+  /** Only there when it can't be read: all of it exactly as it is stored, and the first thing wrong. */
+  damaged?: CvDamage & { stored: string };
 };
 
 /** Drizzle can't tell that a CV without a role has no labels either. */
@@ -106,8 +115,24 @@ export const createCv = (deps: Deps, actor: Actor) => {
       if (!found) return fail("not_found");
       const { stored, version, ...rest } = found;
       const parsed = parseCvContent(stored, version);
-      const content = parsed.ok ? parsed.content : null;
-      return ok({ ...rest, role: labelOrNone(rest.role), skills, content });
+      const cvOf = { ...rest, role: labelOrNone(rest.role), skills };
+      if (parsed.ok) return ok({ ...cvOf, content: parsed.content });
+      logDamage(parsed.issue);
+      return ok({ ...cvOf, content: null, damaged: { ...parsed.issue, stored } });
+    },
+
+    /** The CVs whose text can't be read. Apart from `list`, which every page asks for: this reads all text. */
+    listDamaged: async (): Promise<Result<string[], "not_found">> => {
+      if (!mayManage) return fail("not_found");
+      const rows = await db
+        .select({ id: cv.id, stored: cv.content, version: cv.contentSchemaVersion })
+        .from(cv)
+        .where(eq(cv.userId, userId));
+      return ok(
+        rows
+          .filter(({ stored, version }) => !parseCvContent(stored, version).ok)
+          .map(({ id }) => id),
+      );
     },
 
     /** The user's first CV is active at once. */

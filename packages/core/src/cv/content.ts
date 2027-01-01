@@ -42,7 +42,12 @@ const dated = <Shape extends z.ZodRawShape>(shape: Shape) =>
       if (!start || !end) return;
       const shared = Math.min(start.length, end.length);
       if (end.slice(0, shared) < start.slice(0, shared))
-        context.addIssue({ code: "custom", path: ["end"], message: "The end is before the start" });
+        context.addIssue({
+          code: "custom",
+          path: ["end"],
+          message: "The end is before the start",
+          params: { reason: "endBefore" },
+        });
     });
 
 const { title, long, count } = CV_ENTRY_LIMITS;
@@ -116,13 +121,35 @@ export const CvContent = z
   })
   .refine((content) => new TextEncoder().encode(JSON.stringify(content)).length <= MAX_BYTES, {
     message: "The CV is over 64 KB",
+    params: { reason: "tooBig" },
   });
 export type CvContent = z.infer<typeof CvContent>;
+
+/** Why a stored CV can't be read, for its owner. */
+export type DamageReason =
+  | "date"
+  | "email"
+  | "endBefore"
+  | "missing"
+  | "notJson"
+  | "other"
+  | "tooBig"
+  | "tooLong"
+  | "tooMany"
+  | "url"
+  | "version";
+export type CvDamage = {
+  /** Where it is. Empty when it is about all of it. */
+  path: (string | number)[];
+  reason: DamageReason;
+  /** How much would have fitted. */
+  max?: number;
+};
 
 export type ParsedCvContent =
   | { ok: true; content: CvContent }
   /** Never dropped: what was saved, and the first thing that doesn't fit. */
-  | { ok: false; raw: unknown; issue: { path: PropertyKey[]; message: string } };
+  | { ok: false; raw: unknown; issue: CvDamage };
 
 /** Reads a stored CV. Every read goes through here, so that an older version is upgraded first. */
 export function parseCvContent(stored: string, version: number): ParsedCvContent {
@@ -130,15 +157,43 @@ export function parseCvContent(stored: string, version: number): ParsedCvContent
   try {
     raw = JSON.parse(stored);
   } catch {
-    return { ok: false, raw: stored, issue: { path: [], message: "Not JSON" } };
+    return { ok: false, raw: stored, issue: { path: [], reason: "notJson" } };
   }
   if (version !== CV_CONTENT_VERSION)
-    return { ok: false, raw, issue: { path: [], message: `Unknown version ${version}` } };
+    return { ok: false, raw, issue: { path: [], reason: "version" } };
   const { success, data, error } = CvContent.safeParse(raw);
   if (success) return { ok: true, content: data };
-  const [issue] = error.issues;
-  return { ok: false, raw, issue: { path: issue?.path ?? [], message: issue?.message ?? "" } };
+  return { ok: false, raw, issue: damageOf(raw, error.issues[0]) };
 }
+
+function damageOf(raw: unknown, issue: z.core.$ZodIssue | undefined): CvDamage {
+  const path = (issue?.path ?? []).map((key) => (typeof key === "symbol" ? String(key) : key));
+  const found = path.reduce<unknown>(
+    (value, key) => (value as Record<string | number, unknown> | null | undefined)?.[key],
+    raw,
+  );
+  if (found === undefined) return { path, reason: "missing" };
+  switch (issue?.code) {
+    case "too_big": {
+      const reason = issue.origin === "array" ? "tooMany" : "tooLong";
+      return { path, reason, max: Number(issue.maximum) };
+    }
+    case "invalid_format":
+      if (issue.format === "regex") return { path, reason: "date" };
+      if (issue.format === "email") return { path, reason: "email" };
+      if (issue.format === "url") return { path, reason: "url" };
+      return { path, reason: "other" };
+    case "custom":
+      return { path, reason: (issue.params?.reason as DamageReason | undefined) ?? "other" };
+    default:
+      return { path, reason: "other" };
+  }
+}
+
+/** For us, without a word of the CV: only where it doesn't fit, and why. */
+export const logDamage = ({ path, reason }: CvDamage) => {
+  console.error(`The content of a CV doesn't fit: ${path.join(".") || "all of it"} (${reason})`);
+};
 
 /** A CV with nothing written yet, and valid as it is. */
 export const emptyCvContent = (language: CvLanguage, headline: string | null): CvContent => ({
@@ -157,22 +212,3 @@ export const emptyCvContent = (language: CvLanguage, headline: string | null): C
   certifications: [],
   privacyConsent: language === "it",
 });
-
-/** The essentials that are missing, by their place. Warnings: they never stop anything. */
-export function cvCompleteness({ basics, experience, education, projects }: CvContent): string[] {
-  const missing = <Entry extends { id: string }>(
-    section: string,
-    entries: Entry[],
-    fields: (keyof Entry & string)[],
-  ) =>
-    entries.flatMap((entry) =>
-      fields.filter((field) => !entry[field]).map((field) => `${section}.${entry.id}.${field}`),
-    );
-  return [
-    ...(basics.fullName ? [] : ["basics.fullName"]),
-    ...(basics.email || basics.phone ? [] : ["basics.contact"]),
-    ...missing("experience", experience, ["role", "organisation", "start"]),
-    ...missing("education", education, ["qualification", "institution", "start"]),
-    ...missing("projects", projects, ["name", "start"]),
-  ];
-}
