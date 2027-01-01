@@ -8,7 +8,7 @@ A job-search dashboard on Cloudflare: Next.js 16 through OpenNext (`apps/web`) a
 
 - Logic and queries go in `core`, one folder per feature, behind `core.as(actor)` (users) or `core.system()` (ingest, scripts). Routes and the Workflow stay thin.
 - `db` holds the schema, migrations and client factory only.
-- Apps import `@jobdash/core`, `@jobdash/core/schemas` and `@jobdash/db/client`. User-owned tables have one owner module in `core`, and only it imports their schema file (Better Auth's tables have two: `access` and `users`). Lint enforces both; `eslint-rules/import-boundaries.test.ts` lists the cases.
+- Apps import `@jobdash/core`, `@jobdash/core/schemas`, `@jobdash/core/fit` (market fit's formula, without Zod, for the browser too) and `@jobdash/db/client`. User-owned tables have one owner module in `core`, and only it imports their schema file (Better Auth's tables have two: `access` and `users`). Lint enforces both; `eslint-rules/import-boundaries.test.ts` lists the cases.
 - Web uses `core.system()` for one thing: `/api/health`. Sign-up, which has no session yet, uses `core.visitor()`.
 - An account is deleted only by `purgeUser` in `core/users`. A new table that holds a user's ID without a foreign key is cleared there. A new table with user data also joins the data export, or is left out with a reason: `account/export-data.test.ts` lists them, and finds a new one by its foreign key or `…user_id` column. A new column is added to the export by hand. Every night the ingest run deletes guests who were away for 31 days (`expireGuests`).
 - Facades go in `packages/core/src/facades.ts`. Each method checks `can(actor.role, …)`.

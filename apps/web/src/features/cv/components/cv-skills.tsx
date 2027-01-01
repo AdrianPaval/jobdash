@@ -1,6 +1,7 @@
-import type { CvLimits, CvSkill, SkillOption } from "@jobdash/core";
+import type { CvLimits, CvSkill, MarketFit, SkillOption } from "@jobdash/core";
 import type { CvSkillInput } from "@jobdash/core/schemas";
 import { useTranslations } from "next-intl";
+import { FIT_SKILLS } from "@jobdash/core/fit";
 import { useMemo, useRef, useState } from "react";
 import { SECTION_HEADING } from "@/ui/section-heading";
 import { SkillPicker } from "./skill-picker";
@@ -8,6 +9,10 @@ import { SkillRow } from "./skill-row";
 
 type Props = {
   skills: CvSkill[];
+  /** Their ids. */
+  onCv: ReadonlySet<number>;
+  /** The skills go by the demand of its jobs, when there are enough. */
+  market: MarketFit;
   options: SkillOption[];
   /** The CV's, not the page's. */
   language: "en" | "it";
@@ -20,13 +25,28 @@ type Props = {
 
 /** The skills and languages of a CV, with the field that adds them. */
 export function CvSkills(props: Props) {
-  const { skills, options, language, limits, setSkills, onEdit, autoFocus } = props;
+  const { skills, onCv, market, options, language, limits, setSkills, onEdit, autoFocus } = props;
   const t = useTranslations("cvs");
   const [lastRemoved, setLastRemoved] = useState("");
   const list = useRef<HTMLDivElement>(null);
 
-  const onCv = useMemo(() => new Set(skills.map(({ skillId }) => skillId)), [skills]);
-  const sorted = skills.toSorted((a, b) => a.label[language].localeCompare(b.label[language]));
+  /** What the market asks for: the share of jobs, and the place in the order of demand. */
+  const asked = useMemo(
+    () =>
+      market.status === "ok"
+        ? new Map(
+            market.skills.map(({ id, share }, index) => [
+              id,
+              { share, rank: index + 1, isCounted: index < FIT_SKILLS },
+            ]),
+          )
+        : null,
+    [market],
+  );
+  const rankOf = ({ skillId }: CvSkill) => asked?.get(skillId)?.rank ?? Number.MAX_SAFE_INTEGER;
+  const sorted = skills.toSorted(
+    (a, b) => rankOf(a) - rankOf(b) || a.label[language].localeCompare(b.label[language]),
+  );
   const groups = [
     { title: t("skillsOnly"), rows: sorted.filter((one) => !one.isLanguage) },
     { title: t("languages"), rows: sorted.filter((one) => one.isLanguage) },
@@ -72,6 +92,7 @@ export function CvSkills(props: Props) {
           options={options}
           language={language}
           onCv={onCv}
+          asked={asked}
           onAdd={add}
           isFull={isFull}
           autoFocus={autoFocus}
@@ -93,6 +114,7 @@ export function CvSkills(props: Props) {
                   skill={skill}
                   name={skill.label[language]}
                   limits={limits}
+                  demand={asked && (asked.get(skill.skillId) ?? "rare")}
                   onChange={change}
                   onRemove={() => {
                     remove(skill);

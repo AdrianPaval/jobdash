@@ -1,5 +1,7 @@
 import { FIT_SKILLS } from "./config";
 
+export { FIT_SKILLS };
+
 export type Fit = {
   /** The share of the demand that is on the CV, as a whole number. */
   percent: number;

@@ -22,15 +22,25 @@ export default async function CvsPage({ searchParams }: PageProps<"/cvs">) {
   await requireSignedIn();
   const actor = await getActor();
   if (!actor) notFound();
-  const [mine, options, t, { cvs: texts, errors }, params] = await Promise.all([
+  const core = getCore().as(actor);
+  const [mine, options, scope, t, { cvs: texts, errors }, params] = await Promise.all([
     getMyCvs(),
-    getCore().as(actor).skills.options(),
+    core.skills.options(),
+    core.account.scope(),
     getTranslations(),
     getMessages(),
     searchParams,
   ]);
-  if (!mine || !options.ok) notFound();
+  if (!mine || !options.ok || !scope.ok) notFound();
   const { cvs, cap } = mine;
+  const fits = await Promise.all(
+    cvs
+      .filter(({ role }) => role)
+      .map(
+        async ({ id }) =>
+          [id, await core.scoring.marketFit({ cvId: id, scope: scope.value })] as const,
+      ),
+  );
   const capText = t(actor.role === "user" ? "cvs.capDemo" : "cvs.cap", { cap });
   const newCv = (
     <NewCv
@@ -49,6 +59,7 @@ export default async function CvsPage({ searchParams }: PageProps<"/cvs">) {
             <p className="font-semibold">{t("cvs.turnsOn")}</p>
             <ul className="mb-2 list-disc pl-5">
               <li>{t("cvs.turnsOnMatch")}</li>
+              <li>{t("cvs.turnsOnFit")}</li>
               <li>{t("cvs.turnsOnSort")}</li>
             </ul>
           </div>
@@ -63,7 +74,11 @@ export default async function CvsPage({ searchParams }: PageProps<"/cvs">) {
             <p className="text-meta text-mute">{t("cvs.count", { count: cvs.length, cap })}</p>
             {newCv}
           </div>
-          <CvList cvs={cvs} />
+          <CvList
+            cvs={cvs}
+            fits={new Map(fits.flatMap(([id, fit]) => (fit.ok ? [[id, fit.value]] : [])))}
+            scope={scope.value}
+          />
         </>
       )}
     </NextIntlClientProvider>

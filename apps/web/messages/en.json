@@ -471,7 +471,29 @@
       "onCv": "on this CV",
       "added": "{skill} added",
       "results": "{count, plural, =0 {No skills} one {# skill} other {# skills}}",
-      "none": "No skill called “{query}”. Skills come from a fixed list so they can be matched to jobs."
+      "none": "No skill called “{query}”. Skills come from a fixed list so they can be matched to jobs.",
+      "asked": "in {share, number, percent} of jobs"
+    },
+    "turnsOnFit": "market fit for your target role",
+    "fit": {
+      "title": "Market fit",
+      "noRole": "Pick a target role to see how your CV fits the market.",
+      "pickRole": "Pick a target role",
+      "noDay": "The numbers are worked out every morning. Come back tomorrow.",
+      "failed": "The market fit couldn’t be read.",
+      "retry": "Try again",
+      "sample": "{role} · {jobs, number} jobs in the last 90 days, {where}",
+      "sampleSince": "{role} · {jobs, number} jobs since {day}, {where}",
+      "covered": "On this CV",
+      "shares": "The % is how many of these jobs ask for the skill. General skills, such as English or teamwork, count less.",
+      "all": "{list}: show all {count, number}",
+      "fewer": "{list}: show fewer",
+      "thin": "That is too few for a figure you can trust: we need at least {minimum, number}. Try other jobs or a similar role.",
+      "askedIn": "Asked in",
+      "percent": "{share, number, percent}",
+      "top": "top 30",
+      "rare": "Not among the 50 most requested skills",
+      "line": "Market fit <b>{share, number, percent}</b> · {where}"
     }
   },
   "account": {

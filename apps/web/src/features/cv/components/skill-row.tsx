@@ -18,19 +18,23 @@ type Props = {
   /** In the CV's language. */
   name: string;
   limits: CvLimits;
+  /** How many of the target role's jobs ask for it. "rare" is below the 50 most requested. Null is not known. */
+  demand: { share: number; isCounted: boolean } | "rare" | null;
   onChange: (skill: CvSkill) => void;
   onRemove: () => void;
 };
 
 /** A skill on the CV, with its years, or its level when it is a spoken language. */
-export function SkillRow({ skill, name, limits, onChange, onRemove }: Props) {
+export function SkillRow({ skill, name, limits, demand, onChange, onRemove }: Props) {
   const t = useTranslations("cvs");
   const errorId = useId();
   const [years, setYears] = useState(String(skill.years ?? ""));
   const isWrong = readYears(years, limits.years) === undefined;
   return (
     <li className="flex flex-wrap items-center gap-x-2.5 gap-y-1 border-b border-line-soft py-1.5 last:border-0">
-      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+      <span
+        className={`flex min-w-0 flex-1 flex-wrap items-center gap-1.5 ${demand ? "max-sm:basis-full" : ""}`}
+      >
         <span className="inline-flex min-w-0 items-center gap-1 rounded-chip border border-ok-line bg-ok-bg px-[7px] text-label font-semibold text-ok">
           <Check aria-hidden size={13} className="flex-none" />
           <span className="[overflow-wrap:anywhere]">{name}</span>
@@ -44,6 +48,7 @@ export function SkillRow({ skill, name, limits, onChange, onRemove }: Props) {
           </>
         )}
       </span>
+      {demand && <Demand demand={demand} />}
       {skill.isLanguage ? (
         <select
           aria-label={t("level", { skill: name })}
@@ -98,5 +103,33 @@ export function SkillRow({ skill, name, limits, onChange, onRemove }: Props) {
         </p>
       )}
     </li>
+  );
+}
+
+/** In a column of its own, so that the bars start at the same place. On a phone it goes below the name. */
+function Demand({ demand }: { demand: NonNullable<Props["demand"]> }) {
+  const t = useTranslations("cvs.fit");
+  if (demand === "rare")
+    return (
+      <span title={t("rare")} className="w-[104px] flex-none text-label text-mute max-sm:flex-1">
+        <span aria-hidden>–</span>
+        <span className="sr-only">{t("rare")}</span>
+      </span>
+    );
+  const { share, isCounted } = demand;
+  return (
+    <span className="w-[104px] flex-none text-label max-sm:flex-1">
+      <span className="flex items-center gap-1.5">
+        <span aria-hidden className="h-2 w-[60px] flex-none">
+          <span
+            className="block h-2 min-w-[2px] rounded-r-chip bg-chart-1"
+            style={{ width: `${share * 100}%` }}
+          />
+        </span>
+        <span className="sr-only">{t("askedIn")} </span>
+        <b className="font-semibold">{t("percent", { share })}</b>
+      </span>
+      {isCounted && <span className="block text-tag text-mute">{t("top")}</span>}
+    </span>
   );
 }

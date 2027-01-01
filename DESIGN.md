@@ -420,7 +420,7 @@ Breakpoints:
 
 **CV pages in P1** (the CV form). Decided in [Decide how a CV gets into P1](docs/planning/issues/34-p1-cv.md) on 2026-12-25. The same addresses and components as above, with fewer parts. What isn't built is absent, never greyed out.
 - **CVs list:** the same ledger without the thumbnail column. Name line and tags as above; the Meta line adds the skill count ("Frontend developer · 15 skills · Last edited 21 Dec 2026, 19:40"). Row actions are Make active and Delete. The header holds New CV and the count.
-- **Empty state:** the N1 sheet with New CV only. Its list names a match % on every job and "Re-sort by match"; market fit joins in P2, Import in P4.
+- **Empty state:** the N1 sheet with New CV only. Its list names a match % on every job and "Re-sort by match"; Import joins in P4. Market fit joined with issue #20 (2026-12-31).
 - **One CV:** a single 720px column, no plane.
   1. The header: "← All CVs", the CV name, its language tag, and the Active tag or Make active.
   2. The save status (autosave, as in the editor).
@@ -429,7 +429,12 @@ Breakpoints:
   5. Skills and languages: the skill picker and the skill rows.
 - **After Create CV,** the new CV opens with focus in the skill picker.
 - **<768px:** the same column, fully editable.
-- **In P2** the market-fit card joins the column, between CV settings and Skills, and the CVs list gains its fit line.
+- **In P2** the market-fit card joins the column, between CV settings and Skills, and the CVs list gains its fit line. Built with issue #20 (2026-12-31), after the page editor, so the card is in the plane, in the "CV details" sheet on a tablet and in the column on a phone:
+  - **Scope:** the Remote and Italy toggles are the shared ones of Search and Market insights.
+  - **Figure:** the percent in Display, "covers 7 of the top 19 skills", and one Meta line with the role, its jobs, the first day and the scope. It moves as soon as a skill is added or removed, saved or not.
+  - **Lists:** "Missing from this CV" and "On this CV", in order of demand, each chip with its share. Six show, and a text button shows the rest.
+  - **Too few jobs:** no figure. The "n = 9, too few to show" mark, the reason, a button for each scope that has enough jobs, and the role picker.
+  - **CVs list:** "Market fit 42% · remote and open to Italy" for a CV with a figure, and nothing for the others.
 - **In P3** the page editor takes the main column, and settings and skills move into the plane. Built with issue #24 (2026-12-31): from then on this column is what a phone shows, with one Meta line, "On a phone you can edit your skills and settings. To edit the text, use a tablet or computer.", until issue #25 adds the read-only page. CV settings are folded there too.
 
 **View sent CV** ("V2 · Full page"): its own page, reached from an application.
@@ -739,7 +744,7 @@ Non-printing controls under the selected entry, on the airmail ground with a Rul
 A combobox (`aria-activedescendant`) over EN and IT labels and aliases, so "accessibilit" finds Accessibility / Accessibilità.
 - **Input:** the search-style field with a leading search icon: "Type a skill, e.g. React or accessibilità".
 - **Options:** a flat bordered listbox. Each row shows the label in the CV's language (weight 700), the other language's label in Franking Grey, and at the right either the demand in the target role's market or "on this CV". Arrow keys move, Enter adds and keeps focus in the input, Escape closes.
-- **Demand** shows from P2, when the data exists. In P1 the right side is empty unless the skill is "on this CV".
+- **Demand** reads "in 60% of jobs". It is there only when the target role has enough jobs in the scope, and only for its 50 most requested skills. Otherwise the right side is empty, unless the skill is "on this CV".
 - **Phone:** options and the input are at least 40px high, and the listbox stays above the on-screen keyboard. For that the field moves to the top of the screen, and the page ends in 60% of a screen of empty space. Held sideways, a phone is as wide as a tablet, so what is made for a phone also applies below 480px of height (the `phone` variant, 2026-12-28).
 - **No match:** one line, "No skill called '…'. Skills come from a fixed list so they can be matched to jobs."
 
@@ -749,8 +754,8 @@ Skills are ordered by demand in the target role's market, then alphabetically. S
 - **Row line 2:** the years input (0–40) with "y", then "used in 3 roles, 1 project" (or "not tagged on any entry").
 - **Years suggestion:** when years is empty, a dashed button reads "Suggest 4 y · from 2 roles" and fills it in one press. When years is set and differs from the dates, a quiet "Your dates say 8 y" appears only while that row has focus.
 - **Languages:** the label, a CEFR Select (A1–C2, Native), demand and remove.
-- **By phase:** in P1 a row has the chip, the years input and remove, in alphabetical order. The demand cell and demand order arrive in P2; "used in …" and the years suggestion in P3, with work history.
-- **Phone:** the years input, the level Select and remove are 40px high.
+- **By phase:** in P1 a row has the chip, the years input and remove, in alphabetical order. The demand cell and demand order came with issue #20 (2026-12-31): a skill below the 50 most requested shows "–", and without a figure there is no cell and the order is alphabetical. "used in …" and the years suggestion arrive in P3, with work history.
+- **Phone:** the years input, the level Select and remove are 40px high. With a demand cell, the name has a line of its own and the rest goes below it.
 - **AI:** "Suggest skills from my experience" under the count ("17 of 80"), with its disclosure.
 
 ### CV templates

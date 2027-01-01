@@ -1,4 +1,4 @@
-import type { Cv, RoleOption, SkillOption } from "@jobdash/core";
+import type { Cv, MarketFit, RoleOption, Scope, SkillOption } from "@jobdash/core";
 import type { CvChanges, CvText } from "@jobdash/core/schemas";
 import axe from "axe-core";
 import { NextIntlClientProvider } from "next-intl";
@@ -11,6 +11,8 @@ import { CvEditor } from "./cv-editor";
 
 const router = { push: vi.fn(), refresh: vi.fn() };
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
+const server = vi.hoisted(() => ({ saveScope: vi.fn(() => Promise.resolve({ ok: true })) }));
+vi.mock("@/features/jobs/actions", () => server);
 
 const skill = (id: number, en: string, it = en, isLanguage = false): SkillOption => ({
   id,
@@ -80,19 +82,49 @@ const CV: Cv = {
   },
 };
 
+const SCOPE: Scope = { remote: false, italy: true };
+const ROLE = { id: 7, label: { en: "Frontend developer", it: "Sviluppatore frontend" }, jobs: 40 };
+const asked = (id: number, demand: number, share = demand) => ({
+  id,
+  label: SKILLS.find((one) => one.id === id)?.label ?? { en: "Docker", it: "Docker" },
+  demand,
+  share,
+  required: { status: "insufficient", n: 0 } as const,
+  isOnCv: false,
+});
+/** TypeScript, React, Docker and English, which counts half. */
+const MARKET: MarketFit = {
+  status: "ok",
+  role: ROLE,
+  fit: { percent: 0, covered: 0, of: 4 },
+  asOf: "2026-12-31",
+  since: "2026-12-27",
+  isRequiredKnown: false,
+  skills: [asked(4, 0.6), asked(3, 0.5), asked(9, 0.3), asked(2, 0.1, 0.2)],
+};
+const readMarket =
+  vi.fn<(input: { id: string; scope: Scope }) => Promise<{ ok: true; value: MarketFit }>>();
+
 const saved = () => Promise.resolve({ ok: true, value: {} } as const);
 const save = vi.fn<(changes: CvChanges) => ReturnType<typeof saved>>();
 beforeEach(() => {
   vi.clearAllMocks();
   save.mockImplementation(saved);
+  readMarket.mockResolvedValue({ ok: true, value: MARKET });
 });
 
 const words = { en: en.cvs.letterWords, it: it.cvs.letterWords };
-const renderEditor = (cv = CV, locale: "en" | "it" = "en") => {
-  const { cvs, errors } = { en, it }[locale];
+const renderEditor = (cv = CV, locale: "en" | "it" = "en", market: MarketFit = MARKET) => {
+  const { cvs, errors, insights, jobs } = { en, it }[locale];
   return render(
-    <NextIntlClientProvider locale={locale} messages={{ cvs, errors }}>
-      <CvEditor cv={cv} skills={SKILLS} roles={ROLES} limits={LIMITS} words={words} save={save} />
+    <NextIntlClientProvider locale={locale} messages={{ cvs, errors, insights, jobs }}>
+      <CvEditor
+        {...{ cv, market, readMarket, words, save }}
+        skills={SKILLS}
+        roles={ROLES}
+        limits={LIMITS}
+        scope={SCOPE}
+      />
       <a href="/jobs?q=react">Search</a>
       <button type="button">Sign out</button>
     </NextIntlClientProvider>,
@@ -181,7 +213,7 @@ test("a role that has left the list still shows, and can be taken away", async (
 });
 
 test("skills are added and removed, and the focus never gets lost", async () => {
-  await renderEditor();
+  await renderEditor(CV, "en", { status: "no_day" });
   await picker().click();
   await userEvent.keyboard("typ{Enter}acc{Enter}");
   await expect.element(years("TypeScript")).toBeVisible();
@@ -544,4 +576,85 @@ test("a CV that can't be read keeps its skills to edit, and offers no text", asy
   await expect.element(page.getByRole("checkbox", { name: t.privacy })).not.toBeInTheDocument();
   await years("React").fill("5");
   await expect.poll(outcome).toMatchObject({ skills: { 3: { years: 5 } } });
+});
+
+const card = () => page.getByRole("region", { name: t.fit.title });
+const list = (name: RegExp) => card().getByRole("list", { name });
+const textsOf = (found: { elements: () => Element[] }) =>
+  found.elements().map((one) => one.textContent);
+
+test("the figure and both lists follow each skill at once", async () => {
+  await renderEditor();
+  // React 0.5 and English 0.1 of 1.5.
+  await expect
+    .element(card().getByRole("status"))
+    .toHaveTextContent("40%covers 2 of the top 4 skills");
+  await expect.element(card()).toMatchTextContent(/40 jobs since 27 Dec 2026, open to Italy/);
+  expect(textsOf(list(/^Missing from this CV/).getByRole("listitem"))).toEqual([
+    "TypeScript · 60%",
+    "Docker · 30%",
+  ]);
+  await picker().fill("types");
+  await expect
+    .element(page.getByRole("listbox").getByRole("option"))
+    .toMatchTextContent(/^TypeScript.*in 60% of jobs$/);
+  await userEvent.keyboard("{Enter}");
+  await expect
+    .element(card().getByRole("status"))
+    .toHaveTextContent("80%covers 3 of the top 4 skills");
+  await remove("React").click();
+  await expect.element(card().getByRole("status")).toMatchTextContent(/^47%/);
+  expect(textsOf(list(/^Missing from this CV/).getByRole("listitem"))[0]).toBe("React · 50%");
+  expect(readMarket).not.toHaveBeenCalled();
+});
+
+test("skills go by demand, then by name, and say how often they are asked for", async () => {
+  const screen = await renderEditor({ ...CV, skills: [onCv(1), onCv(3), onCv(4)] });
+  const names = page.getByRole("button", { name: /^Remove / });
+  expect(textsOf(names)).toEqual(["Remove TypeScript", "Remove React", "Remove Accessibility"]);
+  const row = (name: string) => page.getByRole("listitem").filter({ has: remove(name) });
+  await expect.element(row("React")).toMatchTextContent(/Asked in 50%top 30/);
+  await expect.element(row("Accessibility").getByText(t.fit.rare)).toBeVisible();
+  expect((await axe.run(screen.container)).violations).toEqual([]);
+});
+
+const TOO_FEW: MarketFit = {
+  status: "insufficient",
+  role: { ...ROLE, jobs: 9 },
+  minimum: 30,
+  enoughIn: [{ remote: false, italy: false }],
+};
+
+test("too few jobs say so, with another scope and another role at hand", async () => {
+  const screen = await renderEditor(CV, "en", TOO_FEW);
+  await expect.element(card()).toMatchTextContent(/only 9 jobs, open to Italy/);
+  await expect.element(card().getByText(/%/)).not.toBeInTheDocument();
+  expect((await axe.run(screen.container)).violations).toEqual([]);
+  await card().getByRole("button", { name: "Show every location" }).click();
+  await expect.element(card().getByRole("status")).toMatchTextContent(/^40%/);
+  const everywhere = { remote: false, italy: false };
+  expect(readMarket).toHaveBeenCalledWith({ id: "cv-1", scope: everywhere });
+  expect(server.saveScope).toHaveBeenCalledWith(everywhere);
+});
+
+test("a role picked in the card is saved first, and its market read after that", async () => {
+  await renderEditor({ ...CV, targetRoleId: null, role: null }, "it", { status: "no_role" });
+  await expect.element(page.getByText(it.cvs.fit.noRole)).toBeVisible();
+  readMarket.mockImplementation(() => {
+    expect(saves()).toEqual([{ id: "cv-1", targetRoleId: 7 }]);
+    return Promise.resolve({ ok: true, value: MARKET });
+  });
+  await page.getByRole("combobox", { name: it.cvs.fit.pickRole }).selectOptions("7");
+  await expect.element(page.getByText(/copre 2 delle 4/)).toBeVisible();
+  expect(readMarket).toHaveBeenCalledTimes(1);
+});
+
+test("a market that can't be read says so, and can be asked for again", async () => {
+  await renderEditor();
+  readMarket.mockRejectedValueOnce(new Error("offline"));
+  await card().getByRole("button", { name: en.jobs.remote }).click();
+  await expect.element(card().getByRole("alert").getByText(t.fit.failed)).toBeVisible();
+  await card().getByRole("button", { name: t.fit.retry }).click();
+  await expect.element(card().getByRole("status")).toMatchTextContent(/^40%/);
+  expect(readMarket).toHaveBeenLastCalledWith({ id: "cv-1", scope: { remote: true, italy: true } });
 });
