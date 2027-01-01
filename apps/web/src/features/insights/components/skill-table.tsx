@@ -1,10 +1,16 @@
 "use client";
 
-import type { MarketSkill } from "@jobdash/core";
+import type { Changes, MarketSkill } from "@jobdash/core";
+import { ChevronRight } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { Fragment, useId, useState } from "react";
+import { Fragment, startTransition, useId, useOptimistic, useState, type ReactNode } from "react";
 import { SkillChip } from "@/features/jobs/components/skill-chips";
+import { formatDay } from "@/i18n/format-date";
 import { Button } from "@/ui/button";
+import { addressOf, type Market } from "../address";
+import { noon } from "../dates";
+import { ChangeMark } from "./change-mark";
 import { ThinMark } from "./thin-mark";
 
 /** How many rows show at first, on a phone and elsewhere. */
@@ -22,14 +28,34 @@ type Props = {
   counted?: number | undefined;
   /** Without it, nothing is said about what is required: no job of the pool tells. */
   isRequiredKnown: boolean;
+  /** How the shares changed in 90 days, or the day from which that can be said. */
+  changes: Changes | null;
+  /** The page's address, which names the skill that is open. */
+  market: Market;
+  /** What the server drew for that skill. */
+  trend: ReactNode;
 };
 
 /** The skills a role's jobs ask for, in order of demand, each with the share of jobs that do. */
-export function SkillTable({ title, skills, counted, isRequiredKnown }: Props) {
+export function SkillTable(props: Props) {
+  const { title, skills, counted, isRequiredKnown, changes, market, trend } = props;
   const t = useTranslations("insights");
   const locale = useLocale() === "it" ? "it" : "en";
-  const [showsAll, setShowsAll] = useState(false);
+  const router = useRouter();
+  const openId = market.skillId ?? null;
+  const [shownId, showId] = useOptimistic(openId);
+  const [showsAll, setShowsAll] = useState(
+    () => skills.findIndex((skill) => skill.id === openId) >= FIRST_ON_PHONE,
+  );
   const id = useId();
+  const columns = isRequiredKnown ? 5 : 4;
+  const flip = (skillId: number) => {
+    const next = skillId === shownId ? null : skillId;
+    startTransition(() => {
+      showId(next);
+      router.replace(addressOf({ ...market, skillId: next }), { scroll: false });
+    });
+  };
   const hidden = (index: number) =>
     showsAll || index < FIRST_ON_PHONE ? "" : index < FIRST ? "max-md:hidden" : "hidden";
   return (
@@ -54,6 +80,16 @@ export function SkillTable({ title, skills, counted, isRequiredKnown }: Props) {
                 {t("required")}
               </th>
             )}
+            <th scope="col" className={`${HEAD} w-px text-right whitespace-nowrap max-md:hidden`}>
+              {changes?.from ? (
+                t("changeFrom", { day: formatDay(noon(changes.from), locale) })
+              ) : (
+                <>
+                  <span aria-hidden>{t("change")}</span>
+                  <span className="sr-only">{t("changeFull")}</span>
+                </>
+              )}
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -62,7 +98,7 @@ export function SkillTable({ title, skills, counted, isRequiredKnown }: Props) {
               {index === counted && (
                 <tr className={hidden(index)}>
                   <td
-                    colSpan={isRequiredKnown ? 4 : 3}
+                    colSpan={columns}
                     className="border-b border-line-soft bg-hover px-1.5 py-[7px] text-meta md:px-2.5"
                   >
                     {t("countedAbove")}
@@ -75,16 +111,31 @@ export function SkillTable({ title, skills, counted, isRequiredKnown }: Props) {
                   scope="row"
                   className={`${CELL} text-left font-semibold [overflow-wrap:anywhere]`}
                 >
-                  {counted === undefined ? (
-                    skill.label[locale]
-                  ) : (
-                    <SkillChip as="span" state={skill.isOnCv ? "onCv" : "missing"}>
-                      <span>
-                        {skill.label[locale]}
-                        <span className="sr-only">, {t(skill.isOnCv ? "held" : "missing")}</span>
-                      </span>
-                    </SkillChip>
-                  )}
+                  <button
+                    type="button"
+                    aria-expanded={skill.id === shownId}
+                    aria-controls={skill.id === shownId ? `${id}-trend` : undefined}
+                    onClick={() => {
+                      flip(skill.id);
+                    }}
+                    className="-ml-1 inline-flex min-h-6 items-center gap-1 rounded-chip px-1 text-left font-semibold hover:bg-hover"
+                  >
+                    <ChevronRight
+                      aria-hidden
+                      size={14}
+                      className={`flex-none text-mute ${skill.id === shownId ? "rotate-90" : ""}`}
+                    />
+                    {counted === undefined ? (
+                      skill.label[locale]
+                    ) : (
+                      <SkillChip as="span" state={skill.isOnCv ? "onCv" : "missing"}>
+                        <span>
+                          {skill.label[locale]}
+                          <span className="sr-only">, {t(skill.isOnCv ? "held" : "missing")}</span>
+                        </span>
+                      </SkillChip>
+                    )}
+                  </button>
                 </th>
                 <td className={CELL}>
                   <span className="flex items-center gap-2">
@@ -103,7 +154,20 @@ export function SkillTable({ title, skills, counted, isRequiredKnown }: Props) {
                     )}
                   </td>
                 )}
+                <td className={`${CELL} text-right max-md:hidden`}>
+                  <ChangeMark change={changes?.from === null ? changes.of[skill.id] : undefined} />
+                </td>
               </tr>
+              {skill.id === shownId && (
+                <tr id={`${id}-trend`} className={`group ${hidden(index)}`}>
+                  <td
+                    colSpan={columns}
+                    className="border-b border-line-soft bg-hover px-2.5 py-3.5 group-last:border-b-0 md:px-4"
+                  >
+                    {skill.id === openId ? trend : <p role="status">{t("loading")}</p>}
+                  </td>
+                </tr>
+              )}
             </Fragment>
           ))}
         </tbody>

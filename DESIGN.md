@@ -350,7 +350,7 @@ Breakpoints:
 
 Layout "A · Brief", picked by the owner on 2026-12-23. It runs as one reading column in the main area, and it has no detail plane.
 
-Tickets 2.2 and 2.3 built points 1 to 6 (2026-12-31). The rest arrives with its own ticket: the trends with 2.4, salary with 2.5, and Top roles, the other panels and the footer with 2.6. Until then nothing holds their place.
+Tickets 2.2 and 2.3 built points 1 to 6 (2026-12-31), and 2.4 the trends: New jobs, the skills' expanded rows and the Δ (2027-01-01). New jobs takes the full width until it has a neighbour. The rest arrives with its own ticket: salary with 2.5, and Top roles, the other panels and the footer with 2.6. Until then nothing holds their place.
 
 1. **Page title.**
 2. **Toolbar row**, the only filter row. Every panel below follows it.
@@ -625,10 +625,10 @@ A flat sheet: an 8px radius, a Ruling border, no shadow (the Two Planes Rule hol
 - the body;
 - any caveat (an info icon and Meta text, such as "Italy-based figures reflect our curated list of Italian companies…").
 
-Charted panels have a **Chart | Table** toggle at the top right: a small segmented control with `aria-pressed`, where the pressed segment is Selected Blue. Each panel remembers its own choice.
+Charted panels have a **Chart | Table** toggle at the top right: the app's segmented control (one tab stop, a radio group to a screen reader), where the chosen segment is Selected Blue. Each panel remembers its own choice.
 
 ### Charts
-Charts are server-rendered SVG, built from `d3-scale` and `d3-shape` in plain functions: data in, SVG string out, no DOM. The chart code costs about 16.5 KB min+gz, but none of it is needed on the client. A small client island only reads `data-tt` attributes for the tooltip and the keyboard. Each chart is rendered at **four widths (360, 560, 820, 1100)**, and a container query on its panel shows the one that fits, because the server cannot measure, and a single viewBox scaled to every width blows text up or down. Marks follow the `dataviz` spec:
+Charts are server-rendered SVG, built from `d3-scale` and `d3-shape` in server components (`features/insights/charts`). None of that code reaches the browser. A small client island has the switch, the tooltip and the keyboard: it gets each week's words as data, and finds a week by its place, because all weeks are equally wide. Each chart is rendered at **five widths (340, 460, 620, 780, 940)**, and a container query on its panel shows the one that fits, because the server cannot measure, and a single viewBox scaled to every width blows text up or down. (2027-01-01: was four, 360 to 1100. These are the widths that our panels have, so the text stays near its size.) Marks follow the `dataviz` spec:
 - bars and columns are at most 24px thick, with a 4px rounded data end, a square baseline and a 2px surface gap;
 - lines are 2px with round joins, and end dots are 8px with a 2px surface ring;
 - a single series gets a 10% area wash, and a two-series chart gets direct end labels;
@@ -636,7 +636,7 @@ Charts are server-rendered SVG, built from `d3-scale` and `d3-shape` in plain fu
 
 **Form per metric:**
 - **Most requested skills:** the skill bar table (below).
-- **New jobs:** weekly columns, slot 1, one column per ISO week, with a "4-week average per week" figure in the window line.
+- **New jobs:** weekly columns, slot 1, one column per whole ISO week, with a "4-week average" figure in the window line. The week that isn't over has no column: it would look like a fall.
 - **Remote and Italy share:** two large figures (Remote, Open to Italy) over a two-line chart of their weekly share (slots 1 and 2, y fixed 0–100%), with direct end labels. The legend appears only on the narrow renders, which drop the end labels.
 - **Salary range:** one row per salary market (Based in Italy\*, Remote, open to Italy) on a shared € axis. Each row shows its name and "salaries quoted: n", a 10px slot-1 band from p25 to p75, a 2.5px Letter Ink median tick with the median above it in bold, and p25 and p75 in small text at the band ends. Below the chart sit "Jobs stating a salary: 36%" and the curated-list caveat. Salary ignores the Remote/Italy toggles and always shows both markets.
 - **Seniority mix:** the tall segmented bar (28px, 4px corners, 2px gaps). It uses the ordinal ink steps Junior → Lead / staff, then "Not stated" dashed. Shares are printed inside each block when they fit, and the legend sits below in block order.
@@ -651,8 +651,8 @@ Charts are server-rendered SVG, built from `d3-scale` and `d3-shape` in plain fu
 
 **Marks on the time axis:**
 - **Source outage:** a whole-week `outage-wash` band behind the marks, plus a note under the chart: "Shaded weeks: a source was unavailable: Himalayas (w/c 16 Nov)". The tooltip adds "source outage".
-- **Method change:** a 1.5px dashed Franking Grey reference line labelled "Method changed 5 Oct". It is drawn **only on charts of the metric whose version changed**, and a note under the chart repeats it. Late in the span, the label sits left of the line.
-- **Thin points:** a gap in the line, never interpolated, with a short dotted baseline segment under an empty column.
+- **Method change:** a 1.5px dashed Franking Grey reference line labelled "Method changed 5 Oct". It is drawn **only on charts of the metric whose version changed**, and a note under the chart repeats it and says not to compare across it. Late in the span, the label sits left of the line.
+- **Thin points:** a gap in the line or the columns, never interpolated, with a short dotted baseline segment, and one note under the chart. The tooltip and the table give the reason: too few jobs, no data, or outside the top 50.
 
 ### Thin-sample mark
 Below a threshold, `core/insights` returns `{ status: 'insufficient', n }` and the page shows the mark in place of the value. The mark is a **dashed empty slot** (a 1.5px dashed Franking Grey border with a 3px radius: 26×14px inline, 44×26px in place of a large figure, 18×11px in table cells) followed by "n = 18, too few to show" (IT "n = 18, troppo pochi per mostrarlo") in 600 Franking Grey. The value itself never leaves `core`. Inside an SVG, the same mark is a dashed rect followed by the text. Screen readers hear the n and the reason. This follows the system's vocabulary: dashed means not established.
@@ -667,7 +667,7 @@ A semantic `<table>`, flat on its panel. Its columns are:
 
 **The bar** shows the **share of jobs asking for the skill**. Its length is the share, and it is split into asked as required (`bar-required`) and asked, not required (`bar-other`). When the required share is thin, the bar is drawn unsplit with a dashed edge. A required share of 0% has no dark part and no gap. A key row above the table names the three treatments. Rows stay **ranked by weighted demand** (ADR 0020), which is also market-fit's order, so a general skill can sit below a more narrowly asked one. The definition line says so.
 
-**While no job of the pool says what it requires** (until the AI extraction, issue #13), the required column and the key are left out and the bars are plain `chart-1`. One Meta line with an info icon, under the table, gives the reason. A column of "too few to show" would say the same thing fifty times (2026-12-31). The Δ column and the expanded row come with the trends (2.4), so until then a skill's name is plain text.
+**While no job of the pool says what it requires** (until the AI extraction, issue #13), the required column and the key are left out and the bars are plain `chart-1`. One Meta line with an info icon, under the table, gives the reason. A column of "too few to show" would say the same thing fifty times (2026-12-31).
 
 **Skill names:** when the role is the active CV's target role, the names use Search's chips:
 - ✓ ok: on your CV;
@@ -678,7 +678,7 @@ Until issue #13 a gap has the dashed grey chip too, as on Search: vermilion is f
 
 After rank 30, a full-width Hover Wash row reads "Market fit counts the skills above this line". For any other role, names are plain 600 text.
 
-**Expanded row:** Enter or a click on the skill's button (`aria-expanded`, `aria-controls`) opens one full-width row at a time on Hover Wash. It shows:
+**Expanded row:** Enter or a click on the skill's button (`aria-expanded`, `aria-controls`) opens one full-width row at a time on Hover Wash. The open skill is in the page's address, and the server draws only that one. It shows:
 - the trend label and "Δ vs 90 days ago · Asked as required: 73% (n = 136)";
 - its own Chart | Table toggle;
 - the skill-trend line over the selected span;
