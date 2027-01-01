@@ -12,6 +12,7 @@ import { companyKey, requisitionKeyOf } from "../ingest/matchable";
 import { inList } from "../in-list";
 import { refreshJobs } from "../ingest/refresh-jobs";
 import { PERSONA } from "../sandbox/persona";
+import { salaryColumns } from "../ingest/salary/index";
 import { SCORING_VERSION, skillTotals, weightOf } from "../scoring/config";
 import { parseTaxonomy } from "../skills/taxonomy";
 import { sqlOf } from "./sql-of";
@@ -214,6 +215,21 @@ function randomFrom(seed: number) {
   };
 }
 
+/** What half of the jobs say they pay, in the shapes that real ones do. By the job's number, so that the rest stays as it was. */
+function statedSalary(n: number, country?: string | null): Parameters<typeof salaryColumns>[0] {
+  const none = { salaryMin: null, salaryMax: null, salaryCurrency: null, salaryPeriod: null };
+  if (n % 4 > 1) return none;
+  const step = (n * 37) % 11;
+  if (n % 40 === 0)
+    return { ...none, salaryMin: 2_000 + step * 100, salaryCurrency: "EUR", salaryPeriod: "month" };
+  if (n % 40 === 1)
+    return { ...none, salaryMax: 250 + step * 10, salaryCurrency: "EUR", salaryPeriod: "day" };
+  const [start, currency] = country === "IT" ? [28_000, "EUR"] : [70_000, "USD"];
+  const salaryMin = start + step * 2_500;
+  const range = { salaryMin, salaryMax: salaryMin + 12_000 };
+  return { ...range, salaryCurrency: currency, salaryPeriod: "year" };
+}
+
 type Options = { count: number; seed: number; now: Date };
 type Category = keyof typeof TITLES;
 /** What tells the jobs of today from those of the past. */
@@ -290,6 +306,7 @@ function buildRows({ count, seed, now }: Options, kind: Kind) {
       contentHash,
       hasFullDescription: true,
       ...place,
+      ...salaryColumns(statedSalary(n, place.country), ""),
       postedAt,
       isBacklog: false,
       lastSeenRunId: 0,
@@ -369,8 +386,9 @@ function buildRows({ count, seed, now }: Options, kind: Kind) {
 export type FixtureCatalog = ReturnType<typeof buildFixtureCatalog>;
 type Statements = [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]];
 
-/** A statement takes at most 100 parameters, so three of the widest rows. */
+/** A statement takes at most 100 parameters, so three rows, or two of a posting. */
 const ROWS = 3;
+const POSTINGS = 2;
 const chunksOf = <T>(rows: T[], size = ROWS) =>
   Array.from({ length: Math.ceil(rows.length / size) }, (_, n) =>
     rows.slice(n * size, (n + 1) * size),
@@ -443,10 +461,12 @@ export function catalogStatements(db: Db, catalog: FixtureCatalog): Statements {
           target: job.id,
           set: replaceAllBut(job, ["id", "representativePostingId"]),
         }),
-      db
-        .insert(posting)
-        .values(rows.map((row) => ({ ...row.posting, companyId: companyIdOf(row) })))
-        .onConflictDoUpdate({ target: posting.id, set: replaceAllBut(posting, ["id"]) }),
+      ...chunksOf(rows, POSTINGS).map((some) =>
+        db
+          .insert(posting)
+          .values(some.map((row) => ({ ...row.posting, companyId: companyIdOf(row) })))
+          .onConflictDoUpdate({ target: posting.id, set: replaceAllBut(posting, ["id"]) }),
+      ),
       ...rows.flatMap((row) =>
         row.otherPosting
           ? [

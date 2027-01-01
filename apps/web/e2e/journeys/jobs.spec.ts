@@ -1,7 +1,7 @@
 import { buildFixtureCatalog, catalogSql } from "@jobdash/core/testing";
 import { createDb } from "@jobdash/db/client";
 import { expectAccessible, expectNothingCutOff } from "../checks";
-import { expect, test } from "../fixtures";
+import { expect, removeJobs, test } from "../fixtures";
 
 const NOW = new Date("2026-06-15T10:00:00Z");
 
@@ -78,6 +78,49 @@ test("a reader pages through the jobs, and no address leads to an empty page", a
   await expect(page).toHaveURL("/jobs?scope=global&page=2");
   await page.goto("/jobs?scope=global&page=none");
   expect(await shown()).toEqual(first);
+});
+
+test("a reader sees what a job pays, in the list, in its details and on a phone", async ({
+  page,
+  app,
+  signInAs,
+  messages: { jobs },
+  locale,
+}) => {
+  await removeJobs(app); // so that this one is on the first page
+  const catalog = buildFixtureCatalog({ count: 12, seed: 1, now: NOW });
+  await app.DB.exec(catalogSql(createDb(app.DB), catalog));
+  // The first job pays €2,000 a month: 24,000 a year.
+  const [paid] = catalog;
+  if (!paid) throw new Error("The catalog is empty");
+  const isItalian = locale?.startsWith("it");
+  const short = isItalian ? "≈ da 24k €" : "≈ from €24k";
+  await signInAs("user");
+  await page.goto("/jobs?scope=global");
+
+  await expect(page.getByRole("columnheader", { name: jobs.salary.title })).toBeVisible();
+  const row = page.getByRole("row").filter({ has: page.locator(`a[data-job="${paid.job.id}"]`) });
+  await expect(row.getByRole("cell", { name: short, exact: true })).toBeVisible();
+  await expect(page.getByRole("cell", { name: jobs.salary.none }).first()).toBeVisible();
+
+  await row.locator("a[data-job]").click();
+  const panel = page.getByRole("complementary", { name: jobs.detail });
+  await expect(panel).toContainText(
+    isItalian
+      ? /da 2\.?000\s€ al mese · ≈ da 24k € all’anno/
+      : "from €2,000 a month · ≈ from €24k a year",
+  );
+  await expectAccessible(page);
+  await expectNothingCutOff(page);
+
+  await page.goto("/jobs?scope=global");
+  await page.setViewportSize({ width: 390, height: 800 });
+  const item = page
+    .getByRole("listitem")
+    .filter({ has: page.locator(`a[data-job="${paid.job.id}"]`) });
+  await expect(item.getByText(short)).toBeVisible();
+  await expect(item.getByText(jobs.salary.none, { exact: true })).toHaveCount(0);
+  await expectAccessible(page);
 });
 
 test("the owner starts a run, and its jobs appear in the list", async ({
