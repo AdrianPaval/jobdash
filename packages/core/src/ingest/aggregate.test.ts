@@ -177,7 +177,9 @@ test("the same day twice gives the same rows, and what is gone since doesn't sta
     .bind(source)
     .run();
   await ingest.aggregate(day);
-  expect(await rowsOn(day)).toEqual([]);
+  // How many are open doesn't depend on their skills.
+  const left = (await rowsOn(day)).map(({ metric }) => metric);
+  expect([...new Set(left)]).toEqual(["open_jobs"]);
 });
 
 test("only the 50 skills in most demand are kept for a role, the same ones in each metric", async () => {
@@ -230,6 +232,8 @@ test("a day is complete only once it is closed, and names the sources that faile
     skill_demand: 1,
     skill_share: 1,
     skill_required_share: 1,
+    new_jobs: 1,
+    open_jobs: 1,
   });
   expect(await isComplete(day)).toBe(true);
   await ingest.openDay(day);
@@ -252,6 +256,13 @@ test("the first run fills in every day since the first job, and later ones only 
   expect(await ingest.daysToAggregate(), "today always").toEqual(daysAfter(4, 9));
   await ingest.openDay(days[2] ?? "");
   expect(await ingest.daysToAggregate()).toEqual(daysAfter(2, 4, 9));
+  await ingest.closeDay(days[2] ?? "");
+  await env.DB.prepare(
+    "UPDATE market_day SET metric_versions = json_set(metric_versions, '$.pool_size', 0) WHERE day = ?",
+  )
+    .bind(days[3])
+    .run();
+  expect(await ingest.daysToAggregate(), "counted in another way").toEqual(daysAfter(3, 4, 9));
   world.clock.advance(100 * DAY);
   await runSource(world, source, [makePosting()]);
   expect(await ingest.daysToAggregate(), "nothing older than the pool").toEqual(daysAfter(109));

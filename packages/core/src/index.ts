@@ -29,7 +29,19 @@ export {
   type CloseReason,
   type NormalizedPosting,
 } from "./ingest/index";
-export type { MarketInsights, MarketRole, MarketSkill, Measured } from "./insights/index";
+export type {
+  Change,
+  Changes,
+  Gap,
+  MarketInsights,
+  MarketRole,
+  MarketSkill,
+  Measured,
+  Trend,
+  Trends,
+  TrendSpan,
+  TrendWeek,
+} from "./insights/index";
 export type { InviteListItem, InviteStatus } from "./invites/index";
 export { KNOWN_ATS, type Attribution } from "./jobs/attribution";
 export type { JobDetail, JobList, JobRow, JobSearch, JobSkill, JobSort } from "./jobs/index";

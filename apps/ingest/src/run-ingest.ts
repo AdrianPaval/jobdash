@@ -77,6 +77,7 @@ export async function runIngest(
   const skillsRead = await readSkills(env, step);
   // Before the run is over, so that no other run and no purge is at work.
   const aggregated = await aggregate(env, step);
+  const rolledUp = await rollUp(env, step);
   const pruned = await prune(env, step);
   const status = await step.do("finish run", () =>
     ingestIn(env).finishRun(runId, { isAggregated: aggregated !== null }),
@@ -91,6 +92,7 @@ export async function runIngest(
     sources: Object.fromEntries([...reports.flat(), ...resting]) as Record<string, unknown>,
     skillsRead,
     aggregated,
+    rolledUp,
     pruned,
     purged,
     guests,
@@ -153,6 +155,23 @@ async function aggregate(env: IngestEnv, step: WorkflowStep) {
     return days;
   } catch (error) {
     console.error("The insights stopped", error);
+    return null;
+  }
+}
+
+/**
+ * Keeps the market insights of weeks older than 90 days by the week only (ADR 0025). Gives their Mondays.
+ * When it fails, nothing is lost: the next run goes on.
+ */
+async function rollUp(env: IngestEnv, step: WorkflowStep) {
+  const options = { retries: { limit: 4, delay: "10 seconds", backoff: "exponential" } } as const;
+  try {
+    const weeks = await step.do("insights: weeks", options, () => ingestIn(env).weeksToRollUp());
+    for (const monday of weeks)
+      await step.do(`insights: week of ${monday}`, options, () => ingestIn(env).rollUpWeek(monday));
+    return weeks;
+  } catch (error) {
+    console.error("The weekly insights stopped", error);
     return null;
   }
 }

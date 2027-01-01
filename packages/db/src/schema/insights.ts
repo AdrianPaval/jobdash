@@ -6,6 +6,8 @@ export const METRICS = [
   "skill_demand",
   "skill_share",
   "skill_required_share",
+  "new_jobs",
+  "open_jobs",
 ] as const;
 /** One for each state of Search's Remote and Italy toggles. */
 export const STAT_SCOPES = ["remote", "italy", "global", "remote_italy_ok"] as const;
@@ -26,7 +28,7 @@ export const marketStat = sqliteTable(
     day: text("day").notNull(),
     /** 0 for a number that isn't about a skill. */
     skillId: integer("skill_id").notNull().default(0),
-    /** What else the number is about, such as a level or a source. */
+    /** What else the number is about, such as a level or a source. "week" is the sum of a whole week. */
     bucket: text("bucket").notNull().default(""),
     value: real("value").notNull(),
     /** How many requisitions it was worked out from. Readers decide whether that is enough. */
@@ -42,7 +44,7 @@ export const marketStat = sqliteTable(
   ],
 );
 
-/** The days that have been worked out. */
+/** The days that have been worked out. They stay when their numbers are kept by the week only. */
 export const marketDay = sqliteTable("market_day", {
   day: text("day").primaryKey(),
   /** Null while its numbers are being written: nobody is shown such a day. */

@@ -30,6 +30,7 @@ if (options.env === "local")
 const { buildFixtureCatalog, buildFixtureHistory, catalogSql } =
   await import("../packages/core/src/testing/catalog.ts");
 const { insightsSql } = await import("../packages/core/src/testing/insights-sql.ts");
+const { VERSIONS } = await import("../packages/core/src/ingest/aggregate.ts");
 const { createDb } = await import("../packages/db/src/client.ts");
 const { PEOPLE, peopleSql } = await import("./seed-people.ts");
 
@@ -67,10 +68,14 @@ function wrangler(...args: string[]) {
   );
 }
 
-/** The days whose insights are there. The whole year is written once, because D1 counts every row. */
+/** The days whose insights are there, worked out as they are now. The whole year is written once, because D1 counts every row. */
 function completeDays() {
   const { status, stdout } = wrangler(
-    ...["--json", "--command", "SELECT day FROM market_day WHERE completed_at IS NOT NULL"],
+    ...[
+      "--json",
+      "--command",
+      `SELECT day FROM market_day WHERE completed_at IS NOT NULL AND metric_versions = '${VERSIONS}'`,
+    ],
   );
   if (status !== 0) throw new Error(`The ${options.env} database refused. Is it migrated?`);
   const [answer] = z
