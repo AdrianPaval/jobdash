@@ -8,3 +8,7 @@ allowBuilds:
   "@swc/core": false
   esbuild: true
   workerd: true
+
+# Draws pages in Node. Only a browser draws ours.
+ignoredOptionalDependencies:
+  - "@napi-rs/canvas"

@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { Button } from "@/ui/button";
 import { useToast } from "@/ui/toast";
+import { downloadFile } from "../download-file";
 import { readSaved, toPlainText } from "../saved-data";
 
 type Props = {
@@ -48,15 +49,11 @@ export function DamagedCv({ name, language, damaged, skills, remove }: Props) {
     );
   };
   const download = () => {
-    const url = URL.createObjectURL(new Blob([damaged.stored], { type: "application/json" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `${name.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "CV"}-saved-data.json`;
-    link.click();
-    // The browser has to have read it.
-    setTimeout(() => {
-      URL.revokeObjectURL(url);
-    }, 10_000);
+    const fileName = name.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "CV";
+    downloadFile(
+      new Blob([damaged.stored], { type: "application/json" }),
+      `${fileName}-saved-data.json`,
+    );
   };
 
   return (

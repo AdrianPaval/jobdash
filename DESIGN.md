@@ -395,7 +395,7 @@ Decided in [Prototype the CV builder](docs/planning/issues/27-prototype-cv-build
 **CV editor:** the page itself is the editor, in the main column, with the plane beside it.
 1. **Header:** "← All CVs", then the CV name, its language tag, the Active tag or a Make active button, and "Cloned from".
 2. **Translate notice** (cross-language clones only; see Components).
-3. **Bar:** sticky at the top of the column. In order: the save status, "N things to check", the field status line (which grows to fill the row), then CV details (below 1024px only), "Tailor for a job…", Duplicate and Export PDF.
+3. **Bar:** sticky at the top of the column. In order: the save status, "N things to check", then at the right CV details (below 1024px only), "Tailor for a job…", Duplicate and Export PDF. The field status line has a line of its own under them, always there, so nothing moves when a field gets or loses the focus (2027-01-01, [#26](https://github.com/AdrianPaval/jobdash/issues/26)).
 4. **The page:** the CV in its template at real proportions on a white sheet, with every printed field editable in place.
 
 **Plane (B2):** the 400px detail plane, in this order:
@@ -438,7 +438,7 @@ Breakpoints:
   - **Too few jobs:** no figure. The "n = 9, too few to show" mark, the reason, a button for each scope that has enough jobs, and the role picker.
   - **CVs list:** "Market fit 42% · remote and open to Italy" for a CV with a figure, and nothing for the others.
 - **In P3** the page editor takes the main column, and settings and skills move into the plane. Built with issue #24 (2026-12-31): from then on this column is what a phone shows, with one Meta line, "On a phone you can edit your skills and settings. To edit the text, use a tablet or computer.". CV settings are folded there too.
-- **The page on a phone** (issue #25, 2027-01-01): to read, as wide as the screen, not the printed sheet made smaller, whose text would be 6px. The Letter template's words, order and serif headings on a white 8px sheet; the name 26px, text 16px, dates and places 14px. Empty fields and sections are absent, and web addresses are links. The Meta line above it: "On a phone you can read your CV, and change its settings and skills. To edit the text, use a tablet or computer.", then the link "Go to settings and skills", because they come after the whole CV.
+- **The page on a phone** (issue #25, 2027-01-01): to read, as wide as the screen, not the printed sheet made smaller, whose text would be 6px. The Letter template's words, order and serif headings on a white 8px sheet; the name 26px, text 16px, dates and places 14px. Empty fields and sections are absent, and web addresses are links. The Meta line above it: "On a phone you can read your CV, and change its settings and skills. To edit the text, use a tablet or computer.", then the link "Go to settings and skills", because they come after the whole CV. With [#26](https://github.com/AdrianPaval/jobdash/issues/26) (2027-01-01) the line reads "On a phone you can read your CV, export it, and change its settings and skills. …", and Export PDF (Ink, the full width) stands between it and the link.
 
 **View sent CV** ("V2 · Full page"): its own page, reached from an application.
 - **Header:** "← Back to the application", the title "Sent CV" with a dashed "Read-only" tag, and a Meta line naming the job, the company and "Sent on 20 December 2026". The page is reached from the CV sent card.
@@ -773,8 +773,12 @@ Export opens the proof sheet: the exact PDF from `@react-pdf/renderer`, because 
 - **Header:** "Export PDF", the template and language, Download PDF (Ink, never yellow) and ×.
 - **Under the header:** the file name in a monospace tag (`Alex-Rossi-CV-IT.pdf`: the full name with accents dropped, else the CV name, then `-CV-<LANG>.pdf`) and "This is the exact PDF. The editor page is a close approximation."
 - **First export:** "Preparing PDF…" with a 26px spinner and "The first time, we load the fonts. After that it's instant." Download is disabled until it's ready.
-- **Completeness check:** asked once per CV, at the top of the sheet: "Before you send it: 1 thing to check", the list, "We only ask once for this CV.", then Fix it (closes and focuses the field) and Export anyway.
+- **Completeness check:** asked once per CV, at the top of the sheet: "Before you send it: 1 thing to check", the list, "We only ask once for this CV.", then Fix it (closes and focuses the field) and Export anyway. Download waits for the answer. Only Export anyway counts as one. A phone has no Fix it, because its page has no fields.
 - **Then:** the pages on the airmail ground. Download shows the toast "Downloaded 'Alex-Rossi-CV-IT.pdf'." and returns focus to Export PDF.
+- **Number of pages:** beside the file name, once it is ready.
+- **When it fails:** "The PDF couldn't be made. Check your connection and try again." with Try again. If only the preview fails: "Your browser can't show the PDF here, but it's ready to download."
+- **On a phone:** the whole screen, with Download PDF across the full width under the title. Built with [#26](https://github.com/AdrianPaval/jobdash/issues/26) (2027-01-01).
+- **The PDF itself:** as the page, with two differences. Empty sections are absent, and an entry's words are never cut in its title. The email and the web addresses can be pressed.
 
 ### CV dialogs
 Flat 460px dialogs (Ruling border, no shadow) over the scrim. Focus starts in the first field and returns to the trigger.

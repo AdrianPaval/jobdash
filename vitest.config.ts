@@ -57,7 +57,13 @@ export default defineConfig({
           entries: ["apps/web/src/{features,ui}/**/*.{ts,tsx}"],
           include: ["vitest-browser-react > react-dom"],
         },
-        resolve: { alias: { "@": fromRoot("apps/web/src") }, dedupe: ["react", "react-dom"] },
+        resolve: {
+          alias: {
+            "@": fromRoot("apps/web/src"),
+            "yoga-layout/load": fromRoot("apps/web/vendor/yoga/load.js"), // as in next.config.ts
+          },
+          dedupe: ["react", "react-dom"],
+        },
         test: {
           name: "component",
           include: ["apps/web/src/{features,ui}/**/*.test.tsx"],

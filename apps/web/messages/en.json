@@ -429,7 +429,7 @@
     "page": "The CV’s page",
     "letter": "Letter",
     "compact": "Compact",
-    "phoneNote": "On a phone you can read your CV, and change its settings and skills. To edit the text, use a tablet or computer.",
+    "phoneNote": "On a phone you can read your CV, export it, and change its settings and skills. To edit the text, use a tablet or computer.",
     "toDetails": "Go to settings and skills",
     "reading": "The CV, to read",
     "readingEmpty": "Nothing is written in this CV yet.",
@@ -458,6 +458,26 @@
         "subtitle": "Add who issued it.",
         "start": "Add the date."
       }
+    },
+    "export": {
+      "title": "Export PDF",
+      "preview": "The PDF’s pages",
+      "preparing": "Preparing PDF…",
+      "preparingHelp": "The first time, we load the fonts. After that it’s instant.",
+      "exact": "This is the exact PDF. The editor page is a close approximation.",
+      "fileName": "File name",
+      "pages": "{count, plural, one {# page} other {# pages}}",
+      "page": "Page {page} of {count}",
+      "download": "Download PDF",
+      "downloaded": "Downloaded “{file}”.",
+      "close": "Close",
+      "check": "{count, plural, one {Before you send it: # thing to check} other {Before you send it: # things to check}}",
+      "once": "We only ask once for this CV.",
+      "fix": "Fix it",
+      "anyway": "Export anyway",
+      "failed": "The PDF couldn’t be made. Check your connection and try again.",
+      "retry": "Try again",
+      "noPreview": "Your browser can’t show the PDF here, but it’s ready to download."
     },
     "repair": {
       "tag": "Needs repair",
