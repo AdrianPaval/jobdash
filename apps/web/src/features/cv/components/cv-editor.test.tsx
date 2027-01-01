@@ -5,6 +5,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { beforeEach, expect, test, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { page, userEvent } from "vitest/browser";
+import { ToastProvider } from "@/ui/toast";
 import en from "../../../../messages/en.json";
 import it from "../../../../messages/it.json";
 import { CvEditor } from "./cv-editor";
@@ -49,6 +50,7 @@ const LIMITS = {
     url: 500,
     highlight: 300,
     highlights: 8,
+    tags: 3,
     count: { experience: 20, projects: 15, education: 10, certifications: 20 },
   },
   link: { count: 2, label: 40, url: 500 },
@@ -118,13 +120,15 @@ const renderEditor = (cv = CV, locale: "en" | "it" = "en", market: MarketFit = M
   const { cvs, errors, insights, jobs } = { en, it }[locale];
   return render(
     <NextIntlClientProvider locale={locale} messages={{ cvs, errors, insights, jobs }}>
-      <CvEditor
-        {...{ cv, market, readMarket, words, save }}
-        skills={SKILLS}
-        roles={ROLES}
-        limits={LIMITS}
-        scope={SCOPE}
-      />
+      <ToastProvider dismiss="Dismiss">
+        <CvEditor
+          {...{ cv, market, readMarket, words, save }}
+          skills={SKILLS}
+          roles={ROLES}
+          limits={LIMITS}
+          scope={SCOPE}
+        />
+      </ToastProvider>
       <a href="/jobs?q=react">Search</a>
       <button type="button">Sign out</button>
     </NextIntlClientProvider>,
@@ -695,7 +699,6 @@ test("skills go by demand, then by name, and say how often they are asked for", 
   const screen = await renderEditor({ ...CV, skills: [onCv(1), onCv(3), onCv(4)] });
   const names = page.getByRole("button", { name: /^Remove / });
   expect(textsOf(names)).toEqual(["Remove TypeScript", "Remove React", "Remove Accessibility"]);
-  const row = (name: string) => page.getByRole("listitem").filter({ has: remove(name) });
   await expect.element(row("React")).toMatchTextContent(/Asked in 50%top 30/);
   await expect.element(row("Accessibility").getByText(t.fit.rare)).toBeVisible();
   expect((await axe.run(screen.container)).violations).toEqual([]);
@@ -740,4 +743,153 @@ test("a market that can't be read says so, and can be asked for again", async ()
   await card().getByRole("button", { name: t.fit.retry }).click();
   await expect.element(card().getByRole("status")).toMatchTextContent(/^40%/);
   expect(readMarket).toHaveBeenLastCalledWith({ id: "cv-1", scope: { remote: true, italy: true } });
+});
+
+/** Four years with React, half of them in two places at once, and a project. */
+const job = (id: string, role: string, start: string, end: string, skillIds: number[]) => ({
+  ...{ id, role, organisation: "Fiordo (demo)", location: null, start, end },
+  ...{ description: null, highlights: [], skillIds },
+});
+const TAGGED: Cv = {
+  ...CV,
+  skills: [onCv(3), onCv(2)],
+  content: CV.content && {
+    ...CV.content,
+    experience: [
+      job("job-01", "Lead", "2019-01", "2021-12", [3]),
+      job("job-02", "Junior", "2018-01", "2019-12", [3]),
+    ],
+    projects: [
+      {
+        ...{ id: "project-01", name: "Tide tables", role: null, url: null, start: "2020" },
+        ...{ end: "2020", description: null, highlights: [], skillIds: [3] },
+      },
+    ],
+  },
+};
+const openEntry = async (title: string) => {
+  const found = page.getByRole("group", { name: title, exact: true });
+  (found.getByRole("textbox").first().element() as HTMLElement).focus();
+  return found.getByRole("group", { name: t.tags.title });
+};
+const tagPicker = () => page.getByRole("combobox", { name: t.picker.tagLabel });
+const untag = (skill: string) =>
+  page.getByRole("button", { name: t.tags.remove.replace("{skill}", skill) });
+/** Its remove button also says how many tags go with it. */
+const row = (name: string) =>
+  page
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("button", { name: new RegExp(`^Remove ${name}`) }) });
+
+test("a job is tagged with a skill, and a new one gets onto the CV too", async () => {
+  const screen = await renderEditor(TAGGED);
+  const tags = await openEntry("Lead · Fiordo (demo)");
+  await expect.element(tags.getByText("1 of 3")).toBeVisible();
+  (tagPicker().element() as HTMLElement).focus();
+  await userEvent.keyboard("engl");
+  await expect
+    .element(tags.getByRole("option"), { message: "no language" })
+    .not.toBeInTheDocument();
+  await tagPicker().fill("rea");
+  await expect.element(tags.getByRole("option")).toMatchTextContent(/added here$/);
+  await userEvent.keyboard("{Enter}");
+  await tagPicker().fill("typ");
+  await userEvent.keyboard("{Enter}");
+  await expect.element(untag("TypeScript")).toBeVisible();
+  await expect.element(tagPicker()).toHaveFocus();
+  await expect
+    .element(row("TypeScript").getByText("used in 1 role", { exact: true }))
+    .toBeVisible();
+  await expect.poll(outcome).toMatchObject({
+    skills: { 4: { skillId: 4, years: null, level: null } },
+    text: {
+      experience: [
+        { id: "job-01", skillIds: [3, 4] },
+        { id: "job-02", skillIds: [3] },
+      ],
+    },
+  });
+  expect((await axe.run(screen.container)).violations).toEqual([]);
+
+  await tagPicker().fill("acc");
+  await userEvent.keyboard("{Enter}");
+  await expect.element(tags.getByText(t.tags.full.replace("{max, number}", "3"))).toBeVisible();
+  (untag("TypeScript").element() as HTMLElement).focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(untag("Accessibility")).toHaveFocus();
+  await expect.element(years("TypeScript"), { message: "it stays on the CV" }).toBeVisible();
+  await expect.element(row("TypeScript").getByText(t.use.none)).toBeVisible();
+});
+
+test("a skill that goes takes its tags along, and Undo of a job doesn't bring it back", async () => {
+  await renderEditor(TAGGED);
+  await openEntry("Lead · Fiordo (demo)");
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const press = async (name: string) => {
+    (button(name).element() as HTMLElement).focus();
+    await userEvent.keyboard("{Enter}");
+  };
+  await press(t.entry.remove);
+  await expect.element(row("React").getByText("used in 1 role, 1 project")).toBeVisible();
+  await press(t.entry.undo);
+  await expect.element(row("React").getByText("used in 2 roles, 1 project")).toBeVisible();
+  await expect.element(untag("React"), { message: "its tags are back" }).toBeVisible();
+  await expect
+    .poll(outcome)
+    .toMatchObject({ text: { experience: [{ id: "job-01", skillIds: [3] }, { id: "job-02" }] } });
+
+  await press(t.entry.remove);
+  await press("Remove React. It also goes from 2 entries.");
+  await press(t.entry.undo);
+  await expect.element(untag("React")).not.toBeInTheDocument();
+  await expect.poll(outcome).toMatchObject({
+    skills: { 3: null },
+    text: {
+      experience: [
+        { id: "job-01", skillIds: [] },
+        { id: "job-02", skillIds: [] },
+      ],
+      projects: [{ id: "project-01", skillIds: [] }],
+    },
+  });
+});
+
+test("years are suggested from the dates, and only a press fills them in", async () => {
+  await renderEditor(TAGGED);
+  const suggestion = page.getByRole("button", { name: "Suggest 4 y · from 2 roles" });
+  await expect.element(suggestion).toBeVisible();
+  await expect.element(years("React")).toHaveValue("");
+  expect(save).not.toHaveBeenCalled();
+  (suggestion.element() as HTMLElement).focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(years("React")).toHaveValue("4");
+  await expect.element(years("React")).toHaveFocus();
+  await expect.element(suggestion).not.toBeInTheDocument();
+  await expect.element(page.getByText("Your dates say 4 y")).not.toBeInTheDocument();
+  await years("React").fill("9");
+  await expect.element(years("React")).toHaveAccessibleDescription("Your dates say 4 y");
+  await expect.poll(outcome).toEqual({
+    ...{ id: "cv-1", skills: { 3: { skillId: 3, years: 9, level: null } } },
+  });
+});
+
+test("where a skill was used is said in Italian too", async () => {
+  await renderEditor(TAGGED, "it");
+  await expect.element(page.getByText("usata in 2 ruoli, 1 progetto")).toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: "Suggerisci 4 anni · da 2 ruoli" }))
+    .toBeVisible();
+});
+
+test("a full CV offers only its own skills as tags", async () => {
+  const skills = Array.from({ length: 79 }, (_, index) => ({
+    ...onCv(3),
+    skillId: index + 10,
+    label: { en: `Skill ${index}`, it: `Skill ${index}` },
+  }));
+  await renderEditor({ ...TAGGED, skills: [onCv(3), ...skills] });
+  const tags = await openEntry("Tide tables");
+  await expect.element(tags.getByText(t.tags.cvFull)).toBeVisible();
+  await tagPicker().fill("typ");
+  await expect.element(tags.getByRole("option")).toHaveAttribute("aria-disabled", "true");
 });

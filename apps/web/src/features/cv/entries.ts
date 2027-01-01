@@ -7,12 +7,36 @@ type Saved<S extends Section> = NonNullable<CvText[S]>[number];
 type Dates = { start: string | null; end: string | null };
 
 /** What the entries of a section have, besides their two titles and their dates. */
-type Shape = { hasText: boolean; hasHighlights: boolean; hasLocation: boolean; hasUrl: boolean };
+type Shape = {
+  hasText: boolean;
+  hasHighlights: boolean;
+  hasLocation: boolean;
+  hasUrl: boolean;
+  hasTags: boolean;
+};
 export const SHAPES: Record<Section, Shape> = {
-  experience: { hasText: true, hasHighlights: true, hasLocation: true, hasUrl: false },
-  projects: { hasText: true, hasHighlights: true, hasLocation: false, hasUrl: true },
-  education: { hasText: true, hasHighlights: false, hasLocation: false, hasUrl: false },
-  certifications: { hasText: false, hasHighlights: false, hasLocation: false, hasUrl: true },
+  experience: {
+    hasText: true,
+    hasHighlights: true,
+    hasLocation: true,
+    hasUrl: false,
+    hasTags: true,
+  },
+  projects: { hasText: true, hasHighlights: true, hasLocation: false, hasUrl: true, hasTags: true },
+  education: {
+    hasText: true,
+    hasHighlights: false,
+    hasLocation: false,
+    hasUrl: false,
+    hasTags: false,
+  },
+  certifications: {
+    hasText: false,
+    hasHighlights: false,
+    hasLocation: false,
+    hasUrl: true,
+    hasTags: false,
+  },
 };
 
 /** An entry while it is edited, of any section. */
@@ -26,6 +50,8 @@ export type Entry = {
   text: string;
   location: string;
   highlights: { key: string; text: string }[];
+  /** The skills that were used there. Each is also one of the CV's own. */
+  skillIds: number[];
   /** As they are typed. A certification has one date, which is its start here. */
   startText: string;
   endText: string;
@@ -47,6 +73,7 @@ export const newEntry = (): Entry => ({
   text: "",
   location: "",
   highlights: [],
+  skillIds: [],
   startText: "",
   endText: "",
   isOngoing: true,
@@ -57,7 +84,7 @@ export const newEntry = (): Entry => ({
 
 type Read = Partial<
   Record<"title" | "subtitle" | "text" | "location" | "start" | "end" | "url", string | null>
-> & { id: string; highlights?: string[] };
+> & { id: string; highlights?: string[]; skillIds?: number[] | undefined };
 const read = ({ id, start = null, end = null, url = null, ...entry }: Read): Entry => ({
   id,
   title: entry.title ?? "",
@@ -65,6 +92,7 @@ const read = ({ id, start = null, end = null, url = null, ...entry }: Read): Ent
   text: entry.text ?? "",
   location: entry.location ?? "",
   highlights: (entry.highlights ?? []).map((text) => ({ key: newId(), text })),
+  skillIds: entry.skillIds ?? [],
   startText: start ?? "",
   endText: end ?? "",
   isOngoing: end === null,
@@ -92,6 +120,7 @@ const CONVERSIONS: { [S in Section]: Conversion<S> } = {
       location: entry.location,
       description: entry.text,
       highlights: linesOf(entry),
+      skillIds: entry.skillIds,
       ...entry.dates,
     }),
   },
@@ -105,6 +134,7 @@ const CONVERSIONS: { [S in Section]: Conversion<S> } = {
       url: entry.url,
       description: entry.text,
       highlights: linesOf(entry),
+      skillIds: entry.skillIds,
       ...entry.dates,
     }),
   },
@@ -240,6 +270,16 @@ export function printDates(
   if (!start && !end) return "";
   const [from, to] = [start, end].map((date) => date && printDate(date, language));
   return `${from ?? "…"} – ${to ?? present}`;
+}
+
+/** Without the tags that aren't on the CV. The same entries when there is nothing to take away. */
+export function keepTags(entries: Entry[], onCv: ReadonlySet<number>) {
+  const isLost = (skillId: number) => !onCv.has(skillId);
+  if (!entries.some(({ skillIds }) => skillIds.some(isLost))) return entries;
+  return entries.map((entry) => ({
+    ...entry,
+    skillIds: entry.skillIds.filter((skillId) => !isLost(skillId)),
+  }));
 }
 
 /** The newest first: what goes on, then by end, then by start. Without a date it goes last. */

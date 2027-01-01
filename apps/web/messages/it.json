@@ -498,7 +498,8 @@
       "url": "Indirizzo web",
       "urlHelp": "Ad esempio example.com/barche.",
       "urlWrong": "Non è ancora un indirizzo web. Scrivilo come example.com/barche.",
-      "waiting": "Una data o un indirizzo web non è ancora corretto, quindi non è salvato."
+      "waiting": "Una data o un indirizzo web non è ancora corretto, quindi non è salvato.",
+      "notPrintedTags": "Questo riquadro non viene stampato. Ciò che inserisci qui compare nella pagina qui sopra, tranne le competenze."
     },
     "section": {
       "experience": {
@@ -559,7 +560,10 @@
       "added": "{skill}: aggiunta",
       "results": "{count, plural, =0 {Nessuna competenza} one {# competenza} other {# competenze}}",
       "none": "Nessuna competenza “{query}”. Le competenze vengono da un elenco fisso, così possono essere confrontate con gli annunci.",
-      "asked": "nel {share, number, percent} degli annunci"
+      "asked": "nel {share, number, percent} degli annunci",
+      "tagLabel": "Aggiungi una competenza usata qui",
+      "tagPlaceholder": "Scrivi una competenza usata qui",
+      "tagged": "già qui"
     },
     "turnsOnFit": "l’aderenza al mercato per il tuo ruolo target",
     "fit": {
@@ -581,6 +585,20 @@
       "top": "top 30",
       "rare": "Non è tra le 50 competenze più richieste",
       "line": "Aderenza al mercato <b>{share, number, percent}</b> · {where}"
+    },
+    "tags": {
+      "title": "Competenze usate qui",
+      "help": "Se è nuova, viene aggiunta anche alle competenze del CV.",
+      "full": "Qui fino a {max, number} competenze. Rimuovine una per aggiungerne un’altra.",
+      "cvFull": "Questo CV è pieno: qui puoi aggiungere solo le competenze che ha già.",
+      "remove": "Non usata qui: {skill}"
+    },
+    "use": {
+      "usedIn": "{roles, plural, =0 {{projects, plural, one {usata in # progetto} other {usata in # progetti}}} one {usata in # ruolo{projects, plural, =0 {} one {, # progetto} other {, # progetti}}} other {usata in # ruoli{projects, plural, =0 {} one {, # progetto} other {, # progetti}}}}",
+      "none": "non associata a nessuna voce",
+      "suggest": "Suggerisci {years, plural, one {# anno} other {# anni}} · da {roles, plural, one {# ruolo} other {# ruoli}}",
+      "differs": "Le tue date dicono {years, plural, one {# anno} other {# anni}}",
+      "removeTags": "{count, plural, one {Sparisce anche da # voce.} other {Sparisce anche da # voci.}}"
     }
   },
   "account": {

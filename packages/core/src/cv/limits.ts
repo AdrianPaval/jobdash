@@ -29,6 +29,8 @@ export const CV_ENTRY_LIMITS = {
   url: 500,
   highlight: 300,
   highlights: 8,
+  /** Skills that a job or a project is tagged with. */
+  tags: 15,
   count: { experience: 20, projects: 15, education: 10, certifications: 20 },
 };
 export const CV_LINK_LIMITS = { count: 6, label: 40, url: CV_ENTRY_LIMITS.url };

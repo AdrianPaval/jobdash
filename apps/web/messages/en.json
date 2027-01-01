@@ -498,7 +498,8 @@
       "url": "Web address",
       "urlHelp": "Such as example.com/boats.",
       "urlWrong": "This isn’t a web address yet. Write it like example.com/boats.",
-      "waiting": "A date or a web address isn’t right yet, so it isn’t saved."
+      "waiting": "A date or a web address isn’t right yet, so it isn’t saved.",
+      "notPrintedTags": "This box isn’t printed. What you fill in here shows on the page above, except for the skills."
     },
     "section": {
       "experience": {
@@ -559,7 +560,10 @@
       "added": "{skill} added",
       "results": "{count, plural, =0 {No skills} one {# skill} other {# skills}}",
       "none": "No skill called “{query}”. Skills come from a fixed list so they can be matched to jobs.",
-      "asked": "in {share, number, percent} of jobs"
+      "asked": "in {share, number, percent} of jobs",
+      "tagLabel": "Add a skill used here",
+      "tagPlaceholder": "Type a skill you used here",
+      "tagged": "added here"
     },
     "turnsOnFit": "market fit for your target role",
     "fit": {
@@ -581,6 +585,20 @@
       "top": "top 30",
       "rare": "Not among the 50 most requested skills",
       "line": "Market fit <b>{share, number, percent}</b> · {where}"
+    },
+    "tags": {
+      "title": "Skills used here",
+      "help": "A new one is added to your CV’s skills too.",
+      "full": "Up to {max, number} skills here. Remove one to add another.",
+      "cvFull": "This CV is full, so only the skills on it can be added here.",
+      "remove": "Not used here: {skill}"
+    },
+    "use": {
+      "usedIn": "{roles, plural, =0 {{projects, plural, one {used in # project} other {used in # projects}}} one {used in # role{projects, plural, =0 {} one {, # project} other {, # projects}}} other {used in # roles{projects, plural, =0 {} one {, # project} other {, # projects}}}}",
+      "none": "not tagged on any entry",
+      "suggest": "Suggest {years, number} y · from {roles, plural, one {# role} other {# roles}}",
+      "differs": "Your dates say {years, number} y",
+      "removeTags": "{count, plural, one {It also goes from # entry.} other {It also goes from # entries.}}"
     }
   },
   "account": {

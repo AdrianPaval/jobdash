@@ -17,6 +17,7 @@ import {
   type Entry,
   type Section,
 } from "../entries";
+import type { TagTools } from "./entry-tags";
 import { EntryTray, type TrayField } from "./entry-tray";
 import { HEADING, type LetterWords } from "./letter-page";
 import { PaperField } from "./paper-field";
@@ -32,6 +33,7 @@ type Props = {
   language: "en" | "it";
   words: LetterWords;
   limits: CvLimits["entry"];
+  tags: TagTools;
   /** While a date or an address is typed, nothing is wrong with it yet. */
   onTyping: (isTyping: boolean) => void;
 };
@@ -300,6 +302,7 @@ export function Entries(props: Props) {
             count={entries.length}
             problem={problem}
             limits={limits}
+            tags={props.tags}
             idOf={(field: TrayField) => place(field)}
             onChange={(changes) => {
               edit(entry.id, changes);

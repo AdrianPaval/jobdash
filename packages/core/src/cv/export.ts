@@ -5,7 +5,7 @@ import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { activeCvIdOf } from "../account/active-cv";
 import { italianLabel } from "../labels";
-import { CvContent, parseCvContent } from "./content";
+import { CvContent, keepTags, parseCvContent } from "./content";
 import { CvTemplateOptions } from "./template-options";
 
 type Json = null | string | number | boolean | Json[] | { [key: string]: Json };
@@ -88,6 +88,7 @@ export async function exportCvs(db: Db, userId: string) {
     db
       .select({
         cvId: cvSkill.cvId,
+        id: skill.id,
         slug: skill.slug,
         label: { en: skill.labelEn, it: italianLabel(skill) },
         years: cvSkill.years,
@@ -108,18 +109,21 @@ export async function exportCvs(db: Db, userId: string) {
   const nameOf = new Map(rows.map(({ cv: { id, name } }) => [id, name]));
   return rows.map(({ cv: row, role: target }) => {
     const parsed = parseCvContent(row.content, row.contentSchemaVersion);
+    const own = skills.filter(({ cvId }) => cvId === row.id);
     return {
       name: row.name,
       language: row.language,
       isActive: row.id === active?.id,
       targetRole: target?.slug ? target : null,
-      skills: skills.flatMap(({ cvId, ...rest }) => (cvId === row.id ? [rest] : [])),
+      skills: own.map(({ slug, label, years, level }) => ({ slug, label, years, level })),
       template: row.template,
       templateOptions: readTemplateOptions(row.templateOptions),
       clonedFrom: nameOf.get(row.clonedFromCvId ?? "") ?? null,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
-      content: parsed.ok ? withoutIds(parsed.content, slugOf) : null,
+      content: parsed.ok
+        ? withoutIds(keepTags(parsed.content, new Set(own.map(({ id }) => id))), slugOf)
+        : null,
       // It is theirs, whatever is wrong with it.
       ...(!parsed.ok && { contentAsStored: withoutIds(parsed.raw as Json, slugOf) }),
     };

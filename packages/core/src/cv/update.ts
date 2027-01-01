@@ -8,6 +8,7 @@ import { fail, ok, type Result } from "../result";
 import {
   CV_CONTENT_VERSION,
   CvContent,
+  keepTags,
   logDamage,
   parseCvContent,
   type CvLanguage,
@@ -35,8 +36,14 @@ export async function updateCv(
   { id, name, language, targetRoleId, text, setSkills = [], removeSkills = [] }: CvChanges,
 ): Promise<Result<SavedCv, "not_found" | "invalid_input" | "skill_cap_reached" | "cv_too_big">> {
   const skills = [...new Map(setSkills.map((one) => [one.skillId, one])).values()];
+  const removed = new Set(removeSkills);
+  // Tagging an entry with a skill that the CV lacks adds it. Removing a skill takes its tags along.
+  const tags = tagsIn(text).filter((skillId) => !removed.has(skillId));
   for (let tries = 0; tries < TRIES; tries++) {
-    const [stored] = await db.select().from(cv).where(ownCv(userId, id));
+    const [[stored], before] = await db.batch([
+      db.select().from(cv).where(ownCv(userId, id)),
+      db.select({ skillId: cvSkill.skillId }).from(cvSkill).where(eq(cvSkill.cvId, id)),
+    ]);
     if (!stored) return fail("not_found");
     const settings: Settings = {
       language: language ?? stored.language,
@@ -44,16 +51,23 @@ export async function updateCv(
     };
     const headline = await roleLabel(db, settings.targetRoleId, settings.language);
     if (settings.targetRoleId !== null && headline === null) return fail("invalid_input");
-    if (!(await areAllowed(db, id, skills))) return fail("invalid_input");
+    if (!(await areAllowed(db, id, skills, tags))) return fail("invalid_input");
+    const onCv = new Set([
+      ...before.map(({ skillId }) => skillId).filter((skillId) => !removed.has(skillId)),
+      ...skills.map(({ skillId }) => skillId),
+      ...tags,
+    ]);
+    if (onCv.size > Math.max(MAX_CV_SKILLS, before.length)) return fail("skill_cap_reached");
 
     const changesSettings =
       settings.language !== stored.language || settings.targetRoleId !== stored.targetRoleId;
     const newHeadline = changesSettings ? await followRole(db, stored, headline) : undefined;
     const written = { ...(newHeadline !== undefined && { headline: newHeadline }), ...text };
     const isWritten = Object.keys(written).length > 0;
-    const next = isWritten ? write(stored, written) : null;
-    if (next && !next.ok) return next;
-    const content = next?.value;
+    const next = isWritten || removed.size > 0 ? write(stored, written, onCv) : null;
+    // Content that can't be read has no tags to take away, and its skills can still change.
+    if (isWritten && next && !next.ok) return next;
+    const content = next?.ok ? next.value : undefined;
     // The new content was worked out from these, so they must still be the same.
     const isUnchanged = and(
       eq(cv.content, stored.content),
@@ -69,11 +83,12 @@ export async function updateCv(
           ...(content && { content, contentSchemaVersion: CV_CONTENT_VERSION }),
           updatedAt: new Date(clock.now()),
         })
-        .where(and(ownCv(userId, id), changesSettings || isWritten ? isUnchanged : undefined)),
+        .where(and(ownCv(userId, id), changesSettings || content ? isUnchanged : undefined)),
       db
         .delete(cvSkill)
         .where(and(eq(cvSkill.cvId, id), inArray(cvSkill.skillId, inList(removeSkills)))),
       saveSkills(db, id, skills),
+      addTagged(db, id, tags),
     ]);
     if (saved.meta.changes === 0) continue;
     if (added.meta.changes < skills.length) return fail("skill_cap_reached");
@@ -99,8 +114,16 @@ async function followRole(db: Db, stored: Stored, headline: string | null) {
   return isWritten || now === headline ? undefined : headline;
 }
 
-/** The content with these texts in it. A page sends no tags, so an entry keeps those it has. */
-function write(stored: Stored, text: CvText): Result<string, "invalid_input" | "cv_too_big"> {
+const tagsIn = ({ experience = [], projects = [] }: CvText = {}) => [
+  ...new Set([...experience, ...projects].flatMap(({ skillIds = [] }) => skillIds)),
+];
+
+/** The content with these texts in it, and with no tag that isn't on the CV. */
+function write(
+  stored: Stored,
+  text: CvText,
+  onCv: ReadonlySet<number>,
+): Result<string, "invalid_input" | "cv_too_big"> {
   const parsed = parseCvContent(stored.content, stored.contentSchemaVersion);
   if (!parsed.ok) return fail("invalid_input");
   const { content } = parsed;
@@ -122,20 +145,25 @@ function write(stored: Stored, text: CvText): Result<string, "invalid_input" | "
     },
   });
   // Each field was checked on its way in, so only all of them together can be too much.
-  return success ? ok(JSON.stringify(data)) : fail("cv_too_big");
+  return success ? ok(JSON.stringify(keepTags(data, onCv))) : fail("cv_too_big");
 }
 
-function withTags<Entry extends { id: string }>(
+/** A page from before the tags sends none, so an entry keeps those it has. */
+function withTags<Entry extends { id: string; skillIds?: number[] | undefined }>(
   entries: Entry[],
   before: { id: string; skillIds: number[] }[],
 ) {
   const tags = new Map(before.map(({ id, skillIds }) => [id, skillIds]));
-  return entries.map((entry) => ({ ...entry, skillIds: tags.get(entry.id) ?? [] }));
+  return entries.map((entry) => ({
+    ...entry,
+    skillIds: entry.skillIds ?? tags.get(entry.id) ?? [],
+  }));
 }
 
-/** Every skill exists, a retired one was on the CV before, and only languages have a level. */
-async function areAllowed(db: Db, cvId: string, skills: CvSkillInput[]) {
-  if (skills.length === 0) return true;
+/** Every skill exists, a retired one was on the CV before, and only languages have a level, and no tag. */
+async function areAllowed(db: Db, cvId: string, skills: CvSkillInput[], tags: number[]) {
+  const ids = [...new Set([...skills.map(({ skillId }) => skillId), ...tags])];
+  if (ids.length === 0) return true;
   const found = await db
     .select({
       id: skill.id,
@@ -145,29 +173,41 @@ async function areAllowed(db: Db, cvId: string, skills: CvSkillInput[]) {
     })
     .from(skill)
     .leftJoin(cvSkill, and(eq(cvSkill.skillId, skill.id), eq(cvSkill.cvId, cvId)))
-    .where(inArray(skill.id, inList(skills.map(({ skillId }) => skillId))));
+    .where(inArray(skill.id, inList(ids)));
   const byId = new Map(found.map((one) => [one.id, one]));
-  return skills.every(({ skillId, level }) => {
-    const known = byId.get(skillId);
-    if (!known || (known.isRetired && !known.isOnCv)) return false;
-    return level === null || known.category === "spoken_language";
-  });
+  const isLanguage = (id: number) => byId.get(id)?.category === "spoken_language";
+  return (
+    ids.every((id) => {
+      const known = byId.get(id);
+      return known !== undefined && (!known.isRetired || known.isOnCv);
+    }) &&
+    skills.every(({ skillId, level }) => level === null || isLanguage(skillId)) &&
+    !tags.some(isLanguage)
+  );
 }
 
 /** Changes the skills that are on the CV. The new ones go in only if they all fit under the limit. */
-function saveSkills(db: Db, cvId: string, skills: CvSkillInput[]) {
+const saveSkills = (db: Db, cvId: string, skills: CvSkillInput[]) =>
+  insertSkills(db, cvId, skills).onConflictDoUpdate({
+    target: [cvSkill.cvId, cvSkill.skillId],
+    set: { years: sql`excluded.years`, level: sql`excluded.level` },
+  });
+
+/** Puts tagged skills on the CV. One that is there already keeps its years. */
+const addTagged = (db: Db, cvId: string, tags: number[]) =>
+  insertSkills(
+    db,
+    cvId,
+    tags.map((skillId) => ({ skillId, years: null, level: null })),
+  ).onConflictDoNothing();
+
+function insertSkills(db: Db, cvId: string, skills: CvSkillInput[]) {
   const rows = JSON.stringify(skills);
   const isOnCv = sql`value ->> 'skillId' in (select ${cvSkill.skillId} from ${cvSkill} where ${cvSkill.cvId} = ${cvId})`;
   const fits = sql`(select count(*) from ${cvSkill} where ${cvSkill.cvId} = ${cvId})
     + (select count(*) from json_each(${rows}) where not ${isOnCv}) <= ${MAX_CV_SKILLS}`;
-  return db
-    .insert(cvSkill)
-    .select(
-      sql`select ${cvId}, value ->> 'skillId', value ->> 'years', value ->> 'level' from json_each(${rows})
+  return db.insert(cvSkill).select(
+    sql`select ${cvId}, value ->> 'skillId', value ->> 'years', value ->> 'level' from json_each(${rows})
         where exists (select 1 from ${cv} where ${cv.id} = ${cvId}) and (${isOnCv} or ${fits})`,
-    )
-    .onConflictDoUpdate({
-      target: [cvSkill.cvId, cvSkill.skillId],
-      set: { years: sql`excluded.years`, level: sql`excluded.level` },
-    });
+  );
 }

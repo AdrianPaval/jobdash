@@ -3,6 +3,7 @@
 import type {
   Cv,
   CvLimits,
+  CvSkill,
   MarketFit as Market,
   RoleOption,
   SavedCv,
@@ -10,6 +11,7 @@ import type {
   SkillOption,
 } from "@jobdash/core";
 import type { CvChanges, CvText } from "@jobdash/core/schemas";
+import { suggestYears, usesOf } from "@jobdash/core/years";
 import { ArrowDown, CircleAlert } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
@@ -18,10 +20,12 @@ import type { ActionResult } from "@/server/define-action";
 import { SelectField } from "@/ui/field";
 import {
   isWaiting,
+  keepTags,
   readEntries,
   readLinks,
   readUrl,
   SECTIONS,
+  thisMonth,
   toSaved,
   toSavedLinks,
   type Entries as AllEntries,
@@ -63,6 +67,9 @@ type Props = {
 };
 
 type Lists = AllEntries & { links: Link[] };
+/** The sections whose entries say which skills were used. */
+const TAGGED = ["experience", "projects"] as const;
+const idsOf = (skills: CvSkill[]) => new Set(skills.map(({ skillId }) => skillId));
 
 /** A CV: its page to write on, with its settings and skills beside it. It saves by itself. */
 export function CvEditor(props: Props) {
@@ -87,7 +94,7 @@ export function CvEditor(props: Props) {
   /** Until the text is touched. Later, a turned tablet must not take the focus out of it. */
   const [isNew, setIsNew] = useState(startWithSkills);
   const emailErrorId = useId();
-  const { load, expectNewRole, ...market } = useMarket({
+  const { load, expectNewRole, asked, ...market } = useMarket({
     ...{ id: cv.id, market: props.market, scope: props.scope, read: props.readMarket },
   });
   const { status, edit, hold, flush, saveNow } = useAutosave({
@@ -145,7 +152,43 @@ export function CvEditor(props: Props) {
     if (!isHere.current) void flush().then(() => window.location.assign(`/cvs/${cv.id}`));
   };
 
-  const onCv = useMemo(() => new Set(skills.map(({ skillId }) => skillId)), [skills]);
+  const onCv = useMemo(() => idsOf(skills), [skills]);
+  const latestSkills = useRef(skills);
+  const changeSkills = (next: CvSkill[]) => {
+    latestSkills.current = next;
+    setSkills(next);
+  };
+  const addSkill = (skillId: number) => {
+    const option = options.find(({ id }) => id === skillId);
+    if (!option || latestSkills.current.some((one) => one.skillId === skillId)) return;
+    const { label, isLanguage } = option;
+    const added = { skillId, years: null, level: null };
+    changeSkills([...latestSkills.current, { ...added, label, isLanguage, isRetired: false }]);
+    edit({ skills: new Map([[skillId, added]]) });
+  };
+  const changeSkill = (skill: CvSkill) => {
+    const { skillId, years, level } = skill;
+    changeSkills(latestSkills.current.map((one) => (one.skillId === skillId ? skill : one)));
+    edit({ skills: new Map([[skillId, { skillId, years, level }]]) });
+  };
+  /** Takes its tags along. */
+  const removeSkill = (skillId: number) => {
+    changeSkills(latestSkills.current.filter((one) => one.skillId !== skillId));
+    edit({ skills: new Map([[skillId, null]]) });
+    for (const section of TAGGED) {
+      const entries = keepTags(latest.current[section], idsOf(latestSkills.current));
+      if (entries !== latest.current[section])
+        change({ [section]: entries }, { [section]: toSaved(section, entries) });
+    }
+  };
+  const usageOf = (skillId: number) => ({
+    ...usesOf(lists, skillId),
+    suggested: suggestYears(
+      lists.experience.map(({ dates, skillIds }) => ({ ...dates, skillIds })),
+      skillId,
+      { today: thisMonth(), max: limits.years },
+    ),
+  });
   const changeSettings = (changes: Partial<Settings>) => {
     setSettings((now) => ({ ...now, ...changes }));
     const { language, targetRoleId, privacyConsent } = changes;
@@ -190,14 +233,14 @@ export function CvEditor(props: Props) {
       <CvSkills
         skills={skills}
         onCv={onCv}
-        market={market.market}
+        asked={asked}
+        usageOf={cv.content && usageOf}
         options={options}
         language={settings.language}
         limits={limits}
-        setSkills={setSkills}
-        onEdit={(changed) => {
-          edit({ skills: changed });
-        }}
+        onAdd={addSkill}
+        onChange={changeSkill}
+        onRemove={removeSkill}
         autoFocus={isNew}
       />
     </>
@@ -332,7 +375,11 @@ export function CvEditor(props: Props) {
                       section={section}
                       entries={lists[section]}
                       change={(update) => {
-                        const entries = update(latest.current[section]);
+                        // Undo may bring back a job with a skill that was removed since.
+                        const entries = keepTags(
+                          update(latest.current[section]),
+                          idsOf(latestSkills.current),
+                        );
                         change({ [section]: entries }, { [section]: toSaved(section, entries) });
                       }}
                       selected={selected}
@@ -340,6 +387,11 @@ export function CvEditor(props: Props) {
                       language={settings.language}
                       words={words[settings.language]}
                       limits={limits.entry}
+                      tags={{
+                        ...{ options, skills, onCv, asked, language: settings.language },
+                        isCvFull: skills.length >= limits.skills,
+                        onNewSkill: addSkill,
+                      }}
                       onTyping={setIsTyping}
                     />
                   ))}

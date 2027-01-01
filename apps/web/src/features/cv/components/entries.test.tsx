@@ -16,6 +16,7 @@ const LIMITS = {
   url: 500,
   highlight: 300,
   highlights: 8,
+  tags: 3,
   count: { experience: 4, projects: 4, education: 4, certifications: 4 },
 };
 const saved = (id: string, role: string, start: string, end: string | null) => ({
@@ -27,6 +28,7 @@ const saved = (id: string, role: string, start: string, end: string | null) => (
   end,
   description: null,
   highlights: [],
+  skillIds: [] as number[],
 });
 const JOBS = [
   saved("job-01", "Junior", "2017", "2019"),
@@ -57,6 +59,10 @@ function Harness({ first }: { first: Entry[] }) {
       language="en"
       words={en.cvs.letterWords}
       limits={LIMITS}
+      tags={{
+        ...{ options: [], skills: [], onCv: new Set(), isCvFull: false, asked: null },
+        ...{ language: "en", onNewSkill: () => undefined },
+      }}
       onTyping={() => undefined}
     />
   );
