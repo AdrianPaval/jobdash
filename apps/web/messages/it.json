@@ -429,7 +429,7 @@
     "page": "La pagina del CV",
     "letter": "Lettera",
     "compact": "Compatto",
-    "phoneNote": "Sul telefono puoi leggere il CV e modificarne impostazioni e competenze. Per modificare il testo usa un tablet o un computer.",
+    "phoneNote": "Sul telefono puoi leggere il CV, esportarlo e modificarne impostazioni e competenze. Per modificare il testo usa un tablet o un computer.",
     "toDetails": "Vai a impostazioni e competenze",
     "reading": "Il CV, da leggere",
     "readingEmpty": "In questo CV non c’è ancora scritto nulla.",
@@ -458,6 +458,26 @@
         "subtitle": "Aggiungi chi l’ha rilasciata.",
         "start": "Aggiungi la data."
       }
+    },
+    "export": {
+      "title": "Esporta il PDF",
+      "preview": "Le pagine del PDF",
+      "preparing": "Preparazione del PDF…",
+      "preparingHelp": "La prima volta carichiamo i caratteri. Poi è immediato.",
+      "exact": "Questo è il PDF esatto. La pagina dell’editor è un’approssimazione molto vicina.",
+      "fileName": "Nome del file",
+      "pages": "{count, plural, one {# pagina} other {# pagine}}",
+      "page": "Pagina {page} di {count}",
+      "download": "Scarica il PDF",
+      "downloaded": "Scaricato “{file}”.",
+      "close": "Chiudi",
+      "check": "{count, plural, one {Prima di inviarlo: # cosa da controllare} other {Prima di inviarlo: # cose da controllare}}",
+      "once": "Te lo chiediamo solo una volta per questo CV.",
+      "fix": "Correggi",
+      "anyway": "Esporta comunque",
+      "failed": "Non è stato possibile creare il PDF. Controlla la connessione e riprova.",
+      "retry": "Riprova",
+      "noPreview": "Il browser non riesce a mostrare il PDF qui, ma è pronto da scaricare."
     },
     "repair": {
       "tag": "Da riparare",

@@ -1,2 +1,4 @@
 * text=auto eol=lf
 *.png binary
+apps/web/vendor/** -diff linguist-vendored
+*.woff binary

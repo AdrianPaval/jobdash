@@ -297,7 +297,7 @@ Named by [Prototype the CV builder](../planning/issues/27-prototype-cv-builder.m
 - **`letter`** (default): Source Serif 4 name and headings, Source Sans 3 body. **`compact`**: Source Sans 3 throughout, a two-sided header, skills near the top in groups. Both print the same fields.
 - **`template_options`:** `techLine` prints "Tech: …" under each experience and project from its tags; `skillYears` prints "React · 4 y". Adding a template or an option is a new enum value or an optional key, so no `content_schema_version` bump.
 - **Printed skill order:** by demand in the target role's market (`remote_italy_ok` scope from `user_pref`), then years, then label; without a target role, years then label. The PDF reads demand through `core/insights` at render time, like the editor. Amended 2027-01-01 ([#26](https://github.com/AdrianPaval/jobdash/issues/26)): the page and the PDF use the market that the editor already has open, `scoring.marketFit`, in the scope of the user's toggles, so that the skill rows, the page and the PDF never differ. Options that can't be read count as the default ones.
-- **Export:** the proof sheet renders the exact PDF with `@react-pdf/renderer` in the browser; fonts are self-hosted TTFs registered on first use ("Preparing PDF…"), with Italian hyphenation for IT CVs (research 04 §8). Nothing is stored.
+- **Export:** the proof sheet renders the exact PDF with `@react-pdf/renderer` in the browser; fonts are self-hosted and registered on first use ("Preparing PDF…"), with Italian hyphenation for IT CVs (research 04 §8). Nothing is stored.
 - **File name:** the full name with accents stripped and non-alphanumerics as hyphens, else the CV name, then `-CV-<EN|IT>.pdf` (`Alex-Rossi-CV-IT.pdf`).
 
 ### `cv` row, as finished
@@ -378,7 +378,7 @@ Decided in [Decide how a CV gets into P1](../planning/issues/34-p1-cv.md) on 202
   - ~~the conditional `INSERT … SELECT … WHERE (SELECT COUNT(*)…) < ?`, followed by `cv_skill` inserts that select from it, in one batch~~ **Yes** (2026-12-26), see Verified below;
   - ~~`z.toJSONSchema(CvContent)` output with the transforms and refinements (fallback: a hand-kept JSON Schema checked by a test)~~ **Yes** (2026-12-30, [#16](https://github.com/AdrianPaval/jobdash/issues/16)): with `io: "input"` it works, and an exported CV is checked against it in a test. It leaves the refinements out, see GDPR export above;
   - ~~a per-module schema export plus an ESLint import rule that enforces table ownership cheaply (fallback: a code-review checklist item)~~ **Yes** (2026-12-26): one `@jobdash/db/schema/<module>` entry per owner, and `jobdash/import-boundaries` lets only that core module import it. A schema file without a named owner is refused. Drizzle's `db.query` is refused in `core`, because it reaches every table without an import. Raw SQL that names another module's table isn't caught, so that part is in the review checklist (CONTRIBUTING.md);
-  - from the CV builder prototype: `@react-pdf/renderer` lazy-loaded in the OpenNext client build (chunk size, first render of a two-page CV with both registered font families on a mid-range phone, the Italian hyphenation callback): [#26](https://github.com/AdrianPaval/jobdash/issues/26); ~~and `field-sizing: content` support with the auto-grow fallback~~ (2026-12-31, [#24](https://github.com/AdrianPaval/jobdash/issues/24)): not needed, see Verified below.
+  - from the CV builder prototype: ~~`@react-pdf/renderer` lazy-loaded in the OpenNext client build (chunk size, first render of a two-page CV with both registered font families on a mid-range phone, the Italian hyphenation callback)~~ (2027-01-01, [#26](https://github.com/AdrianPaval/jobdash/issues/26)): works, with its layout engine converted, see Verified below; ~~and `field-sizing: content` support with the auto-grow fallback~~ (2026-12-31, [#24](https://github.com/AdrianPaval/jobdash/issues/24)): not needed, see Verified below.
 
 ## Verified (2026-12-26)
 
@@ -408,3 +408,17 @@ Decided in [Decide how a CV gets into P1](../planning/issues/34-p1-cv.md) on 202
   - Two tabs: a job sent with the tag of a skill that the other tab removed puts the skill back, because the last one wins.
   - `suggestYears` and the count of roles and projects are in `@jobdash/core/years`, so the editor works them out while the dates are typed.
 - **Printed skills** are ordered by years, then label, until demand exists ([#20](https://github.com/AdrianPaval/jobdash/issues/20)).
+
+## Verified (2027-01-01): the PDF
+
+[#26](https://github.com/AdrianPaval/jobdash/issues/26). Tried in a small app under our own Content Security Policy, then built.
+
+- **The layout engine had to be converted.** `@react-pdf/renderer` lays pages out with Yoga, which comes as WebAssembly, and our `script-src` ([0015](0015-static-security-headers.md)) blocks that. Allowing it takes `'wasm-unsafe-eval'` on every page, so Yoga is converted to plain JavaScript instead: `apps/web/vendor/yoga`, written by `scripts/convert-yoga.ts` with Binaryen's `wasm2js`. `next.config.ts` puts it in the place of `yoga-layout/load`. A test fails when an update of the library brings another Yoga; then the script runs again. The policy has no new source.
+- **Size:** the first export downloads about 1.5 MB, compressed: 440 kB for the library with the two templates, 540 kB for pdf.js, which draws the preview, and 490 kB of fonts. It is asked for when the sheet opens and never before: a journey checks that Search asks for none of it, and the Worker's bundle has none of it.
+- **Time,** for two pages: 0.6–1 second the first time on a computer and 0.3 seconds after that. On a simulated mid-range phone 5 seconds, then 1.2–1.6. On a slow one 14, then about 3.
+- **The preview is drawn by pdf.js** on canvases, from the same file that is downloaded. A frame with the PDF would need a new source in the policy, and phones don't show one. Its build for older browsers is used. Where it still fails, the sheet says so and the download works.
+- **Fonts:** Adobe's own WOFF files of Source Sans 3 (400 and 700) and Source Serif 4 (700), unchanged, in `features/cv/pdf/fonts` with their licence. They cover Latin, Greek and Cyrillic. A character that they lack, such as an emoji or Chinese, doesn't print.
+- **No joined letters.** A joined "fi" is one sign in the file, and one of the readers tried took "Profilo" for "Proflo". Programs that read CVs may do the same, so ligatures are off.
+- **Hyphens:** an Italian CV's words are cut between syllables by `@react-pdf/hyphenate`. Titles, addresses and names such as "TypeScript" stay whole. English words are never cut, unless one is longer than a line may be.
+- **Page breaks:** a section's heading stays with its first entry's title, and a title with four lines under it. A highlight is never split.
+- **One source for the words:** `printCv` in `features/cv` makes what a CV prints, for both templates and for the page to read on a phone.

@@ -22,6 +22,8 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   agentRules: false, // the root CLAUDE.md is the only agent file (ADR 0022)
   transpilePackages: ["@jobdash/core", "@jobdash/db"],
+  // The CV's PDF: its layout engine is WebAssembly, which the policy above blocks (ADR 0026).
+  turbopack: { resolveAlias: { "yoga-layout/load": "./vendor/yoga/load.js" } },
   headers: () =>
     Promise.resolve([
       {

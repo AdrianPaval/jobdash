@@ -22,6 +22,7 @@ export default defineConfig(
     "coverage/",
     ".claude/",
     "feed-dumps/",
+    "apps/web/vendor/",
   ]),
   js.configs.recommended,
   tseslint.configs.strict,

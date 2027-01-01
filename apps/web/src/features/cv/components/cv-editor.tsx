@@ -12,11 +12,21 @@ import type {
 } from "@jobdash/core";
 import type { CvChanges, CvText } from "@jobdash/core/schemas";
 import { suggestYears, usesOf } from "@jobdash/core/years";
-import { ArrowDown, CircleAlert } from "lucide-react";
+import { ArrowDown, CircleAlert, FileDown } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
 import { flushSync } from "react-dom";
 import type { ActionResult } from "@/server/define-action";
+import { Button } from "@/ui/button";
 import { SelectField } from "@/ui/field";
 import {
   isWaiting,
@@ -32,6 +42,7 @@ import {
   type Link,
 } from "../entries";
 import { findChecks, type Check } from "../checks";
+import { printCv } from "../print-cv";
 import { printSkills, printTags } from "../print-skills";
 import { useMarket, type ReadMarket } from "../use-market";
 import { CV_DETAILS, CvDetails, CvDetailsSheet } from "./cv-details";
@@ -42,6 +53,7 @@ import { FieldReport, type FocusedField } from "./field-report";
 import { PaperPage, type PrintWords, type PageText, type TextField } from "./paper-page";
 import { Links } from "./links";
 import { MarketFit } from "./market-fit";
+import { ProofSheet } from "./proof-sheet";
 import { ReadingPage } from "./reading-page";
 import { RoleOptions } from "./role-options";
 import { SaveStatus } from "./save-status";
@@ -94,6 +106,9 @@ export function CvEditor(props: Props) {
   const [isSheetOpen, setIsSheetOpen] = useState(startWithSkills);
   /** Until the text is touched. Later, a turned tablet must not take the focus out of it. */
   const [isNew, setIsNew] = useState(startWithSkills);
+  const [isExporting, setIsExporting] = useState(false);
+  /** The one that was pressed: a phone has its own, in another place. */
+  const exportButton = useRef<HTMLButtonElement>(null);
   const emailErrorId = useId();
   const { load, expectNewRole, asked, ...market } = useMarket({
     ...{ id: cv.id, market: props.market, scope: props.scope, read: props.readMarket },
@@ -256,7 +271,9 @@ export function CvEditor(props: Props) {
   /** Goes to the one after the last it went to, and round again. */
   const showNextCheck = () => {
     const last = checks.findIndex(({ fieldId }) => fieldId === lastChecked.current);
-    const next = checks[(last + 1) % checks.length];
+    showCheck(checks[(last + 1) % checks.length]);
+  };
+  const showCheck = (next: Check | undefined) => {
     if (!next) return;
     lastChecked.current = next.fieldId;
     // A date is in its entry's tray, which has to open first.
@@ -278,6 +295,14 @@ export function CvEditor(props: Props) {
   const tagsOf = templateOptions.techLine
     ? (tags: number[]) => printTags(tags, skills, language)
     : null;
+  const onPaper = printCv({
+    ...{ text, lists, tagsOf, language, skills: printed, words: words[language] },
+    hasPrivacyLine: settings.privacyConsent === true,
+  });
+  const exportPdf = ({ currentTarget }: MouseEvent<HTMLButtonElement>) => {
+    exportButton.current = currentTarget;
+    setIsExporting(true);
+  };
   const { label, length, max } = focused ?? { label: "", length: 0, max: Infinity };
   const counter = length >= max * 0.8 && t("counter", { count: length, max });
 
@@ -294,8 +319,9 @@ export function CvEditor(props: Props) {
     >
       <div className="min-w-0">
         {props.children}
-        {/* High enough for two lines, so that the page under it stays where it is. */}
-        <div className="top-0 z-10 flex max-w-[780px] flex-wrap items-center gap-x-4 bg-ground py-1.5 md:sticky md:min-h-14">
+        {/* What the status says has a line of its own. So the bar and the page under it stay where
+            they are, and a button is still under the pointer once the field before it lost the focus. */}
+        <div className="top-0 z-10 flex max-w-[780px] flex-wrap items-center gap-x-4 bg-ground py-0.5 md:sticky">
           <SaveStatus status={status} />
           {checks.length > 0 && (
             <button
@@ -307,8 +333,8 @@ export function CvEditor(props: Props) {
               {t("check.count", { count: checks.length })}
             </button>
           )}
-          <div className="min-w-0 flex-1 text-meta">
-            {/* What is missing names the field already, and the bar holds two lines. */}
+          <div className="order-last min-w-0 basis-full text-meta md:min-h-5">
+            {/* What is missing names the field already. */}
             {focused && !check && (
               <p className="handheld:hidden">
                 {label}
@@ -329,31 +355,52 @@ export function CvEditor(props: Props) {
               {!isTyping && hasWaiting(lists) && t("entry.waiting")}
             </p>
           </div>
-          <CvDetailsSheet isOpen={isSheetOpen} onOpenChange={setIsSheetOpen}>
-            {details}
-          </CvDetailsSheet>
+          <div className="ml-auto flex gap-2">
+            <CvDetailsSheet isOpen={isSheetOpen} onOpenChange={setIsSheetOpen}>
+              {details}
+            </CvDetailsSheet>
+            {cv.content && (
+              <Button size="small" className="handheld:hidden" onClick={exportPdf}>
+                <FileDown aria-hidden size={16} />
+                {t("export.title")}
+              </Button>
+            )}
+          </div>
         </div>
         {cv.content ? (
           <>
             <div className="hidden handheld:block">
               <p className="text-meta text-mute">{t("phoneNote")}</p>
+              <Button variant="ink" className="mt-2 min-h-10 w-full" onClick={exportPdf}>
+                <FileDown aria-hidden size={16} />
+                {t("export.title")}
+              </Button>
               <a
                 href={`#${CV_DETAILS}`}
-                className="mb-1.5 inline-flex min-h-10 items-center gap-1.5 font-semibold underline underline-offset-2"
+                className="my-1 inline-flex min-h-10 items-center gap-1.5 font-semibold underline underline-offset-2"
               >
                 <ArrowDown aria-hidden size={16} />
                 {t("toDetails")}
               </a>
-              <ReadingPage
-                text={text}
-                lists={lists}
-                printed={printed}
-                tagsOf={tagsOf}
-                language={language}
-                words={words[language]}
-                hasPrivacyLine={settings.privacyConsent === true}
-              />
+              <ReadingPage cv={onPaper} language={language} words={words[language]} />
             </div>
+            <ProofSheet
+              id={cv.id}
+              name={settings.name}
+              cv={onPaper}
+              template={template}
+              language={language}
+              words={words[language]}
+              checks={checks.map(describe)}
+              isOpen={isExporting}
+              onClose={() => {
+                setIsExporting(false);
+              }}
+              onClosed={(isFixing) => {
+                if (isFixing) showCheck(checks[0]);
+                else exportButton.current?.focus();
+              }}
+            />
             <div className="handheld:hidden">
               <FieldReport value={onFocus}>
                 <PaperPage
