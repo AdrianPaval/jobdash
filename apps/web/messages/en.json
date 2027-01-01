@@ -398,6 +398,9 @@
     "deleted": "Deleted “{name}”.",
     "deletedNewActive": "Deleted “{name}”. “{active}” is now your active CV.",
     "settings": "CV settings",
+    "template": "Template",
+    "techLine": "“Tech:” line under each job and project",
+    "skillYears": "Years next to skills, such as “React · 4 y”",
     "idle": "Changes save by themselves.",
     "saving": "Saving…",
     "saved": "Saved {time}",
@@ -524,11 +527,23 @@
       "city": "City",
       "summary": "Profile"
     },
-    "letterWords": {
+    "printWords": {
       "summary": "Profile",
       "skills": "Skills",
       "languages": "Languages",
       "native": "native",
+      "tech": "Tech",
+      "underYear": "under 1 y",
+      "oneYear": "1 y",
+      "manyYears": "{years} y",
+      "groups": {
+        "languages": "Programming languages",
+        "frameworks": "Frameworks and libraries",
+        "tools": "Tools",
+        "practices": "Practices",
+        "cloud": "Cloud and data",
+        "other": "Other"
+      },
       "experience": "Experience",
       "present": "present",
       "projects": "Projects",
@@ -573,7 +588,7 @@
       "urlHelp": "Such as example.com/boats.",
       "urlWrong": "This isn’t a web address yet. Write it like example.com/boats.",
       "waiting": "A date or a web address isn’t right yet, so it isn’t saved.",
-      "notPrintedTags": "This box isn’t printed. What you fill in here shows on the page above, except for the skills."
+      "notPrintedTags": "This box isn’t printed. What you fill in here shows on the page above, except for the skills: their “Tech:” line is off in CV settings."
     },
     "section": {
       "experience": {

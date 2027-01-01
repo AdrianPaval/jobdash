@@ -1,5 +1,5 @@
 import { cv, cvSkill, type CV_TEMPLATES } from "@jobdash/db/schema/cv";
-import { role, skill } from "@jobdash/db/schema/skills";
+import { role, skill, type SKILL_CATEGORIES } from "@jobdash/db/schema/skills";
 import { and, asc, desc, eq, exists, ne, sql } from "drizzle-orm";
 import { can, type Actor } from "../access/index";
 import { activateCv, activateIfNone, activeCvIdOf, handOverActiveCv } from "../account/active-cv";
@@ -19,6 +19,11 @@ import {
 import { CV_CAPS } from "./limits";
 import { ownCv, roleLabel } from "./own-cv";
 import type { CvSkillInput, NewCv } from "./schemas";
+import {
+  DEFAULT_TEMPLATE_OPTIONS,
+  readTemplateOptions,
+  type CvTemplateOptions,
+} from "./template-options";
 import { updateCv } from "./update";
 import { newCvRow } from "./whole-cv";
 
@@ -33,6 +38,8 @@ export type CvSummary = {
 };
 export type CvSkill = CvSkillInput & {
   label: Label;
+  /** The Compact template groups them by it. */
+  category: (typeof SKILL_CATEGORIES)[number];
   isLanguage: boolean;
   /** Out of the list since it was picked. It stays until the user removes it. */
   isRetired: boolean;
@@ -41,6 +48,7 @@ export type Cv = Omit<CvSummary, "skillCount"> & {
   targetRoleId: number | null;
   skills: CvSkill[];
   template: (typeof CV_TEMPLATES)[number];
+  templateOptions: CvTemplateOptions;
   /** What is written on its page. Null when what is stored can't be read. */
   content: CvContent | null;
   /** Only there when it can't be read: all of it exactly as it is stored, and the first thing wrong. */
@@ -92,6 +100,7 @@ export const createCv = (deps: Deps, actor: Actor) => {
             role: { en: role.labelEn, it: italianLabel(role) },
             updatedAt: cv.updatedAt,
             template: cv.template,
+            storedOptions: cv.templateOptions,
             stored: cv.content,
             version: cv.contentSchemaVersion,
           })
@@ -102,6 +111,7 @@ export const createCv = (deps: Deps, actor: Actor) => {
           .select({
             skillId: skill.id,
             label: { en: skill.labelEn, it: italianLabel(skill) },
+            category: skill.category,
             isLanguage: sql<number>`${skill.category} = 'spoken_language'`.mapWith(Boolean),
             isRetired: sql<number>`${skill.retiredAt} is not null`.mapWith(Boolean),
             years: cvSkill.years,
@@ -114,9 +124,14 @@ export const createCv = (deps: Deps, actor: Actor) => {
           .orderBy(asc(skill.id)),
       ]);
       if (!found) return fail("not_found");
-      const { stored, version, ...rest } = found;
+      const { stored, version, storedOptions, ...rest } = found;
       const parsed = parseCvContent(stored, version);
-      const cvOf = { ...rest, role: labelOrNone(rest.role), skills };
+      const cvOf = {
+        ...rest,
+        role: labelOrNone(rest.role),
+        skills,
+        templateOptions: readTemplateOptions(storedOptions) ?? DEFAULT_TEMPLATE_OPTIONS,
+      };
       if (parsed.ok) {
         const onCv = new Set(skills.map(({ skillId }) => skillId));
         return ok({ ...cvOf, content: keepTags(parsed.content, onCv) });

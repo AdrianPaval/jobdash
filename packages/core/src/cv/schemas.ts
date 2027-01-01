@@ -1,7 +1,13 @@
-import { CV_LANGUAGES, LANGUAGE_LEVELS, MAX_SKILL_YEARS } from "@jobdash/db/schema/cv";
+import {
+  CV_LANGUAGES,
+  CV_TEMPLATES,
+  LANGUAGE_LEVELS,
+  MAX_SKILL_YEARS,
+} from "@jobdash/db/schema/cv";
 import { z } from "zod";
 import { CvContent, CvLists } from "./content";
 import { MAX_CV_NAME, MAX_CV_SKILLS } from "./limits";
+import { CvTemplateOptions } from "./template-options";
 
 const name = z.string().trim().max(MAX_CV_NAME);
 const language = z.enum(CV_LANGUAGES);
@@ -45,6 +51,8 @@ export const cvChangesSchema = cvIdSchema.extend({
   name: name.min(1).optional(),
   language: language.optional(),
   targetRoleId: targetRoleId.optional(),
+  template: z.enum(CV_TEMPLATES).optional(),
+  templateOptions: CvTemplateOptions.optional(),
   text: cvTextSchema.optional(),
   setSkills: z.array(cvSkillSchema).max(MAX_CV_SKILLS).optional(),
   removeSkills: z.array(skillId).max(MAX_CV_SKILLS).optional(),

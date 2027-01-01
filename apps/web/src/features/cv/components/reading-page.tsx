@@ -1,16 +1,17 @@
-import type { CvSkill } from "@jobdash/core";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { printDates, SECTIONS, shortUrl, type Entries, type Entry, type Link } from "../entries";
-import { printSkills } from "../print-skills";
-import type { LetterWords, PageText } from "./letter-page";
+import type { printSkills } from "../print-skills";
+import type { PrintWords, PageText } from "./paper-page";
 
 type Props = {
   text: PageText;
   lists: Entries & { links: Link[] };
-  skills: CvSkill[];
+  printed: ReturnType<typeof printSkills>;
+  /** The names of an entry's skills, as they print. Null when they don't. */
+  tagsOf: ((tags: number[]) => string) | null;
   language: "en" | "it";
-  words: LetterWords;
+  words: PrintWords;
   hasPrivacyLine: boolean;
 };
 
@@ -20,21 +21,23 @@ const WRAP = "[overflow-wrap:anywhere] whitespace-pre-wrap";
  * What the CV says, to read on a phone. In the Letter template's words and order, but as wide as the
  * screen and in the size of any other text, not as the sheet that prints.
  */
-export function ReadingPage({ text, lists, skills, language, words, hasPrivacyLine }: Props) {
+export function ReadingPage(props: Props) {
+  const { text, lists, printed, tagsOf, language, words, hasPrivacyLine } = props;
   const t = useTranslations("cvs");
   const { fullName, headline, summary } = text;
   const contacts = [text.email, text.phone, text.city].map((one) => one.trim()).filter(Boolean);
   const links = lists.links.flatMap(({ id, label, url }) =>
     url === null ? [] : [{ id, url, name: label.trim() || shortUrl(url) }],
   );
-  const printed = printSkills(skills, language, words.native);
   const sections = SECTIONS.map((section) => ({
     section,
     entries: lists[section].map((entry) => read(entry)).filter(({ isEmpty }) => !isEmpty),
   })).filter(({ entries }) => entries.length > 0);
   const isEmpty =
     ![fullName, headline, summary].some((one) => one.trim()) &&
-    contacts.length + links.length + sections.length + skills.length === 0;
+    !printed.skills &&
+    !printed.languages &&
+    contacts.length + links.length + sections.length === 0;
 
   return (
     <div
@@ -69,7 +72,8 @@ export function ReadingPage({ text, lists, skills, language, words, hasPrivacyLi
       )}
       {sections.map(({ section, entries }) => (
         <Part key={section} title={words[section]}>
-          {entries.map(({ id, title, subtitle, dates, location, url, text, highlights }) => {
+          {entries.map(({ id, title, subtitle, dates, location, url, text, highlights, tags }) => {
+            const tech = tagsOf?.(tags);
             const line = [printDates(section, dates, language, words.present), location];
             return (
               <div key={id} className="mt-3 first:mt-0">
@@ -96,19 +100,24 @@ export function ReadingPage({ text, lists, skills, language, words, hasPrivacyLi
                     ))}
                   </ul>
                 )}
+                {tech && (
+                  <p className={`mt-1 text-[14px] text-mute ${WRAP}`}>
+                    {words.tech}: {tech}
+                  </p>
+                )}
               </div>
             );
           })}
         </Part>
       ))}
-      {printed.skills.length > 0 && (
+      {printed.skills && (
         <Part title={words.skills}>
-          <p className={WRAP}>{printed.skills.join(" · ")}</p>
+          <p className={WRAP}>{printed.skills}</p>
         </Part>
       )}
-      {printed.languages.length > 0 && (
+      {printed.languages && (
         <Part title={words.languages}>
-          <p className={WRAP}>{printed.languages.join(" · ")}</p>
+          <p className={WRAP}>{printed.languages}</p>
         </Part>
       )}
       {hasPrivacyLine && <p className="mt-6 text-[14px] text-mute">{words.privacy}</p>}
@@ -125,11 +134,11 @@ function read(entry: Entry) {
     entry.text,
   ].map((one) => one.trim());
   const highlights = entry.highlights.filter((one) => one.text.trim() !== "");
-  const { id, dates, url } = entry;
+  const { id, dates, url, skillIds: tags } = entry;
   const isEmpty =
     !(title || subtitle || location || text || url || dates.start || dates.end) &&
     highlights.length === 0;
-  return { id, title, subtitle, location, text, highlights, dates, url, isEmpty };
+  return { id, title, subtitle, location, text, highlights, dates, url, tags, isEmpty };
 }
 
 function Part({ title, children }: { title: string; children: ReactNode }) {

@@ -6,7 +6,7 @@ import { z } from "zod";
 import { activeCvIdOf } from "../account/active-cv";
 import { italianLabel } from "../labels";
 import { CvContent, keepTags, parseCvContent } from "./content";
-import { CvTemplateOptions } from "./template-options";
+import { readTemplateOptions } from "./template-options";
 
 type Json = null | string | number | boolean | Json[] | { [key: string]: Json };
 
@@ -29,15 +29,6 @@ function withoutIds(value: Json, slugOf: Map<number, string>): Json {
       return [["skills", skills]];
     }),
   );
-}
-
-/** As they are stored when they can't be read: one bad CV must not stop the export. */
-function readTemplateOptions(stored: string) {
-  try {
-    return CvTemplateOptions.parse(JSON.parse(stored));
-  } catch {
-    return stored;
-  }
 }
 
 type JsonSchema = {
@@ -117,7 +108,8 @@ export async function exportCvs(db: Db, userId: string) {
       targetRole: target?.slug ? target : null,
       skills: own.map(({ slug, label, years, level }) => ({ slug, label, years, level })),
       template: row.template,
-      templateOptions: readTemplateOptions(row.templateOptions),
+      // As they are stored when they can't be read: one bad CV must not stop the export.
+      templateOptions: readTemplateOptions(row.templateOptions) ?? row.templateOptions,
       clonedFrom: nameOf.get(row.clonedFromCvId ?? "") ?? null,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,

@@ -33,8 +33,10 @@ export type SavedCv = {
 export async function updateCv(
   { db, clock }: Deps,
   userId: string,
-  { id, name, language, targetRoleId, text, setSkills = [], removeSkills = [] }: CvChanges,
+  changes: CvChanges,
 ): Promise<Result<SavedCv, "not_found" | "invalid_input" | "skill_cap_reached" | "cv_too_big">> {
+  const { id, name, language, targetRoleId, text, setSkills = [], removeSkills = [] } = changes;
+  const { template, templateOptions } = changes;
   const skills = [...new Map(setSkills.map((one) => [one.skillId, one])).values()];
   const removed = new Set(removeSkills);
   // Tagging an entry with a skill that the CV lacks adds it. Removing a skill takes its tags along.
@@ -80,6 +82,8 @@ export async function updateCv(
         .set({
           ...(name !== undefined && { name }),
           ...(changesSettings && settings),
+          ...(template !== undefined && { template }),
+          ...(templateOptions && { templateOptions: JSON.stringify(templateOptions) }),
           ...(content && { content, contentSchemaVersion: CV_CONTENT_VERSION }),
           updatedAt: new Date(clock.now()),
         })

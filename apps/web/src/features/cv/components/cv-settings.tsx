@@ -7,7 +7,7 @@ import { Field, SelectField } from "@/ui/field";
 import { SECTION_HEADING } from "@/ui/section-heading";
 import { RoleOptions } from "./role-options";
 
-export type Settings = {
+export type Settings = Pick<Cv, "template" | "templateOptions"> & {
   name: string;
   language: "en" | "it";
   targetRoleId: number | null;
@@ -25,11 +25,11 @@ type Props = {
   onName: (name: string) => void;
 };
 
-/** A CV's name, language, target role and consent line, folded behind a line that sums them up. */
+/** A CV's name, language, target role, template and consent line, folded behind a line that sums them up. */
 export function CvSettings({ cv, settings, roles, limits, onChange, onName }: Props) {
   const t = useTranslations("cvs");
   const locale = useLocale() === "it" ? "it" : "en";
-  const { name, language, targetRoleId, privacyConsent } = settings;
+  const { name, language, targetRoleId, template, templateOptions, privacyConsent } = settings;
   const privacyHelpId = useId();
   const nameBefore = useRef(cv.name);
   const chosen =
@@ -42,7 +42,7 @@ export function CvSettings({ cv, settings, roles, limits, onChange, onName }: Pr
         <span className="min-w-0">
           <span className={`${SECTION_HEADING} block`}>{t("settings")}</span>
           <span className="block text-meta [overflow-wrap:anywhere] text-mute">
-            {[chosen?.[locale] ?? t("noRole"), language.toUpperCase(), t(cv.template)].join(" · ")}
+            {[chosen?.[locale] ?? t("noRole"), language.toUpperCase(), t(template)].join(" · ")}
           </span>
         </span>
       </summary>
@@ -85,19 +85,43 @@ export function CvSettings({ cv, settings, roles, limits, onChange, onName }: Pr
           <RoleOptions roles={roles} current={cv} />
         </SelectField>
         {privacyConsent !== null && (
-          <div>
-            <Checkbox
-              label={t("privacy")}
-              aria-describedby={privacyHelpId}
-              checked={privacyConsent}
+          <>
+            <SelectField
+              label={t("template")}
+              value={template}
               onChange={({ target }) => {
-                onChange({ privacyConsent: target.checked });
+                onChange({ template: target.value === "compact" ? "compact" : "letter" });
               }}
-            />
-            <p id={privacyHelpId} className="mt-1 text-meta text-mute">
-              {t("privacyHelp")}
-            </p>
-          </div>
+            >
+              <option value="letter">{t("letter")}</option>
+              <option value="compact">{t("compact")}</option>
+            </SelectField>
+            <div className="grid gap-2">
+              {(["techLine", "skillYears"] as const).map((option) => (
+                <Checkbox
+                  key={option}
+                  label={t(option)}
+                  checked={templateOptions[option]}
+                  onChange={({ target }) => {
+                    onChange({ templateOptions: { ...templateOptions, [option]: target.checked } });
+                  }}
+                />
+              ))}
+              <div>
+                <Checkbox
+                  label={t("privacy")}
+                  aria-describedby={privacyHelpId}
+                  checked={privacyConsent}
+                  onChange={({ target }) => {
+                    onChange({ privacyConsent: target.checked });
+                  }}
+                />
+                <p id={privacyHelpId} className="mt-1 text-meta text-mute">
+                  {t("privacyHelp")}
+                </p>
+              </div>
+            </div>
+          </>
         )}
       </div>
     </details>

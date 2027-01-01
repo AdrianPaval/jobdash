@@ -398,6 +398,9 @@
     "deleted": "“{name}” eliminato.",
     "deletedNewActive": "“{name}” eliminato. Ora il CV attivo è “{active}”.",
     "settings": "Impostazioni del CV",
+    "template": "Modello",
+    "techLine": "Riga “Tecnologie:” sotto ogni esperienza e progetto",
+    "skillYears": "Anni accanto alle competenze, ad esempio “React · 4 anni”",
     "idle": "Le modifiche si salvano da sole.",
     "saving": "Salvataggio…",
     "saved": "Salvato alle {time}",
@@ -524,11 +527,23 @@
       "city": "Città",
       "summary": "Profilo"
     },
-    "letterWords": {
+    "printWords": {
       "summary": "Profilo",
       "skills": "Competenze",
       "languages": "Lingue",
       "native": "madrelingua",
+      "tech": "Tecnologie",
+      "underYear": "meno di 1 anno",
+      "oneYear": "1 anno",
+      "manyYears": "{years} anni",
+      "groups": {
+        "languages": "Linguaggi",
+        "frameworks": "Framework e librerie",
+        "tools": "Strumenti",
+        "practices": "Metodi",
+        "cloud": "Cloud e dati",
+        "other": "Altro"
+      },
       "experience": "Esperienza professionale",
       "present": "in corso",
       "projects": "Progetti",
@@ -573,7 +588,7 @@
       "urlHelp": "Ad esempio example.com/barche.",
       "urlWrong": "Non è ancora un indirizzo web. Scrivilo come example.com/barche.",
       "waiting": "Una data o un indirizzo web non è ancora corretto, quindi non è salvato.",
-      "notPrintedTags": "Questo riquadro non viene stampato. Ciò che inserisci qui compare nella pagina qui sopra, tranne le competenze."
+      "notPrintedTags": "Questo riquadro non viene stampato. Ciò che inserisci qui compare nella pagina qui sopra, tranne le competenze: la riga “Tecnologie:” è disattivata nelle impostazioni del CV."
     },
     "section": {
       "experience": {
