@@ -105,7 +105,7 @@ test("what jobs pay shows for both markets, whatever the toggles say and however
   const { salary, chart, table } = messages.insights;
   await signInAs("user");
   const panel = page.getByRole("region", { name: salary.title }).first();
-  const rowOf = (market: string) => panel.getByRole("row").filter({ hasText: market });
+  const median = panel.getByRole("row", { name: salary.p50 }).getByRole("cell");
   await page.goto("/insights?role=0&scope=remote-italy");
   await expect(panel.getByRole("listitem")).toHaveCount(2);
   await expect(panel.locator("rect[data-mark=range]").filter({ visible: true })).toHaveCount(2);
@@ -113,14 +113,13 @@ test("what jobs pay shows for both markets, whatever the toggles say and however
   await expectNothingCutOff(page);
 
   await panel.getByRole("radio", { name: table }).click();
-  const inItaly = await rowOf(salary.markets.italy_based).textContent();
-  expect(inItaly).toMatch(/\dk/);
-  await expect(rowOf(salary.markets.remote_italy)).toContainText("k");
+  await expect(median).toHaveText([/\dk/, /\dk/]);
+  const medians = await median.allTextContents();
   await expectAccessible(page);
   await expectNothingCutOff(page);
   await page.goto("/insights?role=0&scope=global");
   await panel.getByRole("radio", { name: table }).click();
-  await expect(rowOf(salary.markets.italy_based)).toHaveText(inItaly ?? "");
+  await expect(median).toHaveText(medians);
   await panel.getByRole("radio", { name: chart }).click();
   await expect(panel.getByRole("row")).toHaveCount(0);
 

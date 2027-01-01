@@ -41,16 +41,12 @@ test("a market with enough salaries has a range, and the other only says how man
   await screen.getByRole("radio", { name: "Table" }).click();
   const cells = screen.getByRole("row").elements();
   expect(cells.map((row) => [...row.children].map((cell) => cell.textContent))).toEqual([
-    [
-      "Market",
-      "25th percentile",
-      "Median",
-      "75th percentile",
-      "Salaries stated",
-      "Jobs stating a salary",
-    ],
-    ["Based in Italy", "€31k", "€38k", "€48k", "41", "36%"],
-    ["Remote, open to Italy", "n = 12, too few to show", "12", "n = 21, too few to show"],
+    ["Market", "Based in Italy", "Remote, open to Italy"],
+    ["25th percentile", "€31k", "n = 12, too few to show"],
+    ["Median", "€38k"],
+    ["75th percentile", "€48k"],
+    ["Salaries stated", "41", "12"],
+    ["Jobs stating a salary", "36%", "n = 21, too few to show"],
   ]);
   expect((await axe.run(screen.container)).violations).toEqual([]);
 });

@@ -102,58 +102,76 @@ function Rows({ salaries, most }: { salaries: MarketSalary[]; most: number }) {
   );
 }
 
+/** The markets side by side, so that it fits the narrowest phone. */
 function Table({ title, salaries }: { title: string; salaries: MarketSalary[] }) {
   const t = useTranslations("insights.salary");
   const all = useTranslations("insights");
   const euros = useEuros();
   const head =
     "border-b border-line px-2.5 py-1.5 text-left align-bottom text-label font-semibold text-mute";
-  const cell = "border-b border-line-soft px-2.5 py-1.5 group-last:border-b-0";
+  const cell = "border-b border-line-soft px-2.5 py-1.5 align-top group-last:border-b-0";
+  const rowHead = `${cell} text-left font-normal`;
   return (
-    <div
-      role="region"
-      aria-label={`${title}: ${all("table")}`}
-      tabIndex={0}
-      className="overflow-x-auto rounded-chip border border-line"
-    >
-      <table className="w-full">
+    <div className="max-w-[640px] rounded-chip border border-line">
+      <table className="w-full table-fixed">
         <caption className="sr-only">{title}</caption>
         <thead>
           <tr>
-            {(["market", "p25", "p50", "p75", "quoted", "disclosedHead"] as const).map((name) => (
-              <th key={name} scope="col" className={head}>
-                {t(name)}
+            <th scope="col" className={head}>
+              {t("market")}
+            </th>
+            {salaries.map(({ market }) => (
+              <th key={market} scope="col" className={head}>
+                {t(`markets.${market}`)}
               </th>
             ))}
           </tr>
         </thead>
         <tbody>
-          {salaries.map(({ market, range, disclosed }) => (
-            <tr key={market} className="group">
-              <th scope="row" className={`${cell} text-left font-normal`}>
-                {t(`markets.${market}`)}
+          {(["p25", "p50", "p75"] as const).map((point, index) => (
+            <tr key={point} className="group">
+              <th scope="row" className={rowHead}>
+                {t(point)}
               </th>
-              {range.status === "ok" ? (
-                <>
-                  <td className={cell}>{euros(range.p25)}</td>
-                  <td className={`${cell} font-semibold`}>{euros(range.p50)}</td>
-                  <td className={cell}>{euros(range.p75)}</td>
-                </>
-              ) : (
-                <td colSpan={3} className={`${cell} text-mute`}>
-                  {all("tooFew", { n: range.n })}
-                </td>
+              {salaries.map(({ market, range }) =>
+                range.status === "ok" ? (
+                  <td key={market} className={`${cell} ${point === "p50" ? "font-semibold" : ""}`}>
+                    {euros(range[point])}
+                  </td>
+                ) : (
+                  index === 0 && (
+                    <td key={market} rowSpan={3} className={`${cell} text-mute`}>
+                      {all("tooFew", { n: range.n })}
+                    </td>
+                  )
+                ),
               )}
-              <td className={cell}>{all("number", { value: range.n })}</td>
-              <td className={cell}>
+            </tr>
+          ))}
+          <tr className="group">
+            <th scope="row" className={rowHead}>
+              {t("quoted")}
+            </th>
+            {salaries.map(({ market, range }) => (
+              <td key={market} className={cell}>
+                {all("number", { value: range.n })}
+              </td>
+            ))}
+          </tr>
+          <tr className="group">
+            <th scope="row" className={rowHead}>
+              {t("disclosedHead")}
+            </th>
+            {salaries.map(({ market, disclosed }) => (
+              <td key={market} className={cell}>
                 {disclosed.status === "ok" ? (
                   all("percent", { share: disclosed.value })
                 ) : (
                   <span className="text-mute">{all("tooFew", { n: disclosed.n })}</span>
                 )}
               </td>
-            </tr>
-          ))}
+            ))}
+          </tr>
         </tbody>
       </table>
     </div>
