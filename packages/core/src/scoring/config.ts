@@ -27,6 +27,9 @@ export const MIN_SAMPLE = {
   requiredShare: 10,
 } as const;
 
+/** Market fit counts only this many skills of a role, those with the most demand (ADR 0020). */
+export const FIT_SKILLS = 30;
+
 export const IMPORTANCE_WEIGHT: Record<Importance, number> = {
   required: 2,
   preferred: 1,

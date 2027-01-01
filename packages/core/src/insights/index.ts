@@ -1,3 +1,4 @@
+import type { Db } from "@jobdash/db/client";
 import { marketDay, marketStat, STAT_SCOPES } from "@jobdash/db/schema/insights";
 import { role, skill } from "@jobdash/db/schema/skills";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, max, min, sql } from "drizzle-orm";
@@ -8,6 +9,7 @@ import type { CvProfile } from "../cv/profile";
 import { italianLabel, type Label } from "../labels";
 import { fail, ok, type Result } from "../result";
 import { MIN_SAMPLE } from "../scoring/config";
+import { fitOf, type Fit } from "../scoring/fit";
 import { ALL_ROLES, POOL_DAYS, SCOPES, type StatScope } from "./metrics";
 
 /** A number, or how many it would have been worked out from when those are too few to show it. */
@@ -23,10 +25,13 @@ export type MarketRole = {
 export type MarketSkill = {
   id: number;
   label: Label;
+  /** How much it counts in market fit: its share, weighed by importance and category (ADR 0020). */
+  demand: number;
   /** Of the jobs, how many ask for it, from 0 to 1. */
   share: number;
   /** Of the jobs that ask for it, how many require it. */
   required: Measured;
+  isOnCv: boolean;
 };
 export type MarketInsights = {
   /** The last day whose numbers are complete, YYYY-MM-DD. */
@@ -35,8 +40,8 @@ export type MarketInsights = {
   since: string | null;
   /** Null is all tech roles together. */
   role: MarketRole | null;
-  /** What the active CV aims at. */
-  targetRoleId: number | null;
+  /** The CV that the skills are compared with, and what it aims at. */
+  cv: Pick<CvProfile, "cvId" | "name" | "targetRoleId"> | null;
   /** Every role there is to choose, and all of them together. */
   roles: MarketRole[];
   allJobs: number;
@@ -47,6 +52,8 @@ export type MarketInsights = {
   enoughIn: Scope[];
   /** In order of demand. Empty when the pool is too small. */
   skills: MarketSkill[];
+  /** How much of it the CV covers. Null when it aims at another role, and when the pool is too small. */
+  fit: Fit | null;
   /** Whether any job of the pool says what it requires. Until the AI step (issue #13), none does. */
   isRequiredKnown: boolean;
 };
@@ -79,101 +86,118 @@ export const createInsights = (
     scope: Scope;
   }): Promise<Result<MarketInsights | null, "not_found">> => {
     if (!can(actor.role, "insight:read")) return fail("not_found");
-    const [profile, [days]] = await Promise.all([
-      activeProfile(),
-      db
-        .select({ first: min(marketDay.day), last: max(marketDay.day) })
-        .from(marketDay)
-        .where(isNotNull(marketDay.completedAt)),
-    ]);
-    if (!days?.first || !days.last) return ok(null);
-    const { first, last: asOf } = days;
-
-    const targetRoleId = profile?.targetRoleId ?? null;
-    const statScope = statScopeOf(scope);
-    const [roles, sizes] = await db.batch([
-      db
-        .select({ id: role.id, label: { en: role.labelEn, it: italianLabel(role) } })
-        .from(role)
-        .where(isNull(role.retiredAt))
-        .orderBy(asc(sql`${role.labelEn} collate nocase`)),
-      db
-        .select({ scope: marketStat.scope, roleId: marketStat.roleId, n: marketStat.sampleSize })
-        .from(marketStat)
-        .where(
-          and(
-            eq(marketStat.metric, "pool_size"),
-            inArray(marketStat.scope, [...STAT_SCOPES]),
-            sql`${marketStat.roleId} in (select ${ALL_ROLES} union all select ${role.id} from ${role})`,
-            eq(marketStat.day, asOf),
-          ),
-        ),
-    ]);
-    const jobsOf = (id: number, name: StatScope) =>
-      sizes.find((size) => size.roleId === id && size.scope === name)?.n ?? 0;
-    const listed = roles.map((one) => ({ ...one, jobs: jobsOf(one.id, statScope) }));
-    // An address may name a role that isn't there any more.
-    const wanted = roleId ?? targetRoleId ?? ALL_ROLES;
-    const chosen = listed.find(({ id }) => id === wanted) ?? null;
-    const id = chosen?.id ?? ALL_ROLES;
-    const n = jobsOf(id, statScope);
-
-    const answer = {
-      asOf,
-      since: Date.parse(asOf) - Date.parse(first) < (POOL_DAYS - 1) * DAY ? first : null,
-      role: chosen,
-      targetRoleId,
-      roles: listed,
-      allJobs: jobsOf(ALL_ROLES, statScope),
-      minimum: MIN_SAMPLE.pool,
-      enoughIn: STAT_SCOPES.filter((name) => name !== statScope && isEnough(jobsOf(id, name))).map(
-        (name) => SCOPES[name],
-      ),
-    };
-    if (!isEnough(n))
-      return ok({
-        ...answer,
-        pool: { status: "insufficient", n },
-        skills: [],
-        isRequiredKnown: false,
-      });
-
-    const statsOf = (metric: "skill_demand" | "skill_share" | "skill_required_share") =>
-      and(
-        eq(marketStat.metric, metric),
-        eq(marketStat.scope, statScope),
-        eq(marketStat.roleId, id),
-        eq(marketStat.day, asOf),
-      );
-    const numbers = {
-      skillId: marketStat.skillId,
-      value: marketStat.value,
-      n: marketStat.sampleSize,
-    };
-    const [demand, shares, required] = await db.batch([
-      db
-        .select({ id: skill.id, label: { en: skill.labelEn, it: italianLabel(skill) } })
-        .from(marketStat)
-        .innerJoin(skill, eq(skill.id, marketStat.skillId))
-        .where(statsOf("skill_demand"))
-        .orderBy(desc(marketStat.value), asc(skill.id)),
-      db.select(numbers).from(marketStat).where(statsOf("skill_share")),
-      db.select(numbers).from(marketStat).where(statsOf("skill_required_share")),
-    ]);
-    const shareOf = new Map(shares.map((one) => [one.skillId, one.value]));
-    const requiredOf = new Map(required.map((one) => [one.skillId, one]));
-    return ok({
-      ...answer,
-      pool: { status: "ok", n },
-      skills: demand.map((one) => {
-        const found = requiredOf.get(one.id);
-        return {
-          ...one,
-          share: shareOf.get(one.id) ?? 0,
-          required: measured(found?.value, found?.n ?? 0, MIN_SAMPLE.requiredShare),
-        };
-      }),
-      isRequiredKnown: required.length > 0,
-    });
+    const cv = await activeProfile();
+    return ok(await readMarket(db, { roleId: roleId ?? cv?.targetRoleId ?? ALL_ROLES, scope, cv }));
   },
 });
+
+type Wanted = { roleId: number; scope: Scope; cv: CvProfile | null };
+
+/**
+ * The one reader of the daily numbers, for the insights and for market fit, so that both say the same.
+ * A role that isn't listed any more gives all roles. Null while no day is complete.
+ */
+export async function readMarket(
+  db: Db,
+  { roleId, scope, cv }: Wanted,
+): Promise<MarketInsights | null> {
+  const [days] = await db
+    .select({ first: min(marketDay.day), last: max(marketDay.day) })
+    .from(marketDay)
+    .where(isNotNull(marketDay.completedAt));
+  if (!days?.first || !days.last) return null;
+  const { first, last: asOf } = days;
+
+  const statScope = statScopeOf(scope);
+  const [roles, sizes] = await db.batch([
+    db
+      .select({ id: role.id, label: { en: role.labelEn, it: italianLabel(role) } })
+      .from(role)
+      .where(isNull(role.retiredAt))
+      .orderBy(asc(sql`${role.labelEn} collate nocase`)),
+    db
+      .select({ scope: marketStat.scope, roleId: marketStat.roleId, n: marketStat.sampleSize })
+      .from(marketStat)
+      .where(
+        and(
+          eq(marketStat.metric, "pool_size"),
+          inArray(marketStat.scope, [...STAT_SCOPES]),
+          sql`${marketStat.roleId} in (select ${ALL_ROLES} union all select ${role.id} from ${role})`,
+          eq(marketStat.day, asOf),
+        ),
+      ),
+  ]);
+  const jobsOf = (id: number, name: StatScope) =>
+    sizes.find((size) => size.roleId === id && size.scope === name)?.n ?? 0;
+  const listed = roles.map((one) => ({ ...one, jobs: jobsOf(one.id, statScope) }));
+  const chosen = listed.find((one) => one.id === roleId) ?? null;
+  const id = chosen?.id ?? ALL_ROLES;
+  const n = jobsOf(id, statScope);
+
+  const answer = {
+    asOf,
+    since: Date.parse(asOf) - Date.parse(first) < (POOL_DAYS - 1) * DAY ? first : null,
+    role: chosen,
+    cv: cv && { cvId: cv.cvId, name: cv.name, targetRoleId: cv.targetRoleId },
+    roles: listed,
+    allJobs: jobsOf(ALL_ROLES, statScope),
+    minimum: MIN_SAMPLE.pool,
+    enoughIn: STAT_SCOPES.filter((name) => name !== statScope && isEnough(jobsOf(id, name))).map(
+      (name) => SCOPES[name],
+    ),
+  };
+  if (!isEnough(n))
+    return {
+      ...answer,
+      pool: { status: "insufficient", n },
+      skills: [],
+      fit: null,
+      isRequiredKnown: false,
+    };
+
+  const statsOf = (metric: "skill_demand" | "skill_share" | "skill_required_share") =>
+    and(
+      eq(marketStat.metric, metric),
+      eq(marketStat.scope, statScope),
+      eq(marketStat.roleId, id),
+      eq(marketStat.day, asOf),
+    );
+  const numbers = {
+    skillId: marketStat.skillId,
+    value: marketStat.value,
+    n: marketStat.sampleSize,
+  };
+  const [demand, shares, required] = await db.batch([
+    db
+      .select({
+        id: skill.id,
+        label: { en: skill.labelEn, it: italianLabel(skill) },
+        demand: marketStat.value,
+      })
+      .from(marketStat)
+      .innerJoin(skill, eq(skill.id, marketStat.skillId))
+      .where(statsOf("skill_demand"))
+      .orderBy(desc(marketStat.value), asc(skill.id)),
+    db.select(numbers).from(marketStat).where(statsOf("skill_share")),
+    db.select(numbers).from(marketStat).where(statsOf("skill_required_share")),
+  ]);
+  const shareOf = new Map(shares.map((one) => [one.skillId, one.value]));
+  const requiredOf = new Map(required.map((one) => [one.skillId, one]));
+  const onCv = new Set(cv?.skills.map(({ skillId }) => skillId));
+  const skills = demand.map((one) => {
+    const found = requiredOf.get(one.id);
+    return {
+      ...one,
+      share: shareOf.get(one.id) ?? 0,
+      required: measured(found?.value, found?.n ?? 0, MIN_SAMPLE.requiredShare),
+      isOnCv: onCv.has(one.id),
+    };
+  });
+  return {
+    ...answer,
+    pool: { status: "ok", n },
+    skills,
+    fit: chosen && chosen.id === cv?.targetRoleId ? fitOf(skills) : null,
+    isRequiredKnown: required.length > 0,
+  };
+}

@@ -8,6 +8,7 @@ import { createInsights } from "./insights/index";
 import { createInvites } from "./invites/index";
 import { createJobs } from "./jobs/index";
 import { createSandbox } from "./sandbox/index";
+import { createScoring } from "./scoring/market-fit";
 import { createSkills } from "./skills/index";
 import { createSources } from "./sources/index";
 import { createSourceAdmin } from "./sources/manage";
@@ -34,6 +35,7 @@ export function createFacades(deps: Deps, actor: Actor) {
     insights: createInsights(deps, actor, activeProfile),
     jobs: createJobs(deps, actor, activeProfile),
     sandbox: createSandbox(deps, actor),
+    scoring: createScoring(deps, actor),
     skills: createSkills(deps, actor),
     sources: createSources(deps, actor),
   };

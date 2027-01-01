@@ -1,5 +1,6 @@
 import type { MarketInsights, Scope } from "@jobdash/core";
 import { Info } from "lucide-react";
+import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { scopeName } from "@/features/jobs/address";
 import { EmptyState } from "@/features/shell/components/empty-state";
@@ -7,6 +8,7 @@ import { formatDate } from "@/i18n/format-date";
 import { ButtonLink } from "@/ui/button";
 import { SECTION_HEADING } from "@/ui/section-heading";
 import { addressOf } from "../address";
+import { MarketFitCard } from "./market-fit-card";
 import { SkillTable } from "./skill-table";
 import { ThinMark } from "./thin-mark";
 
@@ -30,12 +32,28 @@ export function Market({ data, scope }: Props) {
     b: (chunks: React.ReactNode) => <b className="font-bold">{chunks}</b>,
   };
   const day = data.since && dateOf(data.since, locale);
+  const { cv, fit } = data;
   return (
     <>
       <p className="max-w-[58ch] font-display text-[21px] leading-[1.35] font-semibold text-pretty">
         {day ? t.rich("headlineSince", { ...said, day }) : t.rich("headline", said)}
+        {fit && <> {t.rich("covers", { share: fit.percent / 100, b: said.b })}</>}
       </p>
-      <p className="mt-1 mb-5 max-w-[75ch] text-meta text-mute">{t("poolDefinition")}</p>
+      <p className="mt-1 mb-5 max-w-[75ch] text-meta text-mute">
+        {t("poolDefinition")}
+        {!cv?.targetRoleId && (
+          <>
+            {" "}
+            <Link
+              href={cv ? `/cvs/${cv.cvId}` : "/cvs"}
+              className="inline-block py-1 font-semibold text-ink underline underline-offset-2"
+            >
+              {t("noTarget")}
+            </Link>
+          </>
+        )}
+      </p>
+      {cv && fit && <MarketFitCard cv={cv} fit={fit} skills={data.skills} />}
       <section
         aria-labelledby="skills"
         className="rounded-sheet border border-line bg-sheet px-3 pt-4 pb-3.5 md:px-[18px]"
@@ -56,6 +74,7 @@ export function Market({ data, scope }: Props) {
           key={`${data.role?.id ?? 0} ${scopeName(scope)}`}
           title={t("skills")}
           skills={data.skills}
+          counted={fit?.of}
           isRequiredKnown={data.isRequiredKnown}
         />
         {!data.isRequiredKnown && (

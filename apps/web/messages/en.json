@@ -227,7 +227,18 @@
     },
     "noneTitle": "No numbers yet",
     "none": "They are worked out every morning, after the new jobs are in. Come back tomorrow.",
-    "number": "{value, number}"
+    "number": "{value, number}",
+    "covers": "Your CV covers <b>{share, number, percent}</b> of what they ask for.",
+    "noTarget": "Add a CV with a target role to see your coverage.",
+    "fit": "Market fit",
+    "fitCovers": "covers {covered, number} of the top {of, number} skills",
+    "gaps": "Missing from this CV",
+    "gap": "{skill} · {share, number, percent}",
+    "moreGaps": "+{count, number} more",
+    "openCv": "Open {cv}",
+    "held": "on your CV",
+    "missing": "missing",
+    "countedAbove": "Market fit counts the skills above this line"
   },
   "applyNext": {
     "emptyTitle": "Nothing saved yet",
