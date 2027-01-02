@@ -1,6 +1,7 @@
 import { session, user, verification } from "@jobdash/db/schema/auth";
 import { and, desc, eq, exists, ne, sql } from "drizzle-orm";
 import { can, type Actor, type Capability } from "../access/index";
+import { spendingByUser, type UserSpending } from "../ai/index";
 import type { Deps } from "../create-core";
 import type { InvitedRole } from "../invites/schemas";
 import { invitesOf } from "../invites/uses";
@@ -26,6 +27,8 @@ export type UserListItem = {
   deletesOn: Date | null;
   /** The invite they joined with. */
   invite: { id: string; createdAt: Date } | null;
+  /** What their AI calls cost, in US dollars. */
+  aiSpending: UserSpending;
 };
 
 type Outcome<T = void> = Promise<Result<T, "not_found">>;
@@ -82,6 +85,7 @@ export function createUsers(deps: Deps, actor: Actor) {
           .orderBy(desc(user.createdAt), desc(user.id)),
         invitesOf(db),
       ]);
+      const spending = await spendingByUser(db, clock.now());
       const inviteOf = new Map(
         invites.map(({ userId, inviteId, createdAt }) => [userId, { id: inviteId, createdAt }]),
       );
@@ -94,6 +98,7 @@ export function createUsers(deps: Deps, actor: Actor) {
                   ...{ ...rest, role, isBanned: banned === true },
                   deletesOn: deletionDate({ ...rest, role }),
                   invite: inviteOf.get(rest.id) ?? null,
+                  aiSpending: spending.get(rest.id) ?? { day: 0, month: 0 },
                 },
               ],
         ),

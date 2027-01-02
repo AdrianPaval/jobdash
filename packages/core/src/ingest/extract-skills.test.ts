@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { company, job, jobSkill } from "@jobdash/db/schema/jobs";
-import { appSetting, role, skill } from "@jobdash/db/schema/skills";
+import { appSetting } from "@jobdash/db/schema/settings";
+import { role, skill } from "@jobdash/db/schema/skills";
 import { asc, desc, eq, inArray } from "drizzle-orm";
 import { expect, test } from "vitest";
 import {

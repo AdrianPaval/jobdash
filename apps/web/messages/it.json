@@ -874,6 +874,11 @@
       "aboutOwner": "Puoi anche avviare un aggiornamento, attivare o disattivare una fonte ed eliminarne i dati.",
       "open": "Vedi le fonti dati",
       "manage": "Gestisci le fonti"
+    },
+    "ai": {
+      "title": "AI",
+      "about": "Attiva o spegni l’AI, guarda quanto ha speso e imposta i limiti.",
+      "open": "Apri le impostazioni AI"
     }
   },
   "accountSettings": {
@@ -1066,7 +1071,8 @@
     "deleteTitle": "Eliminare questo account?",
     "deleteText": "{email} e tutto ciò che contiene l’account spariranno per sempre.",
     "cancel": "Annulla",
-    "deletesOn": "Eliminazione: {date}"
+    "deletesOn": "Eliminazione: {date}",
+    "aiSpending": "AI: {day} oggi, {month} in 30 giorni"
   },
   "sandbox": {
     "title": "Sandbox",
@@ -1089,5 +1095,33 @@
     "resetConfirm": "Reimposta",
     "cancel": "Annulla",
     "yours": "Più in basso puoi scaricare i tuoi dati o eliminare subito l’account."
+  },
+  "ai": {
+    "title": "Impostazioni AI",
+    "about": "Finché l’AI è spenta, non viene inviato nulla a un fornitore di AI e non si spende nulla.",
+    "ai": "AI",
+    "on": "Attiva",
+    "off": "Spenta",
+    "isOn": "L’AI è attiva.",
+    "isOff": "L’AI è spenta. Non partono nuove chiamate.",
+    "spent": "Spesa finora",
+    "ofCap": "{spent} su {cap}",
+    "month": "Tutto, questo mese",
+    "extraction": "Lettura annunci, oggi",
+    "guests": "Tutti gli ospiti, questo mese",
+    "limits": "Limiti di spesa",
+    "limitsAbout": "In dollari USA. Raggiunto un limite, non parte più nessuna chiamata all’AI. Giorni e mesi si contano in UTC.",
+    "shared": "Per tutto",
+    "globalMonth": "Tutto insieme, al mese",
+    "extractionDay": "Lettura annunci, al giorno",
+    "guestPool": "Tutti gli ospiti insieme, al mese",
+    "perPerson": "Per ogni persona",
+    "guestDay": "Un ospite, al giorno",
+    "guestMonth": "Un ospite, in 30 giorni",
+    "memberDay": "Un membro, al giorno",
+    "memberMonth": "Un membro, in 30 giorni",
+    "ownerNote": "Tu non hai un limite tuo, solo quello per tutto.",
+    "save": "Salva i limiti",
+    "saved": "Limiti salvati."
   }
 }

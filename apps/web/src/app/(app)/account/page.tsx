@@ -5,6 +5,7 @@ import { getMessages, getTranslations } from "next-intl/server";
 import {
   DisplaySection,
   JobSources,
+  OwnerAi,
   OwnerInvites,
   SignedInAs,
   SignInSection,
@@ -56,6 +57,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/account"
       <div className="flex flex-col gap-4">
         <SignedInAs email={email} role={role} />
         {activeInvites !== null && <OwnerInvites active={activeInvites} />}
+        {isOwner && <OwnerAi />}
         {mine && (
           // Only around this: a provider's texts replace those that the sign-out button needs.
           <NextIntlClientProvider messages={{ sandbox, errors }}>

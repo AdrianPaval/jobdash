@@ -1,4 +1,5 @@
 export { deleteAccountSchema } from "./account/schemas";
+export { aiCapsSchema, MAX_AI_CAP, type AiCaps } from "./ai/schemas";
 export {
   applicationIdSchema,
   editHistorySchema,

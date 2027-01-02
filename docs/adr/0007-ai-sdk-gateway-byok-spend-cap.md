@@ -41,3 +41,16 @@ The app uses both OpenAI and Claude behind one abstraction, switchable at runtim
 - **The gateway's monthly cap is a Policy** ("Allow until capped"), since its spend limits are deprecated. By its docs it lets traffic through when it fails, and it counts only calls whose answer holds token counts. So the provider caps and the ledger are what really stop spending on batches.
 - **Two settings of a new gateway must be turned off:** "Unified Billing for third-party providers", so a call without our key fails instead of being billed by Cloudflare, and "Multi-provider routing", so a call can't go to another company.
 - **OpenAI's project limit blocks only with "Enforce a hard limit" on.** Otherwise it only sends alerts.
+
+## Built (2027-01-02, [#13](https://github.com/AdrianPaval/jobdash/issues/13), first part)
+
+On made-up models only. By the owner's decision no real call is made until the whole app is built, so the Anthropic check above waits for that test.
+
+- **The ledger is `core/ai/ledger.ts`.** One row per attempt, in micros (a millionth of a US dollar), written before the call. The `INSERT … SELECT … WHERE` that writes it also checks every limit, so parallel calls can't pass one together.
+- **A reservation is the most a call can cost:** its input by length, and an output as long as it may be.
+- **How an attempt ends:** an answer is settled at its real cost, also when it doesn't fit the schema. A call that the provider turned away (4xx except 408, 503, 529) is released. Any other failure may have been billed, so the whole reservation counts as spent.
+- **We retry, not the AI SDK** (`maxRetries: 0`), or its hidden attempts would have no row. Only an answer that doesn't fit is asked for again, once.
+- **AI has one switch, and it starts off.** Switching it on and changing a limit need a fresh sign-in; switching it off never does.
+- **The global cap is $10 per calendar month** in UTC, until the owner changes it.
+- **Prices are in code,** in `core/ai/models.ts`, and not in a table: a new model or price is a pull request anyway ([0027](0027-ai-feature-catalogue-and-guardrails.md)).
+- **The rate limit per user** comes with the first AI feature for users ([#31](https://github.com/AdrianPaval/jobdash/issues/31)).

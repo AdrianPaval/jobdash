@@ -67,7 +67,8 @@ The `ai_usage` ledger checks every limit **before** a call, as a reservation (00
 | **Guest pool**: all guests together, per calendar month | $3.00 | n/a | n/a |
 | Rate limit (Workers Rate Limiting binding) | 10 calls/min | 10 calls/min | 10 calls/min |
 
-- The values are defaults stored in `app_setting`, editable by the owner. The global caps of 0007 still sit above all of them.
+- The values are defaults, editable by the owner at `/admin/ai` and then stored in `app_setting` (2027-01-02, [#13](https://github.com/AdrianPaval/jobdash/issues/13)). The page also has the switch for all AI. The limits on CVs per role stay in code.
+- The global caps of 0007 still sit above all of them.
 - Guests use the **same model tier** as the owner, so the demo shows real quality. (Preview stays forced to the cheap tier, per 0010.)
 - When a cap is hit, the user sees a calm EN/IT message ("Demo AI limit reached for today.") and no call is made.
 

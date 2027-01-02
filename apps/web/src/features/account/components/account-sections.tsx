@@ -57,6 +57,22 @@ export function OwnerInvites({ active }: { active: number }) {
   );
 }
 
+/** The owner's way to the AI settings. */
+export function OwnerAi() {
+  const t = useTranslations("account.ai");
+  return (
+    <section aria-labelledby="ai" className={SHEET}>
+      <h2 id="ai" className={`${SECTION_HEADING} mb-2`}>
+        {t("title")}
+      </h2>
+      <p className="mb-3.5 max-w-[65ch] text-pretty">{t("about")}</p>
+      <Link href="/admin/ai" className={buttonClass()}>
+        {t("open")}
+      </Link>
+    </section>
+  );
+}
+
 /** Where the jobs come from, for everybody. The owner manages the sources there too. */
 export function JobSources({ isOwner }: { isOwner: boolean }) {
   const t = useTranslations("account.sources");

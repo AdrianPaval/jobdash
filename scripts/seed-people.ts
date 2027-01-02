@@ -4,7 +4,7 @@ import { hashPassword } from "better-auth/crypto";
 import { getPlatformProxy } from "wrangler";
 import "./bundler-imports.ts";
 
-const { createCore, randomIds } = await import("../packages/core/src/index.ts");
+const { createCore, noModels, randomIds } = await import("../packages/core/src/index.ts");
 const { createDb } = await import("../packages/db/src/client.ts");
 const { addUser, PASSWORD } = await import("../apps/web/src/server/auth/testing/accounts.ts");
 
@@ -95,6 +95,7 @@ export async function peopleSql(jobsSql: string, now: Date): Promise<string> {
       files: {} as R2Bucket,
       clock: { now: () => now.getTime() },
       ids: randomIds,
+      models: noModels,
     });
     for (const { email, role } of PEOPLE) {
       const id = await addUser({ DB }, hash, email, role);

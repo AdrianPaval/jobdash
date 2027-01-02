@@ -80,6 +80,10 @@ async function theirSent(world: TestCore) {
   };
   return { id, mine, theirs, actor, unchanged };
 }
+const CAPS = {
+  ...{ globalMonth: 5, extractionDay: 0.1, guestDay: 0.1, guestMonth: 0.5 },
+  ...{ memberDay: 0.5, memberMonth: 2, guestPool: 1 },
+};
 const INVITE = { role: "user", lang: "en", days: 7, maxUses: 1 } as const;
 
 type Admin = UserFacades["admin"];
@@ -94,7 +98,7 @@ const ownerOnly =
     const invite = await admin.invites.create(INVITE);
     const { id: userId } = await makeUser(world);
     const ids = { inviteId: invite.ok ? invite.value.id : "", userId };
-    const seen = () => Promise.all([admin.invites.list(), admin.users.list()]);
+    const seen = () => Promise.all([admin.invites.list(), admin.users.list(), admin.ai.overview()]);
     for (const role of ["user", "member"] as const) {
       const other = world.core.as(await makeActor(world, role)).admin;
       const before = await seen();
@@ -367,6 +371,11 @@ const CASES: IsolationMap<UserFacades> = {
     },
   },
   admin: {
+    ai: {
+      overview: ownerOnly(({ ai }) => ai.overview()),
+      setOn: ownerOnly(({ ai }) => ai.setOn({ isOn: false })),
+      setCaps: ownerOnly(({ ai }) => ai.setCaps(CAPS)),
+    },
     invites: {
       create: ownerOnly(({ invites }) => invites.create(INVITE)),
       list: ownerOnly(({ invites }) => invites.list()),

@@ -92,10 +92,3 @@ export const roleAlias = sqliteTable(
     check("role_alias_origin_check", oneOf(table.origin, ALIAS_ORIGINS)),
   ],
 );
-
-/** The app's few settings, one JSON value each (ADR 0018). */
-export const appSetting = sqliteTable("app_setting", {
-  key: text("key").primaryKey(),
-  value: text("value").notNull(),
-  updatedAt: time("updated_at").notNull(),
-});

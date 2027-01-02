@@ -1,5 +1,6 @@
 import type { Db } from "@jobdash/db/client";
 import type { Actor } from "./access/index";
+import { createSystemAi, type Models } from "./ai/index";
 import type { Clock } from "./clock";
 import { createFacades } from "./facades";
 import { checkHealth } from "./health/index";
@@ -8,7 +9,7 @@ import { createIngest } from "./ingest/index";
 import { expireGuests } from "./users/guest-expiry";
 import { createVisitor } from "./visitor";
 
-export type Deps = { db: Db; files: R2Bucket; clock: Clock; ids: Ids };
+export type Deps = { db: Db; files: R2Bucket; clock: Clock; ids: Ids; models: Models };
 
 /** Build one per request (web) or per Workflow step (ingest). */
 export function createCore(deps: Deps) {
@@ -19,6 +20,7 @@ export function createCore(deps: Deps) {
     visitor: () => createVisitor(deps),
     /** For the ingest Worker, scripts and `/api/health`, which have no user. */
     system: () => ({
+      ai: createSystemAi(deps),
       health: () => checkHealth(deps),
       ingest: createIngest(deps),
       users: { expireGuests: () => expireGuests(deps) },

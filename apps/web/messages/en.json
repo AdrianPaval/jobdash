@@ -874,6 +874,11 @@
       "aboutOwner": "You can also start a run, switch a source on or off, and purge one.",
       "open": "See data sources",
       "manage": "Manage sources"
+    },
+    "ai": {
+      "title": "AI",
+      "about": "Switch AI on or off, see what it spent, and set its limits.",
+      "open": "Open AI settings"
     }
   },
   "accountSettings": {
@@ -1066,7 +1071,8 @@
     "deleteTitle": "Delete this account?",
     "deleteText": "{email} and everything in this account will be gone for good.",
     "cancel": "Cancel",
-    "deletesOn": "Deletes on {date}"
+    "deletesOn": "Deletes on {date}",
+    "aiSpending": "AI: {day} today, {month} in 30 days"
   },
   "sandbox": {
     "title": "Sandbox",
@@ -1089,5 +1095,33 @@
     "resetConfirm": "Reset",
     "cancel": "Cancel",
     "yours": "Further down you can download your data, or delete the account now."
+  },
+  "ai": {
+    "title": "AI settings",
+    "about": "While AI is off, nothing is sent to an AI provider and nothing is spent.",
+    "ai": "AI",
+    "on": "On",
+    "off": "Off",
+    "isOn": "AI is on.",
+    "isOff": "AI is off. No new call is made.",
+    "spent": "Spent so far",
+    "ofCap": "{spent} of {cap}",
+    "month": "Everything, this month",
+    "extraction": "Reading jobs, today",
+    "guests": "All guests, this month",
+    "limits": "Spending limits",
+    "limitsAbout": "In US dollars. No AI call is made once a limit is reached. Days and months are counted in UTC.",
+    "shared": "For everything",
+    "globalMonth": "Everything together, per month",
+    "extractionDay": "Reading jobs, per day",
+    "guestPool": "All guests together, per month",
+    "perPerson": "For each person",
+    "guestDay": "One guest, per day",
+    "guestMonth": "One guest, in 30 days",
+    "memberDay": "One member, per day",
+    "memberMonth": "One member, in 30 days",
+    "ownerNote": "You have no limit of your own, only the one for everything.",
+    "save": "Save limits",
+    "saved": "Limits saved."
   }
 }

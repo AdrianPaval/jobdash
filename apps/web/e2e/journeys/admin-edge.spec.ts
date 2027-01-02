@@ -28,6 +28,7 @@ for (const role of ["user", "member", undefined] as const) {
       ["/admin", messages.ingest.about],
       ["/admin/invites", messages.invites.about],
       ["/admin/users", messages.users.about],
+      ["/admin/ai", messages.ai.about],
     ] as const) {
       expect(await look(page, path)).toEqual(missing);
       // Nor does the page's own text travel along unseen.

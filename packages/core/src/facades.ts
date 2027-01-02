@@ -1,5 +1,6 @@
 import type { Actor } from "./access/index";
 import { createAccount } from "./account/index";
+import { createAiAdmin } from "./ai/index";
 import { createApplications } from "./applications/index";
 import type { Deps } from "./create-core";
 import { createCv } from "./cv/index";
@@ -26,6 +27,7 @@ export function createFacades(deps: Deps, actor: Actor) {
     account: createAccount(deps, actor),
     /** The owner's pages. To anyone else, each method answers "not found". */
     admin: {
+      ai: createAiAdmin(deps, actor),
       invites: createInvites(deps, actor),
       sources: createSourceAdmin(deps, actor),
       users: createUsers(deps, actor),
