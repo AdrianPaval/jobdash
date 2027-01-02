@@ -1,4 +1,5 @@
 import {
+  EXTERNAL_JOB_LIMITS,
   MAX_NOTES,
   NO_REPLY_AFTER_DAYS,
   type Application,
@@ -16,6 +17,7 @@ import { romeDay } from "@/features/applications/calendar";
 import { ChangeCv } from "@/features/applications/components/change-cv";
 import { DeleteApplication } from "@/features/applications/components/delete-application";
 import { EditHistory } from "@/features/applications/components/edit-history";
+import { EditJobHere } from "@/features/applications/components/external-job";
 import { MarkSentHere } from "@/features/applications/components/mark-sent-here";
 import { NextStepCard } from "@/features/applications/components/next-step";
 import { Notes } from "@/features/applications/components/notes";
@@ -196,7 +198,7 @@ function CvSent({ id, cv, change }: Pick<SentApplication, "id" | "cv"> & { chang
 function TheJob({ sent, detail }: { sent: Application; detail: JobDetail | null }) {
   const t = useTranslations("applications");
   const tJobs = useTranslations("jobs");
-  const { job, external, closedAt } = sent;
+  const { id, job, external, closedAt } = sent;
   const posting = closedAt ? null : (job?.applyUrl ?? external?.url);
   return (
     <Card title={t("theJob")}>
@@ -223,6 +225,7 @@ function TheJob({ sent, detail }: { sent: Application; detail: JobDetail | null 
           />
         </p>
       )}
+      {external && <p className="max-w-[65ch] text-meta text-mute">{t("externalWhy")}</p>}
       {detail?.descriptionHtml ? (
         <details className="mt-2">
           <summary className="min-h-8 cursor-pointer py-1 font-semibold">
@@ -237,13 +240,14 @@ function TheJob({ sent, detail }: { sent: Application; detail: JobDetail | null 
       ) : (
         (job ?? closedAt) && <p className="mt-2 text-mute">{t("textGone")}</p>
       )}
-      {(posting || (job && !closedAt)) && (
+      {(external || posting || !closedAt) && (
         <div className="mt-3 flex flex-wrap gap-2">
           {job && (
             <Link href={`/jobs?job=${job.id}`} className={buttonClass({ size: "small" })}>
               {t("seeInSearch")}
             </Link>
           )}
+          {external && <EditJobHere {...{ id, external }} limits={EXTERNAL_JOB_LIMITS} />}
           {posting && (
             <ButtonLink
               size="small"

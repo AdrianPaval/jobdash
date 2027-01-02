@@ -1,3 +1,4 @@
+import { EXTERNAL_JOB_LIMITS } from "@jobdash/core";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -5,6 +6,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { getMessages, getTranslations } from "next-intl/server";
 import { getEnv } from "@/env";
 import { ApplyNextList } from "@/features/applications/components/apply-next-list";
+import { AddJob } from "@/features/applications/components/external-job";
 import { SavingLimits } from "@/features/applications/components/saving";
 import { whyNoMatch } from "@/features/jobs/no-cv";
 import { DemoLabel, demoKindOf } from "@/features/shell/components/demo-label";
@@ -38,34 +40,34 @@ export default async function ApplyNextPage() {
   const noCv = whyNoMatch(cv, mine?.cvs.length ?? 0);
   return (
     <NextIntlClientProvider messages={{ applications, applyNext, jobs, errors }}>
-      <PageHeader title={t("shell.applyNext")} />
-      {noCv?.why === "inactive" && (
-        <p className="mb-3">
-          {t("jobs.inactive")}{" "}
-          <Link
-            href={noCv.href}
-            className="inline-block py-1 font-semibold underline underline-offset-2"
-          >
-            {t("shell.chooseCv")}
-          </Link>
-        </p>
-      )}
-      <div className="max-w-[1040px]">
-        {waiting.length > 0 && (
-          <p className="mb-3 text-mute">
-            {t("applyNext.hint")} <DemoLabel kind={demoKindOf(getEnv().APP_ENV, actor.role)} />
+      <SavingLimits cap={saved.cap} isDemo={actor.role === "user"}>
+        <PageHeader title={t("shell.applyNext")} action={<AddJob limits={EXTERNAL_JOB_LIMITS} />} />
+        {noCv?.why === "inactive" && (
+          <p className="mb-3">
+            {t("jobs.inactive")}{" "}
+            <Link
+              href={noCv.href}
+              className="inline-block py-1 font-semibold underline underline-offset-2"
+            >
+              {t("shell.chooseCv")}
+            </Link>
           </p>
         )}
-        {waiting.length === 0 && (
-          <div className="mb-6">
-            <EmptyState title={t("applyNext.emptyTitle")} text={t("applyNext.empty")} />
-          </div>
-        )}
-        {/* Always there: it puts the focus back after the last job is removed. */}
-        <SavingLimits cap={saved.cap} isDemo={actor.role === "user"}>
-          <ApplyNextList waiting={waiting} gone={gone} noCv={noCv} cvs={cvs} />
-        </SavingLimits>
-      </div>
+        <div className="max-w-[1040px]">
+          {waiting.length > 0 && (
+            <p className="mb-3 text-mute">
+              {t("applyNext.hint")} <DemoLabel kind={demoKindOf(getEnv().APP_ENV, actor.role)} />
+            </p>
+          )}
+          {waiting.length === 0 && (
+            <div className="mb-6">
+              <EmptyState title={t("applyNext.emptyTitle")} text={t("applyNext.empty")} />
+            </div>
+          )}
+          {/* Always there: it puts the focus back after the last job is removed. */}
+          <ApplyNextList {...{ waiting, gone, noCv, cvs }} limits={EXTERNAL_JOB_LIMITS} />
+        </div>
+      </SavingLimits>
     </NextIntlClientProvider>
   );
 }

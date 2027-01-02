@@ -3,17 +3,14 @@
 import type { MarkSent as Sent } from "@jobdash/core/schemas";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useRouter } from "next/navigation";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { useId, useRef, useState, useTransition, type Ref } from "react";
-import { formatLongDay } from "@/i18n/format-date";
 import { Button } from "@/ui/button";
-import { Field } from "@/ui/field";
 import { SECTION_HEADING } from "@/ui/section-heading";
-import { useToast } from "@/ui/toast";
-import { markSent, undoSent } from "../actions";
-import { localDay } from "../calendar";
-import { CvSelect, suggestCv, type CvChoice } from "./cv-select";
+import { markSent } from "../actions";
+import type { CvChoice } from "./cv-select";
 import { useCapText } from "./saving";
+import { useSaySent, useSentFields } from "./sent-fields";
 
 type Props = {
   /** A saved job, or one of ours that may not be saved yet. */
@@ -76,54 +73,27 @@ type FormProps = Pick<Props, "target" | "cvs" | "onUndone"> & { onSent: () => vo
 
 function SentForm({ target, cvs, onSent, onUndone }: FormProps) {
   const t = useTranslations();
-  const locale = useLocale();
   const router = useRouter();
-  const showToast = useToast();
   const capText = useCapText();
   const [isBusy, start] = useTransition();
-  const [cvId, setCvId] = useState(() => suggestCv(cvs));
-  const [today] = useState(() => localDay());
-  const [sentOn, setSentOn] = useState(today);
-  const [dateError, setDateError] = useState("");
+  const { fields, read } = useSentFields(cvs);
+  const saySent = useSaySent(onUndone);
   const [error, setError] = useState("");
-  const dateField = useRef<HTMLInputElement>(null);
 
-  const undo = async (id: string) => {
-    const result = await undoSent({ id }).catch(() => null);
-    // The message may outlive the page it came from, and the page of the CV that was sent is gone now.
-    if (result?.ok && window.location.pathname === `/applications/${id}/cv`)
-      router.push(`/applications/${id}`);
-    else router.refresh();
-    if (!result?.ok) {
-      showToast(t(result?.message ?? "errors.unexpected"));
-      return;
-    }
-    showToast(t("applications.backInApplyNext"));
-    onUndone?.(id);
-  };
   const submit = () => {
-    // A year that is still being typed is such as 0002.
-    const problem = sentOn < "2000" ? "noDay" : sentOn > localDay() ? "futureDay" : null;
-    setDateError(problem ? t(`applications.${problem}`) : "");
     setError("");
-    if (problem) {
-      dateField.current?.focus();
-      return;
-    }
+    const sent = read();
+    if (!sent) return;
     start(async () => {
-      const result = await markSent({ target, cvId: cvId || null, sentOn }).catch(() => null);
+      const result = await markSent({ target, ...sent }).catch(() => null);
       if (!result?.ok) {
         const message = result?.message ?? "errors.unexpected";
         setError(message === "errors.cap_reached" ? capText : t(message));
         return;
       }
-      const { id } = result.value;
       onSent();
       router.refresh();
-      showToast(t("applications.sent"), {
-        label: t("applications.undo"),
-        run: () => void undo(id),
-      });
+      saySent(result.value.id);
     });
   };
   return (
@@ -136,23 +106,7 @@ function SentForm({ target, cvs, onSent, onUndone }: FormProps) {
         if (!isBusy) submit();
       }}
     >
-      <CvSelect cvs={cvs} value={cvId} onChange={setCvId} />
-      <Field
-        ref={dateField}
-        type="date"
-        label={t("applications.dateSent")}
-        // A browser in another language may put the month first, so the day is there in words too.
-        help={sentOn >= "2000" ? formatLongDay(sentOn, locale) : undefined}
-        error={dateError || undefined}
-        value={sentOn}
-        min="2000-01-01"
-        max={today}
-        required
-        onChange={({ target: { value } }) => {
-          setSentOn(value);
-          setDateError("");
-        }}
-      />
+      {fields}
       <p role="alert" className="font-semibold empty:hidden">
         {error}
       </p>

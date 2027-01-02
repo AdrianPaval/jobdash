@@ -19,6 +19,8 @@ const server = vi.hoisted(() => ({
   removeJob: vi.fn(),
   reorderJobs: vi.fn(),
   resortJobs: vi.fn(),
+  addExternal: vi.fn(),
+  updateExternal: vi.fn(),
   markSent: vi.fn(),
   undoSent: vi.fn(),
 }));
@@ -89,7 +91,13 @@ function Page({
     >
       <ToastProvider dismiss="Dismiss">
         <SavingLimits cap={100} isDemo={false}>
-          <ApplyNextList waiting={of(rows)} gone={of(gone)} noCv={noCv} cvs={[]} />
+          <ApplyNextList
+            waiting={of(rows)}
+            gone={of(gone)}
+            noCv={noCv}
+            cvs={[]}
+            limits={{ title: 200, company: 200, url: 2000 }}
+          />
         </SavingLimits>
       </ToastProvider>
     </NextIntlClientProvider>
@@ -237,6 +245,29 @@ test("an external job asks before it goes, because it can't come back", async ()
   await expect.element(announced(en.applyNext.removed)).toBeVisible();
   await expect.poll(() => document.activeElement?.getAttribute("data-saved")).toBe("a");
   await expect.element(button("Undo")).not.toBeInTheDocument();
+});
+
+test("the details of an external job are edited from its menu, and those of ours aren't", async () => {
+  server.updateExternal.mockResolvedValue({ ok: true });
+  await render(<Page rows={[A, C]} />);
+  await button("More actions: Beekeeper").click();
+  await expect.element(page.getByRole("menuitem", { name: "Remove" })).toBeVisible();
+  await expect
+    .element(page.getByRole("menuitem", { name: "Edit details" }))
+    .not.toBeInTheDocument();
+  await userEvent.keyboard("{Escape}");
+
+  await button("More actions: Lighthouse Engineer").click();
+  await page.getByRole("menuitem", { name: "Edit details" }).click();
+  const dialog = page.getByRole("dialog", { name: "Edit details" });
+  await expect.element(dialog.getByLabelText("Job title")).toHaveFocus();
+  await dialog.getByLabelText("Company").fill("Orsa");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect.element(dialog).not.toBeInTheDocument();
+  expect(server.updateExternal).toHaveBeenCalledWith({
+    ...{ id: "c", title: "Lighthouse Engineer", company: "Orsa", url: null },
+  });
+  await expect.element(button("More actions: Lighthouse Engineer")).toHaveFocus();
 });
 
 test("a job with notes asks before it goes, and keeps them on Cancel", async () => {

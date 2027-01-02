@@ -32,7 +32,16 @@ import { toJobRow, type JobRow } from "../jobs/job-row";
 import { fail, ok, type Result } from "../result";
 import { createScoring } from "../scoring/market-fit";
 import { APPLICATION_CAPS } from "./limits";
-import type { ChangeNotes, ChangeSentCv, ListView, MarkSent, NextStep } from "./schemas";
+import type {
+  ChangeNotes,
+  ChangeSentCv,
+  ExternalChanges,
+  ExternalJob,
+  ListView,
+  MarkSent,
+  NewExternal,
+  NextStep,
+} from "./schemas";
 
 export type SentStatus = (typeof SENT_STATUSES)[number];
 /** A move, and the calendar day it happened: `YYYY-MM-DD`. */
@@ -182,6 +191,114 @@ export const createSentApplications = (deps: Deps, actor: Actor) => {
   const read = async (which: SQL | undefined, order = waitingLongest) =>
     (await readAll(and(isSent, which), order)).filter(isNotSaved);
 
+  const isUnderCap = sql`(select count(*) from ${application} where ${isMine}) < ${APPLICATION_CAPS[actor.role]}`;
+  /** A new row at the end of Apply next, as long as there is room for it. */
+  const saveNew = (
+    what: { jobId: number } | { id: string; external: ExternalJob },
+    condition: SQL,
+    now: Date,
+  ) =>
+    insertIf(
+      db,
+      application,
+      {
+        ...{ id: "id" in what ? what.id : ids.new(), userId, status: "saved" },
+        ...("jobId" in what
+          ? { jobId: what.jobId }
+          : {
+              externalTitle: what.external.title,
+              externalCompany: what.external.company,
+              externalUrl: what.external.url,
+            }),
+        sortOrder: sql`(select coalesce(max(${application.sortOrder}), 0) + 1 from ${application} where ${isMine})`,
+        ...{ createdAt: now, updatedAt: now },
+      },
+      sql`${isUnderCap} and ${condition}`,
+    );
+
+  /**
+   * For `markSent` and `addExternal`. An `external` job comes with the ID that it will have.
+   */
+  const send = async ({
+    target,
+    cvId,
+    sentOn,
+  }: Omit<MarkSent, "target"> & {
+    target: MarkSent["target"] | { id: string; external: ExternalJob };
+  }): Promise<
+    Result<{ id: string }, "not_found" | "invalid_input" | "already_sent" | "cap_reached">
+  > => {
+    const now = new Date(clock.now());
+    if (isTooLate(sentOn, clock.now())) return fail("invalid_input");
+    const frozen = cvId === null ? null : await freezeCv(db, userId, cvId, await demandFor(cvId));
+    if (frozen && !frozen.ok) return frozen;
+
+    const isTarget = and(
+      isMine,
+      "id" in target ? eq(application.id, target.id) : eq(application.jobId, target.jobId),
+    );
+    const isWaiting = and(isTarget, eq(application.status, "saved"));
+    // The CV may be deleted between the two batches. Then nothing is written.
+    const isCvThere = cvId === null ? sql`1` : isOwnCv(db, userId, cvId);
+    const copy =
+      frozen &&
+      keepCopy(db, {
+        ...{ id: ids.new(), userId, frozen: frozen.value, now },
+        condition: sql`${some(isWaiting)} and ${isCvThere}`,
+      });
+    const eventId = ids.new();
+    const mayGoIn =
+      "jobId" in target ? sql`${jobIsOpen(db, target.jobId)} and ${isCvThere}` : isCvThere;
+    const save =
+      "jobId" in target
+        ? // At the end of the list, which is where "Not sent after all" leaves it.
+          saveNew(target, mayGoIn, now).onConflictDoNothing({
+            target: [application.userId, application.jobId],
+          })
+        : "external" in target && saveNew(target, mayGoIn, now);
+    const markIt = db
+      .update(application)
+      .set({
+        ...{ status: "applied", statusSince: sentOn, updatedAt: now },
+        ...(copy && { cvSnapshotId: copy.id, cvRecordedAt: now }),
+      })
+      .where(and(isWaiting, isCvThere));
+    const isNewlySent = and(
+      isTarget,
+      eq(application.status, "applied"),
+      sql`not exists (select 1 from ${applicationEvent} where ${applicationEvent.applicationId} = ${application.id})`,
+    );
+    const log = db.insert(applicationEvent).select(
+      sql`select ${eventId}, ${application.id}, ${application.userId}, 'applied', ${sentOn}, ${now.getTime()}
+          from ${application} where ${isNewlySent}`,
+    );
+    const find = db
+      .select({
+        id: application.id,
+        event: sql<string | null>`${applicationEvent.id}`.as("event_id"),
+      })
+      .from(application)
+      .leftJoin(applicationEvent, eq(applicationEvent.id, eventId))
+      .where(isTarget);
+    const isNew = "jobId" in target || "external" in target;
+    const room = db
+      .select({ mayGoIn: isNew ? sql<number>`${mayGoIn}` : sql<number>`0` })
+      .from(sql`(select 1)`);
+    const results = await db.batch([
+      room,
+      ...(save ? [save] : []),
+      ...(copy ? [copy.insert] : []),
+      markIt,
+      log,
+      find,
+    ]);
+    const [known] = results[0];
+    const [found] = results.at(-1) as Awaited<typeof find>;
+    if (found?.event) return ok({ id: found.id });
+    if (found) return fail("already_sent");
+    return fail(known?.mayGoIn ? "cap_reached" : "not_found");
+  };
+
   return {
     /**
      * The ones still going on, those with a next step first and then the longest wait, or the finished
@@ -236,89 +353,38 @@ export const createSentApplications = (deps: Deps, actor: Actor) => {
      * one of ours that may not be saved yet: that one counts towards the cap. Either all of it is
      * written or nothing is.
      */
-    markSent: async ({
-      target,
-      cvId,
-      sentOn,
-    }: MarkSent): Promise<
+    markSent: async (sent: MarkSent) => (mayManage ? send(sent) : fail("not_found")),
+
+    /** A job from somewhere else: at the end of Apply next, or sent already. */
+    addExternal: async ({
+      sent,
+      ...external
+    }: NewExternal): Promise<
       Result<{ id: string }, "not_found" | "invalid_input" | "already_sent" | "cap_reached">
     > => {
       if (!mayManage) return fail("not_found");
-      const now = new Date(clock.now());
-      if (isTooLate(sentOn, clock.now())) return fail("invalid_input");
-      const frozen = cvId === null ? null : await freezeCv(db, userId, cvId, await demandFor(cvId));
-      if (frozen && !frozen.ok) return frozen;
+      const id = ids.new();
+      if (sent) return send({ target: { id, external }, ...sent });
+      const { meta } = await saveNew({ id, external }, sql`1`, new Date(clock.now()));
+      return meta.changes === 1 ? ok({ id }) : fail("cap_reached");
+    },
 
-      const isTarget = and(
-        isMine,
-        "id" in target ? eq(application.id, target.id) : eq(application.jobId, target.jobId),
-      );
-      const isWaiting = and(isTarget, eq(application.status, "saved"));
-      // The CV may be deleted between the two batches. Then nothing is written.
-      const isCvThere = cvId === null ? sql`1` : isOwnCv(db, userId, cvId);
-      const copy =
-        frozen &&
-        keepCopy(db, {
-          ...{ id: ids.new(), userId, frozen: frozen.value, now },
-          condition: sql`${some(isWaiting)} and ${isCvThere}`,
-        });
-      const eventId = ids.new();
-      const isUnderCap = sql`(select count(*) from ${application} where ${isMine}) < ${APPLICATION_CAPS[actor.role]}`;
-      const save =
-        "jobId" in target &&
-        // At the end of the list, which is where "Not sent after all" leaves it.
-        insertIf(
-          db,
-          application,
-          {
-            ...{ id: ids.new(), userId, jobId: target.jobId, status: "saved" },
-            sortOrder: sql`(select coalesce(max(${application.sortOrder}), 0) + 1 from ${application} where ${isMine})`,
-            ...{ createdAt: now, updatedAt: now },
-          },
-          sql`${isUnderCap} and ${jobIsOpen(db, target.jobId)} and ${isCvThere}`,
-        ).onConflictDoNothing({ target: [application.userId, application.jobId] });
-      const send = db
+    /** Describes an external job anew, saved or sent. One of ours can't be changed. */
+    updateExternal: async ({
+      id,
+      title,
+      company,
+      url,
+    }: ExternalChanges): Promise<Result<void, "not_found">> => {
+      if (!mayManage) return fail("not_found");
+      const { meta } = await db
         .update(application)
         .set({
-          ...{ status: "applied", statusSince: sentOn, updatedAt: now },
-          ...(copy && { cvSnapshotId: copy.id, cvRecordedAt: now }),
+          ...{ externalTitle: title, externalCompany: company, externalUrl: url },
+          updatedAt: new Date(clock.now()),
         })
-        .where(and(isWaiting, isCvThere));
-      const isNewlySent = and(
-        isTarget,
-        eq(application.status, "applied"),
-        sql`not exists (select 1 from ${applicationEvent} where ${applicationEvent.applicationId} = ${application.id})`,
-      );
-      const log = db.insert(applicationEvent).select(
-        sql`select ${eventId}, ${application.id}, ${application.userId}, 'applied', ${sentOn}, ${now.getTime()}
-          from ${application} where ${isNewlySent}`,
-      );
-      const find = db
-        .select({
-          id: application.id,
-          event: sql<string | null>`${applicationEvent.id}`.as("event_id"),
-        })
-        .from(application)
-        .leftJoin(applicationEvent, eq(applicationEvent.id, eventId))
-        .where(isTarget);
-      const isOpen = db
-        .select({
-          isOpen: "jobId" in target ? sql<number>`${jobIsOpen(db, target.jobId)}` : sql<number>`0`,
-        })
-        .from(sql`(select 1)`);
-      const results = await db.batch([
-        isOpen,
-        ...(save ? [save] : []),
-        ...(copy ? [copy.insert] : []),
-        send,
-        log,
-        find,
-      ]);
-      const [known] = results[0];
-      const [found] = results.at(-1) as Awaited<typeof find>;
-      if (found?.event) return ok({ id: found.id });
-      if (found) return fail("already_sent");
-      return fail(known?.isOpen ? "cap_reached" : "not_found");
+        .where(and(isMine, eq(application.id, id), isNull(application.jobId)));
+      return meta.changes === 1 ? ok(undefined) : fail("not_found");
     },
 
     /**

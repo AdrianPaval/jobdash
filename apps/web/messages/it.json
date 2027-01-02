@@ -476,7 +476,22 @@
     "deleteText": "Verranno eliminati la cronologia, le note e la copia del CV inviato.",
     "deleteTextNoCv": "Verranno eliminate la cronologia e le note.",
     "deleted": "Candidatura eliminata.",
-    "notSentYet": "Non ancora inviata. È in “Da candidarsi”."
+    "notSentYet": "Non ancora inviata. È in “Da candidarsi”.",
+    "addJob": "Aggiungi un annuncio a mano",
+    "addSavedHelp": "Per un annuncio trovato altrove. Va in “Da candidarsi”, senza punteggio di corrispondenza.",
+    "addSentHelp": "Per un annuncio trovato altrove a cui hai già risposto.",
+    "jobTitle": "Ruolo",
+    "company": "Azienda",
+    "jobLink": "Link all’annuncio (facoltativo)",
+    "noTitle": "Inserisci il ruolo.",
+    "noCompany": "Inserisci l’azienda.",
+    "badLink": "Inserisci un link completo, che inizi con https://",
+    "add": "Aggiungi",
+    "addSent": "Aggiungi come inviata",
+    "added": "Aggiunto a “Da candidarsi”.",
+    "editDetails": "Modifica i dati",
+    "externalWhy": "Questo annuncio non è in Cerca, quindi non ha un punteggio di corrispondenza.",
+    "detailsSaved": "Dati salvati."
   },
   "cvs": {
     "emptyTitle": "Ancora nessun CV",
