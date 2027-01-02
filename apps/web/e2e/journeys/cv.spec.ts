@@ -463,7 +463,7 @@ test("what a CV lacks is counted, and one press leads to it", async ({ page, mes
   await page.keyboard.type("Lead developer");
   await page.keyboard.press("Tab");
   await page.keyboard.type("Cantiere Nove (demo)");
-  for (const width of [1366, 1024, 820]) {
+  for (const width of [1440, 1366, 1280, 1024, 820, 768]) {
     await page.setViewportSize({ width, height: 700 });
     await field("fullName").click();
     await check.click();
@@ -502,7 +502,7 @@ test("a damaged CV shows all it has, keeps its skills, and can be downloaded and
   const damage = app.DB.prepare("UPDATE cv SET content = ?, content_schema_version = 1");
   await damage.bind(stored).run();
   await page.goto("/cvs");
-  await expect(page.getByText(repair.tag)).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2 }).getByText(repair.tag)).toBeVisible();
   await expectAccessible(page);
   await page.getByRole("link", { name: "One", exact: true }).click();
   await expect(page.getByText(repair.title)).toBeVisible();

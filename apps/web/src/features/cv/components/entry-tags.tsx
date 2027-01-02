@@ -2,7 +2,7 @@ import type { CvSkill, SkillOption } from "@jobdash/core";
 import { Check, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useId, useMemo, useRef } from "react";
-import type { Asked } from "../use-market";
+import type { Asked } from "../read-cv";
 import { SkillPicker } from "./skill-picker";
 
 /** What tagging needs to know of the CV, the same for each of its entries. */

@@ -20,6 +20,10 @@ export const cvIdSchema = z.object({ id: z.string().min(1).max(64) });
 export const newCvSchema = z.object({ name, language, targetRoleId });
 export type NewCv = z.infer<typeof newCvSchema>;
 
+/** A copy of one's own CV. */
+export const cvCopySchema = cvIdSchema.extend({ name: name.min(1), language, targetRoleId });
+export type CvCopy = z.infer<typeof cvCopySchema>;
+
 export const cvSkillSchema = z.object({
   skillId,
   /** 0 is under a year. */
@@ -53,6 +57,8 @@ export const cvChangesSchema = cvIdSchema.extend({
   targetRoleId: targetRoleId.optional(),
   template: z.enum(CV_TEMPLATES).optional(),
   templateOptions: CvTemplateOptions.optional(),
+  /** Puts the translate notice away. Only a copy brings it. */
+  needsTranslation: z.literal(false).optional(),
   text: cvTextSchema.optional(),
   setSkills: z.array(cvSkillSchema).max(MAX_CV_SKILLS).optional(),
   removeSkills: z.array(skillId).max(MAX_CV_SKILLS).optional(),

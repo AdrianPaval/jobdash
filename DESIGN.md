@@ -380,9 +380,9 @@ Breakpoints follow the app:
 Decided in [Prototype the CV builder](docs/planning/issues/27-prototype-cv-builder.md) on 2026-12-23 (structure "B · Paper", plane "B2 · Tray").
 
 **CVs list:** a ledger of 8px-radius sheets on a 96px | fluid | actions grid.
-- **Thumbnail:** the CV's first page in its template, read-only.
+- **Thumbnail:** the CV's first page in its template, read-only, 96 by 136px. Made of HTML, so the list doesn't load the PDF code. Pressing it opens the CV, and screen readers skip it: the name beside it is the link (2027-01-02, [#27](https://github.com/AdrianPaval/jobdash/issues/27)).
 - **Name line:** the name, the EN/IT tag, the Active tag, and "Needs repair" when the CV needs repair.
-- **Meta line:** the target role (or "No target role") and "Last edited 21 Dec 2026, 19:40".
+- **Meta line:** the target role (or "No target role"), the skill count and "Last edited 21 Dec 2026, 19:40".
 - **"Cloned from <name>"** links one level up.
 - **Fit line:** the market-fit figure with its scope, shown only when the CV has a target role and the pool is big enough.
 - **Row actions:** Make active (absent on the active row), Duplicate, and Delete as an icon button whose label names the CV.
@@ -395,7 +395,7 @@ Decided in [Prototype the CV builder](docs/planning/issues/27-prototype-cv-build
 **CV editor:** the page itself is the editor, in the main column, with the plane beside it.
 1. **Header:** "← All CVs", then the CV name, its language tag, the Active tag or a Make active button, and "Cloned from".
 2. **Translate notice** (cross-language clones only; see Components).
-3. **Bar:** sticky at the top of the column. In order: the save status, "N things to check", then at the right CV details (below 1024px only), "Tailor for a job…", Duplicate and Export PDF. The field status line has a line of its own under them, always there, so nothing moves when a field gets or loses the focus (2027-01-01, [#26](https://github.com/AdrianPaval/jobdash/issues/26)).
+3. **Bar:** sticky at the top of the column. In order: the save status, "N things to check", then at the right CV details (below 1024px only), "Tailor for a job…", Duplicate and Export PDF. Where the bar is narrower than 45rem, Duplicate is its icon only, with its name in the tooltip, so the bar stays one row (2027-01-02, [#27](https://github.com/AdrianPaval/jobdash/issues/27)). The field status line has a line of its own under them, always there, so nothing moves when a field gets or loses the focus (2027-01-01, [#26](https://github.com/AdrianPaval/jobdash/issues/26)).
 4. **The page:** the CV in its template at real proportions on a white sheet, with every printed field editable in place.
 
 **Plane (B2):** the 400px detail plane, in this order:
@@ -783,11 +783,11 @@ Export opens the proof sheet: the exact PDF from `@react-pdf/renderer`, because 
 ### CV dialogs
 Flat 460px dialogs (Ruling border, no shadow) over the scrim. Focus starts in the first field and returns to the trigger.
 - **New CV:** name ("Leave it empty to use the role and language"), CV language as radios with "The language you write the CV in: headings, dates and skill names follow it.", target role (Select with "No target role" and the "Not listed? Pick the closest family." help), then Cancel and Create CV (Ink). A role fills the empty headline; the first CV becomes active, with a toast.
-- **Duplicate:** name ("<source> (copy)"), target role, language, then Cancel and Duplicate. The clone opens, is not active, and its toast offers "Make active".
+- **Duplicate:** name ("<source> (copy)"), target role, language, then Cancel and Duplicate. The clone opens, is not active, and its toast offers "Make active". Under the title: "A full copy of its own. Changing one never changes the other." An empty name becomes the suggested one. In the editor, what is still unsaved is saved first; if that fails, nothing is copied and the dialog says so (2027-01-02, [#27](https://github.com/AdrianPaval/jobdash/issues/27)).
 - **Delete:** an alertdialog naming the CV. Deleting the active CV names the new active one in the toast.
 
 ### Translate notice
-For a cross-language clone, until its first text edit or dismissal: a dashed Franking Grey sheet (8px radius) at the top of the editor, under the header and above the bar ("K1 · Banner"). A languages icon, "Text copied from 'Frontend · EN (demo)'. Translate it into Italian.", "Translate with AI" and its disclosure under it, and a dismiss ×. While a translation has open sections, the notice reads "Translation: 3 sections left to review" with Continue.
+For a cross-language clone, until its first text edit or dismissal: a dashed Franking Grey sheet (8px radius) at the top of the editor, under the header and above the bar ("K1 · Banner"). A languages icon, "Text copied from 'Frontend · EN (demo)'. Translate it into Italian.", "Translate with AI" and its disclosure under it, and a dismiss ×. It waits for a change of the words themselves: settings, skills, tags and the consent line leave it there. A dismissal is kept on every device. It also goes when the original is deleted, or when both CVs are in one language (2027-01-02, [#27](https://github.com/AdrianPaval/jobdash/issues/27)). "Translate with AI" comes with [#38](https://github.com/AdrianPaval/jobdash/issues/38). While a translation has open sections, the notice reads "Translation: 3 sections left to review" with Continue.
 
 ### AI panel
 Decided with the rest of the AI pieces in [Prototype the AI features UI](docs/planning/issues/31-prototype-ai-features-ui.md) on 2026-12-24. One flat sheet (Ruling border, 8px radius) that every AI result uses, wherever it opens.
@@ -834,12 +834,12 @@ In the plane, one row per skill: the name, its demand, the quote it rests on, an
 ### Needs repair
 A CV whose saved content still fails validation after upgrading ("R2 · Readable list"):
 - **Tag:** "Needs repair" (an alert icon, Letter Ink 1px border) on the list row and the page header. The list thumbnail is a plain tinted page with the same words, and Duplicate is disabled with the reason in its tooltip.
-- **Page:** no editor. Header actions: Copy all text, Download data (JSON) and Delete. A dashed notice: "This CV can't open in the editor. Part of its saved data doesn't fit the current format, so we're showing it exactly as saved, read-only. Nothing has been lost, and we've been told about it.", with a Meta line "Export and Duplicate come back once the CV is repaired. This CV's skills still work for matching." Until there is Export and Duplicate, it reads "This CV's skills still work for matching, and you can change them here.": CV settings and skills stay beside it, to edit (2027-01-01).
+- **Page:** no editor. Header actions: Copy all text, Download data (JSON) and Delete. A dashed notice: "This CV can't open in the editor. Part of its saved data doesn't fit the current format, so we're showing it exactly as saved, read-only. Nothing has been lost, and we've been told about it.", with a Meta line "Export and Duplicate come back once the CV is repaired. This CV's skills still work for matching." It goes on with "and you can change them here": CV settings and skills stay beside it, to edit (2027-01-01).
 - **Saved data:** a sheet of labelled fields by section (a 150px label column), empty values as "—". The field that fails is outlined with a 1.5px dashed ink border, with its reason beneath ("not a month or a year (expected like 2021-04 or 2021)"). No vermilion: nothing is missing, it just doesn't fit. What has no field of its own, such as a list that is gone, is said in the notice: "What doesn't fit: Project. Nothing is saved here." (2027-01-01).
 
 ### Toasts and limit lines
 - **Toast:** a flat sheet at the bottom centre (Ruling border, 8px radius), `role="status"`, with up to one action link (Undo, Make active) and a dismiss ×.
-- **Cap line:** at the cap, New CV and Duplicate stay enabled; pressing them shows a flat info line under the header: "You can keep up to 5 CVs in the demo. Delete one to add another." (20 for members, 50 for the owner, without "in the demo").
+- **Cap line:** at the cap, New CV and Duplicate stay enabled; pressing them shows a flat info line under the header, and scrolls to it: "You can keep up to 5 CVs in the demo. Delete one to add another." (20 for members, 50 for the owner, without "in the demo").
 
 ### Supporting marks
 - **Demo label:** a 12px, weight-600 tag with a dashed Franking Grey border, placed on the scope line. Its wording depends on the environment (ADR 0023): a production guest's sandbox reads "Sandbox · demo CV, real jobs" (IT "Sandbox · CV dimostrativo, annunci reali"); preview reads "Demo data: sample jobs, not real postings". Demo and sandbox accounts must always show it; members and the owner never do in production.

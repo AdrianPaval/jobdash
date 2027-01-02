@@ -1,0 +1,1 @@
+ALTER TABLE `cv` ADD `needs_translation` integer DEFAULT false NOT NULL;

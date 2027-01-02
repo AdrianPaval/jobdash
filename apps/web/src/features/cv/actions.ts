@@ -1,11 +1,16 @@
 "use server";
 
-import { cvChangesSchema, cvIdSchema, newCvSchema } from "@jobdash/core/schemas";
+import { cvChangesSchema, cvCopySchema, cvIdSchema, newCvSchema } from "@jobdash/core/schemas";
 import { defineAction } from "@/server/define-action";
 import { marketFitSchema } from "./schemas";
 
 export const createCv = defineAction({ capability: "cv:manage", input: newCvSchema }, (core, cv) =>
   core.cv.create(cv),
+);
+
+export const duplicateCv = defineAction(
+  { capability: "cv:clone", input: cvCopySchema },
+  (core, copy) => core.cv.clone(copy),
 );
 
 export const saveCv = defineAction(

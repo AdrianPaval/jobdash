@@ -1,5 +1,5 @@
 import type { CvSkill } from "@jobdash/core";
-import type { Asked } from "./use-market";
+import type { Asked } from "./read-cv";
 
 /** What the Compact template puts together, in its order. A language here is one to program in. */
 const GROUPS = {

@@ -19,7 +19,8 @@ import {
 } from "../entries";
 import type { TagTools } from "./entry-tags";
 import { EntryTray, type TrayField } from "./entry-tray";
-import { HEADINGS, type PrintWords, type Template } from "./paper-page";
+import { HEADINGS } from "../looks";
+import type { PrintWords, Template } from "./paper-page";
 import { PaperField } from "./paper-field";
 
 type Props = {

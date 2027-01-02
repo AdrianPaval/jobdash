@@ -12,8 +12,13 @@ import { CvEditor } from "./cv-editor";
 
 const router = { push: vi.fn(), refresh: vi.fn() };
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
-const server = vi.hoisted(() => ({ saveScope: vi.fn(() => Promise.resolve({ ok: true })) }));
+const server = vi.hoisted(() => ({
+  saveScope: vi.fn(() => Promise.resolve({ ok: true })),
+  duplicateCv: vi.fn(),
+  makeCvActive: vi.fn(() => Promise.resolve({ ok: true })),
+}));
 vi.mock("@/features/jobs/actions", () => server);
+vi.mock("../actions", () => server);
 
 const skill = (id: number, en: string, it = en, isLanguage = false): SkillOption => ({
   id,
@@ -68,6 +73,8 @@ const CV: Cv = {
   skills: [onCv(3, 4), onCv(2)],
   template: "letter",
   templateOptions: { techLine: true, skillYears: false },
+  clonedFrom: null,
+  needsTranslation: false,
   content: {
     basics: {
       fullName: "Alex Rossi",
@@ -968,4 +975,77 @@ test("a full CV offers only its own skills as tags", async () => {
   await expect.element(tags.getByText(t.tags.cvFull)).toBeVisible();
   await tagPicker().fill("typ");
   await expect.element(tags.getByRole("option")).toHaveAttribute("aria-disabled", "true");
+});
+
+const COPY: Cv = {
+  ...CV,
+  ...{ id: "cv-2", language: "it", isActive: false, needsTranslation: true },
+  clonedFrom: { id: "cv-1", name: "Frontend" },
+};
+/** Without the styles both are there, and the page moves under a mouse, so it is pressed by key. */
+const duplicateButton = () =>
+  page.getByRole("button", { name: `${t.duplicate}: Frontend` }).first();
+const notice = () => page.getByText("Text copied from “Frontend”. Translate it into Italian.");
+
+test("the translate notice goes away when the server says that the text was edited", async () => {
+  await renderEditor(COPY);
+  await expect.element(notice()).toBeVisible();
+  await years("React").fill("7");
+  await vi.waitFor(() => {
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+  await expect.element(notice()).toBeVisible();
+  save.mockResolvedValue({ ok: true, value: { needsTranslation: false } });
+  await field("fullName").fill("Alessandra Rossi");
+  await expect.element(notice()).not.toBeInTheDocument();
+});
+
+test("the translate notice can be dismissed, which is saved", async () => {
+  await renderEditor(COPY);
+  await page.getByRole("button", { name: t.dismiss }).click();
+  await expect.element(notice()).not.toBeInTheDocument();
+  await vi.waitFor(() => {
+    expect(save).toHaveBeenCalledWith({ id: "cv-2", needsTranslation: false });
+  });
+});
+
+test("Duplicate saves what is still unsaved first, and copies the CV as it is now", async () => {
+  server.duplicateCv.mockResolvedValue({
+    ok: true,
+    value: { id: "cv-9", name: "Mine", isActive: false },
+  });
+  await renderEditor();
+  await field("fullName").fill("Alessandra Rossi");
+  duplicateButton().element().focus();
+  await userEvent.keyboard("{Enter}");
+  const dialog = page.getByRole("dialog", { name: t.duplicateTitle });
+  const name = dialog.getByRole("textbox", { name: t.name });
+  await expect.element(name).toHaveValue("Frontend (copy)");
+  await expect.element(name).toHaveFocus();
+  await name.fill("Mine");
+  await dialog.getByRole("radio", { name: t.italian }).click();
+  await dialog.getByRole("button", { name: t.duplicate }).click();
+  await vi.waitFor(() => {
+    expect(router.push).toHaveBeenCalledWith("/cvs/cv-9");
+  });
+  expect(server.duplicateCv).toHaveBeenCalledWith({
+    ...{ id: "cv-1", name: "Mine", language: "it", targetRoleId: 7 },
+  });
+  const [savedAt = 0] = save.mock.invocationCallOrder;
+  expect(savedAt).toBeLessThan(server.duplicateCv.mock.invocationCallOrder[0] ?? 0);
+  // The router is a fake, so the page never changes and the dialog stays open over the message.
+  const makeActive = page.getByRole("button", { name: t.makeActive, includeHidden: true });
+  (makeActive.element() as HTMLButtonElement).click();
+  expect(server.makeCvActive).toHaveBeenCalledWith({ id: "cv-9" });
+});
+
+test("Duplicate doesn't copy a CV whose last changes can't be saved", async () => {
+  await renderEditor();
+  await field("email").fill("half an address");
+  duplicateButton().element().focus();
+  await userEvent.keyboard("{Enter}");
+  const dialog = page.getByRole("dialog", { name: t.duplicateTitle });
+  await dialog.getByRole("button", { name: t.duplicate }).click();
+  await expect.element(dialog.getByText(t.copyUnsaved)).toBeVisible();
+  expect(server.duplicateCv).not.toHaveBeenCalled();
 });

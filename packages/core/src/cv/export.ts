@@ -111,6 +111,7 @@ export async function exportCvs(db: Db, userId: string) {
       // As they are stored when they can't be read: one bad CV must not stop the export.
       templateOptions: readTemplateOptions(row.templateOptions) ?? row.templateOptions,
       clonedFrom: nameOf.get(row.clonedFromCvId ?? "") ?? null,
+      needsTranslation: row.needsTranslation,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
       content: parsed.ok

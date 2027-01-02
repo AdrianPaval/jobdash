@@ -202,10 +202,17 @@ const CASES: IsolationMap<UserFacades> = {
       const [mine, theirs] = await twoOwnersOfCvs(world);
       expect(await mine.cv.get({ id: theirs.id })).toEqual(NOT_FOUND);
     },
-    listDamaged: async (world) => {
+    listWhole: async (world) => {
       const [mine, theirs] = await twoOwnersOfCvs(world);
-      await env.DB.prepare("UPDATE cv SET content = '{oops' WHERE id = ?").bind(theirs.id).run();
-      expect(await mine.cv.listDamaged()).toEqual({ ok: true, value: [] });
+      const answer = await mine.cv.listWhole();
+      expect(answer).toMatchObject({ ok: true, value: [{ id: mine.id }] });
+      expect(JSON.stringify(answer)).not.toContain(theirs.id);
+    },
+    clone: async (world) => {
+      const [mine, theirs] = await twoOwnersOfCvs(world);
+      const copy = { name: "Taken", language: "en", targetRoleId: null } as const;
+      expect(await mine.cv.clone({ id: theirs.id, ...copy })).toEqual(NOT_FOUND);
+      expect(await mine.cv.list()).toMatchObject({ value: { cvs: [{ id: mine.id }] } });
     },
     create: async (world) => {
       const [mine, theirs] = await twoOwnersOfCvs(world);

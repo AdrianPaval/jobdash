@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { SECTION_HEADING } from "@/ui/section-heading";
 import { SkillPicker } from "./skill-picker";
 import { SkillRow, type SkillUse } from "./skill-row";
-import type { Asked } from "../use-market";
+import type { Asked } from "../read-cv";
 
 type Props = {
   skills: CvSkill[];

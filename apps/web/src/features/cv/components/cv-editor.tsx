@@ -31,32 +31,31 @@ import { SelectField } from "@/ui/field";
 import {
   isWaiting,
   keepTags,
-  readEntries,
-  readLinks,
   readUrl,
   SECTIONS,
   thisMonth,
   toSaved,
   toSavedLinks,
-  type Entries as AllEntries,
-  type Link,
 } from "../entries";
 import { findChecks, type Check } from "../checks";
 import { printCv } from "../print-cv";
 import { printSkills, printTags } from "../print-skills";
+import { listsOf, textOf, type Lists } from "../read-cv";
 import { useMarket, type ReadMarket } from "../use-market";
 import { CV_DETAILS, CvDetails, CvDetailsSheet } from "./cv-details";
 import { CvSettings, type Settings } from "./cv-settings";
 import { CvSkills } from "./cv-skills";
+import { DuplicateCv } from "./duplicate-cv";
 import { Entries } from "./entries";
 import { FieldReport, type FocusedField } from "./field-report";
-import { PaperPage, type PrintWords, type PageText, type TextField } from "./paper-page";
+import { PaperPage, type PrintWords, type TextField } from "./paper-page";
 import { Links } from "./links";
 import { MarketFit } from "./market-fit";
 import { ProofSheet } from "./proof-sheet";
 import { ReadingPage } from "./reading-page";
 import { RoleOptions } from "./role-options";
 import { SaveStatus } from "./save-status";
+import { TranslateNotice } from "./translate-notice";
 import { useAutosave } from "./use-autosave";
 
 type Props = {
@@ -79,7 +78,6 @@ type Props = {
   children?: ReactNode;
 };
 
-type Lists = AllEntries & { links: Link[] };
 /** The sections whose entries say which skills were used. */
 const TAGGED = ["experience", "projects"] as const;
 const idsOf = (skills: CvSkill[]) => new Set(skills.map(({ skillId }) => skillId));
@@ -106,6 +104,7 @@ export function CvEditor(props: Props) {
   const [isSheetOpen, setIsSheetOpen] = useState(startWithSkills);
   /** Until the text is touched. Later, a turned tablet must not take the focus out of it. */
   const [isNew, setIsNew] = useState(startWithSkills);
+  const [isTranslating, setIsTranslating] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   /** The one that was pressed: a phone has its own, in another place. */
   const exportButton = useRef<HTMLButtonElement>(null);
@@ -121,6 +120,9 @@ export function CvEditor(props: Props) {
       setText((now) => ({ ...now, headline: headline ?? "" }));
     }, []),
     onNewRole: useCallback(() => void load(), [load]),
+    onTranslating: useCallback(() => {
+      setIsTranslating(true);
+    }, []),
   });
 
   const describe = (one: Check) =>
@@ -303,6 +305,16 @@ export function CvEditor(props: Props) {
     exportButton.current = currentTarget;
     setIsExporting(true);
   };
+  const duplicate = (className: string, isCompact = false) =>
+    cv.content && (
+      <DuplicateCv
+        cv={{ ...settings, id: cv.id, role: cv.role }}
+        roles={roles}
+        maxName={limits.name}
+        saveFirst={flush}
+        {...{ className, isCompact }}
+      />
+    );
   const { label, length, max } = focused ?? { label: "", length: 0, max: Infinity };
   const counter = length >= max * 0.8 && t("counter", { count: length, max });
 
@@ -319,9 +331,20 @@ export function CvEditor(props: Props) {
     >
       <div className="min-w-0">
         {props.children}
+        {cv.needsTranslation && cv.clonedFrom && cv.content && !isTranslating && (
+          <TranslateNotice
+            source={cv.clonedFrom.name}
+            language={language}
+            onDismiss={() => {
+              setIsTranslating(true);
+              edit({ needsTranslation: false });
+              document.getElementById("content")?.focus();
+            }}
+          />
+        )}
         {/* What the status says has a line of its own. So the bar and the page under it stay where
             they are, and a button is still under the pointer once the field before it lost the focus. */}
-        <div className="top-0 z-10 flex max-w-[780px] flex-wrap items-center gap-x-4 bg-ground py-0.5 md:sticky">
+        <div className="top-0 z-10 @container flex max-w-[780px] flex-wrap items-center gap-x-2 bg-ground py-0.5 md:sticky">
           <SaveStatus status={status} />
           {checks.length > 0 && (
             <button
@@ -359,6 +382,7 @@ export function CvEditor(props: Props) {
             <CvDetailsSheet isOpen={isSheetOpen} onOpenChange={setIsSheetOpen}>
               {details}
             </CvDetailsSheet>
+            {duplicate("handheld:hidden", true)}
             {cv.content && (
               <Button size="small" className="handheld:hidden" onClick={exportPdf}>
                 <FileDown aria-hidden size={16} />
@@ -375,6 +399,7 @@ export function CvEditor(props: Props) {
                 <FileDown aria-hidden size={16} />
                 {t("export.title")}
               </Button>
+              {duplicate("mt-2 w-full")}
               <a
                 href={`#${CV_DETAILS}`}
                 className="my-1 inline-flex min-h-10 items-center gap-1.5 font-semibold underline underline-offset-2"
@@ -472,20 +497,3 @@ export function CvEditor(props: Props) {
     </div>
   );
 }
-
-const textOf = ({ content }: Cv): PageText => ({
-  fullName: content?.basics.fullName ?? "",
-  headline: content?.basics.headline ?? "",
-  email: content?.basics.email ?? "",
-  phone: content?.basics.phone ?? "",
-  city: content?.basics.location.city ?? "",
-  summary: content?.summary ?? "",
-});
-
-const listsOf = ({ content }: Cv): Lists => ({
-  links: readLinks(content?.basics.links ?? []),
-  experience: readEntries("experience", content?.experience ?? []),
-  projects: readEntries("projects", content?.projects ?? []),
-  education: readEntries("education", content?.education ?? []),
-  certifications: readEntries("certifications", content?.certifications ?? []),
-});

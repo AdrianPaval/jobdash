@@ -1,14 +1,11 @@
 "use client";
 
 import type { MarketFit, Scope } from "@jobdash/core";
-import { FIT_SKILLS } from "@jobdash/core/fit";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ActionResult } from "@/server/define-action";
+import { askedIn } from "./read-cv";
 
 export type ReadMarket = (input: { id: string; scope: Scope }) => Promise<ActionResult<MarketFit>>;
-
-/** What the market asks for: the share of jobs, and the place in the order of demand. */
-export type Asked = ReadonlyMap<number, { share: number; rank: number; isCounted: boolean }>;
 
 type Start = { id: string; market: MarketFit; scope: Scope; read: ReadMarket };
 
@@ -36,18 +33,7 @@ export function useMarket({ id, market: first, scope: firstScope, read }: Start)
     setState(answer?.ok ? "ready" : "failed");
   }, [id, read]);
 
-  const asked = useMemo(
-    (): Asked | null =>
-      market.status === "ok"
-        ? new Map(
-            market.skills.map(({ id: skillId, share }, index) => [
-              skillId,
-              { share, rank: index + 1, isCounted: index < FIT_SKILLS },
-            ]),
-          )
-        : null,
-    [market],
-  );
+  const asked = useMemo(() => askedIn(market), [market]);
 
   return {
     market,
