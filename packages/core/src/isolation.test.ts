@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { strFromU8, unzipSync } from "fflate";
 import { expect, test } from "vitest";
+import type { Move } from "./applications/sent";
 import type { UserFacades } from "./facades";
 import {
   addAccount,
@@ -65,6 +66,20 @@ const twoLists = async (world: TestCore) => {
 };
 /** With the test clock's day, and no CV. */
 const SENT = { cvId: null, sentOn: "2026-06-15" };
+const SEEN: Move[] = [{ status: "applied", on: SENT.sentOn }];
+
+/** An application that someone else sent. `unchanged` fails if it isn't as it was. */
+async function theirSent(world: TestCore) {
+  const [{ applications: mine }, { applications: theirs, saved }] = await twoLists(world);
+  const [id = ""] = saved;
+  await theirs.markSent({ target: { id }, ...SENT });
+  const before = await theirs.get({ id });
+  const unchanged = async () => {
+    expect(before).toMatchObject({ ok: true });
+    expect(await theirs.get({ id })).toEqual(before);
+  };
+  return { id, mine, theirs, unchanged };
+}
 const INVITE = { role: "user", lang: "en", days: 7, maxUses: 1 } as const;
 
 type Admin = UserFacades["admin"];
@@ -211,7 +226,37 @@ const CASES: IsolationMap<UserFacades> = {
       const [mine, theirs] = await twoLists(world);
       const [id = ""] = theirs.saved;
       await theirs.applications.markSent({ target: { id }, ...SENT });
-      expect(await mine.applications.list()).toEqual({ ok: true, value: [] });
+      expect(await mine.applications.list({ view: "active" })).toEqual({
+        ok: true,
+        value: { sent: [], counts: { active: 0, finished: 0 } },
+      });
+    },
+    move: async (world) => {
+      const { id, mine, unchanged } = await theirSent(world);
+      expect(await mine.move({ id, seen: SEEN, to: "offer", on: SENT.sentOn })).toEqual(NOT_FOUND);
+      await unchanged();
+    },
+    undoMove: async (world) => {
+      const { id, mine, theirs } = await theirSent(world);
+      const moved = await theirs.move({ id, seen: SEEN, to: "offer", on: SENT.sentOn });
+      const eventId = moved.ok ? moved.value.eventId : "";
+      expect(await mine.undoMove({ id, eventId, cleared: null })).toEqual(NOT_FOUND);
+      expect(await theirs.get({ id })).toMatchObject({ value: { status: "offer" } });
+      // Nor through an application of their own.
+      const own = (await theirSent(world)).id;
+      expect(await theirs.undoMove({ id: own, eventId, cleared: null })).toEqual(NOT_FOUND);
+      expect(await theirs.get({ id })).toMatchObject({ value: { status: "offer" } });
+    },
+    editHistory: async (world) => {
+      const { id, mine, unchanged } = await theirSent(world);
+      expect(await mine.editHistory({ id, seen: SEEN, days: ["2026-06-01"] })).toEqual(NOT_FOUND);
+      await unchanged();
+    },
+    setNextStep: async (world) => {
+      const { id, mine, unchanged } = await theirSent(world);
+      const nextStep = { on: "2026-06-20", label: null };
+      expect(await mine.setNextStep({ id, nextStep })).toEqual(NOT_FOUND);
+      await unchanged();
     },
     get: async (world) => {
       const [mine, theirs] = await twoLists(world);

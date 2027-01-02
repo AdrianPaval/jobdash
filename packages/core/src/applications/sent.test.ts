@@ -269,8 +269,14 @@ test("the list has what is going on: next steps first, then the longest wait", a
   await sentOn("Planned soon", "2026-06-13", { nextStepOn: "2026-06-16" });
   await sentOn("Over", "2026-04-01", { status: "rejected" });
   await makeExternal(world, actor, { externalTitle: "Only saved" });
-  const list = await applications.list();
-  expect(list.ok && list.value.map(({ external }) => external?.title)).toEqual([
+  await sentOn("Over later", "2026-04-01", { status: "withdrawn", statusSince: "2026-06-01" });
+  const titles = async (view: "active" | "finished") => {
+    const list = await applications.list({ view });
+    expect(list).toMatchObject({ value: { counts: { active: 4, finished: 2 } } });
+    return list.ok && list.value.sent.map(({ external }) => external?.title);
+  };
+  expect(await titles("finished")).toEqual(["Over later", "Over"]);
+  expect(await titles("active")).toEqual([
     "Planned soon",
     "Planned later",
     "Old",

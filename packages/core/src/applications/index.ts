@@ -11,6 +11,7 @@ import type { JobList } from "../jobs/index";
 import { fail, ok, type Result } from "../result";
 import { sharesOf } from "../scoring/match";
 import { APPLICATION_CAPS } from "./limits";
+import { createMoves } from "./moves";
 import type { SaveJob } from "./schemas";
 import { createSentApplications, type SentStatus } from "./sent";
 
@@ -106,6 +107,7 @@ export const createApplications = (
 
   return {
     ...createSentApplications(deps, actor),
+    ...createMoves(deps, actor),
 
     /** The jobs this user means to apply to, and those that have gone since they were saved. */
     applyNext: async (): Promise<Result<ApplyNext, "not_found">> => {

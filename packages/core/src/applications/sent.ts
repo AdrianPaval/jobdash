@@ -3,6 +3,7 @@ import { application, applicationEvent, type SENT_STATUSES } from "@jobdash/db/s
 import {
   and,
   asc,
+  desc,
   eq,
   exists,
   inArray,
@@ -31,7 +32,7 @@ import { toJobRow, type JobRow } from "../jobs/job-row";
 import { fail, ok, type Result } from "../result";
 import { createScoring } from "../scoring/market-fit";
 import { APPLICATION_CAPS } from "./limits";
-import type { MarkSent } from "./schemas";
+import type { ListView, MarkSent, NextStep } from "./schemas";
 
 export type SentStatus = (typeof SENT_STATUSES)[number];
 /** A move, and the calendar day it happened: `YYYY-MM-DD`. */
@@ -47,13 +48,20 @@ export type SentApplication = {
   closedAt: Date | null;
   /** The copy of the CV that was sent. Null when none was recorded. */
   cv: { name: string; language: CvLanguage; recordedAt: Date } | null;
+  /** Null on one that is finished, too. */
+  nextStep: NextStep | null;
 } & (
   | { job: JobRow; external: null }
   | { job: null; external: { title: string; company: string; url: string | null } }
 );
 
 const ACTIVE = ["applied", "interviewing", "offer"] as const;
+export const FINISHED = ["rejected", "withdrawn"] as const;
 const DAY = 24 * 60 * 60 * 1000;
+
+/** Whether it can't be the user's own day yet. Where it is earliest it is tomorrow in UTC, never later. */
+export const isTooLate = (day: string, now: number) =>
+  day > new Date(now + DAY).toISOString().slice(0, 10);
 
 /** Whether an application still uses this copy of a CV. */
 const isUsedCopy = (db: Db) => (id: SQLWrapper) =>
@@ -84,21 +92,27 @@ export const createSentApplications = (deps: Deps, actor: Actor) => {
     return market.ok && market.value.status === "ok" ? market.value.skills.map(({ id }) => id) : [];
   };
 
-  const read = async (which: SQL | undefined): Promise<SentApplication[]> => {
+  const waitingLongest = [
+    // What is planned first, the earliest day on top. Then the ones that wait longest.
+    asc(isNull(application.nextStepOn)),
+    asc(application.nextStepOn),
+    asc(application.statusSince),
+    asc(application.createdAt),
+    asc(application.id),
+  ];
+  const latest = [desc(application.statusSince), desc(application.updatedAt), asc(application.id)];
+
+  const read = async (
+    which: SQL | undefined,
+    order = waitingLongest,
+  ): Promise<SentApplication[]> => {
     const where = and(isSent, which);
     const [rows, events, jobs, copies] = await db.batch([
       db
         .select()
         .from(application)
         .where(where)
-        .orderBy(
-          // What is planned first, the earliest day on top. Then the ones that wait longest.
-          asc(isNull(application.nextStepOn)),
-          asc(application.nextStepOn),
-          asc(application.statusSince),
-          asc(application.createdAt),
-          asc(application.id),
-        ),
+        .orderBy(...order),
       db
         .select({
           applicationId: applicationEvent.applicationId,
@@ -131,6 +145,7 @@ export const createSentApplications = (deps: Deps, actor: Actor) => {
         history: events.flatMap(({ applicationId, ...move }) =>
           applicationId === id ? [move] : [],
         ),
+        nextStep: row.nextStepOn ? { on: row.nextStepOn, label: row.nextStepLabel } : null,
         cv: copy && row.cvRecordedAt ? { ...copy, recordedAt: row.cvRecordedAt } : null,
       };
       const found = jobOf.get(row.jobId ?? 0);
@@ -151,9 +166,27 @@ export const createSentApplications = (deps: Deps, actor: Actor) => {
   };
 
   return {
-    /** The ones still going on: those with a next step first, then the ones that wait longest. */
-    list: async (): Promise<Result<SentApplication[], "not_found">> =>
-      mayManage ? ok(await read(inArray(application.status, [...ACTIVE]))) : fail("not_found"),
+    /**
+     * The ones still going on, those with a next step first and then the longest wait, or the finished
+     * ones, the latest first. `counts` is of both.
+     */
+    list: async ({
+      view,
+    }: {
+      view: ListView;
+    }): Promise<
+      Result<{ sent: SentApplication[]; counts: Record<ListView, number> }, "not_found">
+    > => {
+      if (!mayManage) return fail("not_found");
+      const isActive = inArray(application.status, [...ACTIVE]);
+      const isFinished = inArray(application.status, [...FINISHED]);
+      const [sent, active, finished] = await Promise.all([
+        view === "active" ? read(isActive) : read(isFinished, latest),
+        db.$count(application, and(isMine, isActive)),
+        db.$count(application, and(isMine, isFinished)),
+      ]);
+      return ok({ sent, counts: { active, finished } });
+    },
 
     /** One that was sent. A saved job is in Apply next. */
     get: async ({ id }: { id: string }): Promise<Result<SentApplication, "not_found">> => {
@@ -195,9 +228,7 @@ export const createSentApplications = (deps: Deps, actor: Actor) => {
     > => {
       if (!mayManage) return fail("not_found");
       const now = new Date(clock.now());
-      // The user's own day. Where it is earliest it is tomorrow in UTC, never later.
-      if (sentOn > new Date(clock.now() + DAY).toISOString().slice(0, 10))
-        return fail("invalid_input");
+      if (isTooLate(sentOn, clock.now())) return fail("invalid_input");
       const frozen = cvId === null ? null : await freezeCv(db, userId, cvId, await demandFor(cvId));
       if (frozen && !frozen.ok) return frozen;
 
