@@ -250,3 +250,4 @@ The delete copy drops "and the copy of the CV you sent" when no CV was recorded.
   - **A never-saved job** that is undone goes to the end of Apply next, because it had no place there.
   - **Not there yet:** the Finished view, the next step, "No reply for n days", later moves and "Change the CV sent" ([#29](https://github.com/AdrianPaval/jobdash/issues/29)); adding a job by hand ([#30](https://github.com/AdrianPaval/jobdash/issues/30)). The list shows only the order it has: the ones waiting longest first.
   - The dialog suggests only the active CV. Without an active CV that can be read, it starts at "No CV recorded".
+- **Second part (2027-01-02):** `sentCv` gives an application with its whole copy, for View sent CV at `/applications/[id]/cv`. The page is HTML, and the PDF code loads only when Download PDF is pressed.

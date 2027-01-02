@@ -81,7 +81,7 @@ export default async function ApplicationPage({ params }: Props) {
         </Card>
         <div className="mt-3.5 grid items-start gap-3.5 lg:grid-cols-[minmax(0,1fr)_340px]">
           <div className="lg:order-2">
-            <CvSent cv={sent.cv} />
+            <CvSent id={id} cv={sent.cv} />
           </div>
           <TheJob sent={sent} detail={detail?.ok ? detail.value : null} />
         </div>
@@ -99,7 +99,7 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function CvSent({ cv }: Pick<SentApplication, "cv">) {
+function CvSent({ id, cv }: Pick<SentApplication, "id" | "cv">) {
   const t = useTranslations("applications");
   const locale = useLocale();
   return (
@@ -113,6 +113,12 @@ function CvSent({ cv }: Pick<SentApplication, "cv">) {
           <p className="mt-1 text-meta text-mute">
             {t("recorded", { date: formatDate(cv.recordedAt, locale) })}
           </p>
+          <Link
+            href={`/applications/${id}/cv`}
+            className={buttonClass({ size: "small", className: "mt-3 phone:min-h-10" })}
+          >
+            {t("viewCv")}
+          </Link>
         </>
       ) : (
         <p className="text-mute">{t("noCv")}</p>

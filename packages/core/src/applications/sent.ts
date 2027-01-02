@@ -13,13 +13,23 @@ import {
   type SQLWrapper,
 } from "drizzle-orm";
 import { can, type Actor } from "../access/index";
+import { createAccount } from "../account/index";
 import type { Deps } from "../create-core";
 import type { CvLanguage } from "../cv/content";
-import { copiesOf, freezeCv, isOwnCv, keepCopy, releaseCopies } from "../cv/snapshot";
+import {
+  copiesOf,
+  freezeCv,
+  isOwnCv,
+  keepCopy,
+  readCopy,
+  releaseCopies,
+  type SentCv,
+} from "../cv/snapshot";
 import { insertIf } from "../insert-capped";
 import { jobIsOpen, jobRowsOf } from "../jobs/by-id";
 import { toJobRow, type JobRow } from "../jobs/job-row";
 import { fail, ok, type Result } from "../result";
+import { createScoring } from "../scoring/market-fit";
 import { APPLICATION_CAPS } from "./limits";
 import type { MarkSent } from "./schemas";
 
@@ -56,7 +66,8 @@ export const releaseUnusedCopies = (db: Db, userId: string) =>
   releaseCopies(db, userId, isUsedCopy(db));
 
 /** The applications that were sent, and how they became so. */
-export const createSentApplications = ({ db, clock, ids }: Deps, actor: Actor) => {
+export const createSentApplications = (deps: Deps, actor: Actor) => {
+  const { db, clock, ids } = deps;
   const { userId } = actor;
   const mayManage = can(actor.role, "application:manage");
   const isMine = eq(application.userId, userId);
@@ -64,6 +75,14 @@ export const createSentApplications = ({ db, clock, ids }: Deps, actor: Actor) =
   const isSent = and(isMine, ne(application.status, "saved"));
   const some = (where: SQL | undefined) =>
     exists(db.select({ id: application.id }).from(application).where(where));
+
+  /** The order in which the CV's skills print today (ADR 0026). */
+  const demandFor = async (cvId: string) => {
+    const scope = await createAccount(deps, actor).scope();
+    if (!scope.ok) return [];
+    const market = await createScoring(deps, actor).marketFit({ cvId, scope: scope.value });
+    return market.ok && market.value.status === "ok" ? market.value.skills.map(({ id }) => id) : [];
+  };
 
   const read = async (which: SQL | undefined): Promise<SentApplication[]> => {
     const where = and(isSent, which);
@@ -143,6 +162,25 @@ export const createSentApplications = ({ db, clock, ids }: Deps, actor: Actor) =
       return found ? ok(found) : fail("not_found");
     },
 
+    /** An application with the whole copy of the CV that was sent, when one was recorded. */
+    sentCv: async ({
+      id,
+    }: {
+      id: string;
+    }): Promise<Result<{ application: SentApplication; cv: SentCv }, "not_found">> => {
+      if (!mayManage) return fail("not_found");
+      const which = eq(application.id, id);
+      const [[found], cv] = await Promise.all([
+        read(which),
+        readCopy(
+          db,
+          userId,
+          sql`(${db.select({ id: application.cvSnapshotId }).from(application).where(and(isSent, which))})`,
+        ),
+      ]);
+      return found && cv ? ok({ application: found, cv }) : fail("not_found");
+    },
+
     /**
      * Records that the user applied, and keeps a copy of the CV as it is now. `target` is a saved job, or
      * one of ours that may not be saved yet: that one counts towards the cap. Either all of it is
@@ -160,7 +198,7 @@ export const createSentApplications = ({ db, clock, ids }: Deps, actor: Actor) =
       // The user's own day. Where it is earliest it is tomorrow in UTC, never later.
       if (sentOn > new Date(clock.now() + DAY).toISOString().slice(0, 10))
         return fail("invalid_input");
-      const frozen = cvId === null ? null : await freezeCv(db, userId, cvId);
+      const frozen = cvId === null ? null : await freezeCv(db, userId, cvId, await demandFor(cvId));
       if (frozen && !frozen.ok) return frozen;
 
       const isTarget = and(

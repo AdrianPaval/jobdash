@@ -1,8 +1,9 @@
 import type { Page } from "@playwright/test";
 import { expectAccessible, expectBigTargets, expectNothingCutOff } from "../checks";
-import { fill, makeCv } from "../cv-page";
+import { fill, makeCv, partsOf as cvPartsOf } from "../cv-page";
 import { expect, test } from "../fixtures";
 import type { Messages } from "../messages";
+import { readPdf } from "../read-pdf";
 import { addThreeJobs } from "../three-jobs";
 
 const SEARCH = "/jobs?scope=global&sort=posted";
@@ -164,4 +165,84 @@ test("nobody sees someone else's application", async ({ page, messages }) => {
   await page.request.post("/api/test/sign-in", { data: { role: "user" } });
   const answer = await page.goto(href);
   expect(answer?.status()).toBe(404);
+});
+
+test("the sent CV can be read and downloaded as it was, whatever happens to the CV", async ({
+  page,
+  app,
+  messages,
+  locale,
+}) => {
+  const { applications, cvs } = messages;
+  const { dialog, panel, strip, notSent } = partsOf(page, messages);
+  const { field } = cvPartsOf(page, messages);
+  const language = locale?.startsWith("it") ? "IT" : "EN";
+  await makeCv(page, messages, "Workshop CV");
+  const write = async (name: string) => {
+    await field("fullName").fill(name);
+    await expect
+      .poll(() => app.DB.prepare("SELECT content FROM cv").first<string>("content"))
+      .toContain(name);
+  };
+  await write("Ada Demo");
+  const cvUrl = page.url();
+
+  await page.goto(SEARCH);
+  await page.locator("a[data-job]").filter({ visible: true, hasText: "Toolmaker" }).click();
+  await panel.getByRole("button", { name: applications.markSent }).click();
+  await dialog.getByRole("button", { name: applications.markSent }).click();
+  await panel.getByRole("link", { name: applications.view }).click();
+  await expect(page).toHaveURL(/\/applications\/.+/);
+  await expect(strip).toBeVisible();
+  const applicationUrl = page.url();
+
+  await page.goto(cvUrl);
+  await write("Zoe Changed");
+  await page.goto(applicationUrl);
+  const main = page.getByRole("main");
+  await main.getByRole("link", { name: applications.viewCv }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(applications.sentCv);
+  const sheet = main.getByRole("group", { name: applications.sentCv });
+  await expect(sheet).toContainText("Ada Demo");
+  await expect(main).not.toContainText("Zoe Changed");
+  await expect(
+    main.getByRole("link", { name: fill(applications.openCurrent, { name: "Workshop CV" }) }),
+  ).toBeVisible();
+  await expectAccessible(page);
+  await expectNothingCutOff(page);
+  await expectBigTargets(main);
+
+  const downloading = page.waitForEvent("download");
+  await main.getByRole("button", { name: cvs.export.download }).click();
+  const downloaded = await downloading;
+  expect(downloaded.suggestedFilename()).toBe(`Ada-Demo-CV-${language}.pdf`);
+  expect((await readPdf(await downloaded.path())).text).toContain("Ada Demo");
+
+  await app.DB.exec("DELETE FROM cv");
+  await page.reload();
+  await expect(main).toContainText(applications.originalGone);
+  await page.setViewportSize({ width: 390, height: 800 });
+  await expect(main.getByRole("group", { name: cvs.reading })).toContainText("Ada Demo");
+  await expectAccessible(page);
+  await expectBigTargets(main);
+
+  await main.getByRole("link", { name: applications.backToApplication }).click();
+  await notSent.click();
+  await expect(page).toHaveURL("/apply-next");
+  const answer = await page.goto(`${applicationUrl}/cv`);
+  expect(answer?.status()).toBe(404);
+});
+
+test("Undo still works from the application's own page", async ({ page, messages }) => {
+  const { applications } = messages;
+  const { dialog, panel, undo, queue } = partsOf(page, messages);
+  await page.goto(SEARCH);
+  await page.locator("a[data-job]").filter({ visible: true, hasText: "Toolmaker" }).click();
+  await panel.getByRole("button", { name: applications.markSent }).click();
+  await dialog.getByRole("button", { name: applications.markSent }).click();
+  await panel.getByRole("link", { name: applications.view }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Toolmaker");
+  await undo.click();
+  await expect(page).toHaveURL("/apply-next");
+  await expect(queue).toHaveText(["Toolmaker"]);
 });

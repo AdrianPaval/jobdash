@@ -290,3 +290,34 @@ test("Reset and the deletion of the account take the applications and the copies
   expect(await world.core.as(member).account.delete({ email })).toMatchObject({ ok: true });
   expect(await counts()).toEqual([0, 0, 0]);
 });
+
+test("the sent CV stays as it was when the CV changes, and when it is deleted", async () => {
+  const { applications, cv, cvId, send } = await start("A", "B");
+  await cv.update({ id: cvId, text: { fullName: "Ada Demo", summary: "Before." } });
+  const id = await send("A");
+  const before = await applications.sentCv({ id });
+  expect(before).toMatchObject({
+    ok: true,
+    value: {
+      application: { id, job: { title: "A" } },
+      cv: {
+        name: "Demo CV",
+        content: { basics: { fullName: "Ada Demo" }, summary: "Before." },
+        skills: [{ label: { en: "Docker" }, rank: null }],
+        current: { id: cvId, name: "Demo CV" },
+      },
+    },
+  });
+  const removeSkills = before.ok ? before.value.cv.skills.map(({ skillId }) => skillId) : [];
+  await cv.update({ id: cvId, name: "Renamed", text: { summary: "After." }, removeSkills });
+  const asSent = before.ok && before.value.cv;
+  expect(await applications.sentCv({ id })).toMatchObject({
+    value: { cv: { ...asSent, current: { id: cvId, name: "Renamed" } } },
+  });
+  await cv.delete({ id: cvId });
+  expect(await applications.sentCv({ id })).toMatchObject({
+    value: { cv: { ...asSent, current: null } },
+  });
+  const without = await send("B", null);
+  expect(await applications.sentCv({ id: without })).toEqual(refused("not_found"));
+});

@@ -3,11 +3,14 @@ import { FIT_SKILLS } from "@jobdash/core/fit";
 import type { PageText, PrintWords } from "./components/paper-page";
 import { readEntries, readLinks, type Entries, type Link } from "./entries";
 import { printCv } from "./print-cv";
-import { printSkills, printTags } from "./print-skills";
+import { printSkills, printTags, type Order } from "./print-skills";
 
 export type Lists = Entries & { links: Link[] };
 
-export const textOf = ({ content }: Cv): PageText => ({
+/** Of a CV, or of a copy of one. */
+type Content = Pick<Cv, "content">;
+
+export const textOf = ({ content }: Content): PageText => ({
   fullName: content?.basics.fullName ?? "",
   headline: content?.basics.headline ?? "",
   email: content?.basics.email ?? "",
@@ -16,7 +19,7 @@ export const textOf = ({ content }: Cv): PageText => ({
   summary: content?.summary ?? "",
 });
 
-export const listsOf = ({ content }: Cv): Lists => ({
+export const listsOf = ({ content }: Content): Lists => ({
   links: readLinks(content?.basics.links ?? []),
   experience: readEntries("experience", content?.experience ?? []),
   projects: readEntries("projects", content?.projects ?? []),
@@ -37,13 +40,15 @@ export const askedIn = (market: MarketFit | undefined): Asked | null =>
       )
     : null;
 
-/** What a CV prints as it is saved. */
-export function printSaved(cv: Cv, market: MarketFit | undefined, words: PrintWords) {
+type Saved = Content & Pick<Cv, "language" | "skills" | "templateOptions">;
+
+/** What a CV prints as it is saved. `asked` gives its skills their order. */
+export function printSaved(cv: Saved, asked: Order | null, words: PrintWords) {
   const { language, skills, templateOptions } = cv;
   return printCv({
     ...{ text: textOf(cv), lists: listsOf(cv), language, words },
     skills: printSkills(skills, {
-      ...{ language, words, asked: askedIn(market) },
+      ...{ language, words, asked },
       hasYears: templateOptions.skillYears,
     }),
     tagsOf: templateOptions.techLine ? (tags) => printTags(tags, skills, language) : null,

@@ -219,6 +219,14 @@ const CASES: IsolationMap<UserFacades> = {
       await theirs.applications.markSent({ target: { id }, ...SENT });
       expect(await mine.applications.get({ id })).toEqual(NOT_FOUND);
     },
+    sentCv: async (world) => {
+      const [mine, theirs] = await twoLists(world);
+      const [id = ""] = theirs.saved;
+      const cvId = await makeCv(world, theirs.actor);
+      await theirs.applications.markSent({ target: { id }, ...SENT, cvId });
+      expect(await theirs.applications.sentCv({ id })).toMatchObject({ ok: true });
+      expect(await mine.applications.sentCv({ id })).toEqual(NOT_FOUND);
+    },
     resortByMatch: async (world) => {
       const [mine, theirs] = await twoLists(world);
       await makeCv(world, mine.actor, { skills: ["docker"] });
