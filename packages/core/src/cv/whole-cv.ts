@@ -24,6 +24,7 @@ export const newCvRow = ({ content, now, ...values }: NewCvValues): typeof cv.$i
   template: "letter",
   templateOptions: JSON.stringify(DEFAULT_TEMPLATE_OPTIONS),
   clonedFromCvId: null,
+  needsTranslation: false,
   createdAt: now,
   updatedAt: now,
 });

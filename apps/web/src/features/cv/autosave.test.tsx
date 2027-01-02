@@ -137,10 +137,10 @@ test("a headline typed during a save isn't replaced by the one that followed the
   const sent = expect.objectContaining({ targetRoleId: 8 }) as object;
   autosave.edit({ targetRoleId: 8 });
   await autosave.flush();
-  expect(onSaved).toHaveBeenLastCalledWith(sent, "Data Analyst");
+  expect(onSaved).toHaveBeenLastCalledWith(sent, { newHeadline: "Data Analyst" });
   autosave.edit({ targetRoleId: 8 });
   await autosave.flush();
-  expect(onSaved).toHaveBeenNthCalledWith(2, sent, undefined);
+  expect(onSaved).toHaveBeenNthCalledWith(2, sent, {});
 });
 
 test("what can't be saved as it is stays unsaved, and holds up nothing else", async () => {

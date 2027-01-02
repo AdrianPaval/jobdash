@@ -151,7 +151,12 @@ test("a CV that can't be read comes with all that is stored, and we are told wit
   const content = { ...(await contentOf(world, id)), summary: "x".repeat(1201) };
   const stored = JSON.stringify(content);
   await world.db.update(cv).set({ content: stored }).where(eq(cv.id, id));
-  expect(await cvs.listDamaged()).toEqual({ ok: true, value: [id] });
+  const all = await cvs.listWhole();
+  expect(all.ok && all.value).toHaveLength(2);
+  expect(all.ok && all.value.find((one) => one.id === id)).toMatchObject({
+    content: null,
+    damaged: { reason: "tooLong" },
+  });
   expect(await get(id)).toMatchObject({
     content: null,
     damaged: { stored, path: ["summary"], reason: "tooLong", max: 1200 },
@@ -665,6 +670,8 @@ test("another user's CV isn't there, whatever is asked of it", async () => {
     expect(await theirs.update({ id, text: { fullName: "Taken" } })).toEqual(NOT_FOUND);
     expect(await theirs.setActive({ id })).toEqual(NOT_FOUND);
     expect(await theirs.delete({ id })).toEqual(NOT_FOUND);
+    const copy = { id, name: "Taken", language: "en", targetRoleId: null } as const;
+    expect(await theirs.clone(copy)).toEqual(NOT_FOUND);
     expect(JSON.stringify(await theirs.list())).not.toContain(id);
   }
   expect(await get(id)).toMatchObject({ name: "Mine", isActive: true, skills: [{}] });

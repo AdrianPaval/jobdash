@@ -4,7 +4,7 @@ import type { ActionResult } from "@/server/define-action";
 
 type Settings = Pick<
   CvChanges,
-  "name" | "language" | "targetRoleId" | "template" | "templateOptions"
+  "name" | "language" | "targetRoleId" | "template" | "templateOptions" | "needsTranslation"
 >;
 /** What changed on the CV. A skill that is null was removed. */
 export type Edits = Settings & { text?: CvText; skills?: Map<number, CvSkillInput | null> };
@@ -44,7 +44,7 @@ type Options = {
   save: (changes: CvChanges) => Promise<ActionResult<SavedCv>>;
   onStatus: (status: SaveStatus) => void;
   /** With the headline that followed a new role or language, unless it was typed over since. */
-  onSaved: (edits: Edits, newHeadline: string | null | undefined) => void;
+  onSaved: (edits: Edits, saved: SavedCv) => void;
 };
 
 /**
@@ -85,7 +85,8 @@ export function createAutosave({ id, save, onStatus, onSaved }: Options) {
       hasSaved = true;
       onStatus({ is: "saved", at: new Date() });
       const isTypedOver = (waiting as Edits | null)?.text?.headline !== undefined;
-      onSaved(sent, isTypedOver ? undefined : result.value.newHeadline);
+      const { newHeadline, ...saved } = result.value;
+      onSaved(sent, isTypedOver || newHeadline === undefined ? saved : { ...saved, newHeadline });
     }
     return !isHeld;
   };

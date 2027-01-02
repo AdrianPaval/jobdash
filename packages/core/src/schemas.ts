@@ -8,6 +8,7 @@ export {
 export { CvContent } from "./cv/content";
 export {
   cvChangesSchema,
+  cvCopySchema,
   cvIdSchema,
   newCvSchema,
   type CvChanges,

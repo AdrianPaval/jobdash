@@ -40,6 +40,8 @@ export const cv = sqliteTable(
     clonedFromCvId: text("cloned_from_cv_id").references((): AnySQLiteColumn => cv.id, {
       onDelete: "set null",
     }),
+    /** A copy in another language, whose text nobody has touched yet (ADR 0026). */
+    needsTranslation: integer("needs_translation", { mode: "boolean" }).notNull().default(false),
     createdAt: time("created_at").notNull(),
     updatedAt: time("updated_at").notNull(),
   },

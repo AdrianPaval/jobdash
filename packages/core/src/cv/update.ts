@@ -27,6 +27,8 @@ const TRIES = 5;
 export type SavedCv = {
   /** Only there when a new role or language changed the headline. */
   newHeadline?: string | null;
+  /** Only there when this save put the translate notice away. */
+  needsTranslation?: false;
 };
 
 /** Saves what changed on the CV's page: its settings, its text and its skills, each on its own. */
@@ -36,7 +38,7 @@ export async function updateCv(
   changes: CvChanges,
 ): Promise<Result<SavedCv, "not_found" | "invalid_input" | "skill_cap_reached" | "cv_too_big">> {
   const { id, name, language, targetRoleId, text, setSkills = [], removeSkills = [] } = changes;
-  const { template, templateOptions } = changes;
+  const { template, templateOptions, needsTranslation } = changes;
   const skills = [...new Map(setSkills.map((one) => [one.skillId, one])).values()];
   const removed = new Set(removeSkills);
   // Tagging an entry with a skill that the CV lacks adds it. Removing a skill takes its tags along.
@@ -70,6 +72,9 @@ export async function updateCv(
     // Content that can't be read has no tags to take away, and its skills can still change.
     if (isWritten && next && !next.ok) return next;
     const content = next?.ok ? next.value : undefined;
+    const endsTranslation =
+      stored.needsTranslation &&
+      (needsTranslation === false || (content !== undefined && hasNewWords(stored, content, text)));
     // The new content was worked out from these, so they must still be the same.
     const isUnchanged = and(
       eq(cv.content, stored.content),
@@ -84,6 +89,7 @@ export async function updateCv(
           ...(changesSettings && settings),
           ...(template !== undefined && { template }),
           ...(templateOptions && { templateOptions: JSON.stringify(templateOptions) }),
+          ...(endsTranslation && { needsTranslation: false }),
           ...(content && { content, contentSchemaVersion: CV_CONTENT_VERSION }),
           updatedAt: new Date(clock.now()),
         })
@@ -97,7 +103,10 @@ export async function updateCv(
     if (saved.meta.changes === 0) continue;
     if (added.meta.changes < skills.length) return fail("skill_cap_reached");
     const followed = newHeadline !== undefined && text?.headline === undefined;
-    return ok(followed ? { newHeadline } : {});
+    return ok({
+      ...(followed && { newHeadline }),
+      ...(endsTranslation && { needsTranslation: false }),
+    });
   }
   throw new Error("The CV kept changing while it was saved");
 }
@@ -106,7 +115,7 @@ export async function updateCv(
  * The role's name as the new headline, as long as the headline is still the old one's name or empty
  * (ADR 0026). Undefined when it stays: the user wrote it, or the content can't be read.
  */
-async function followRole(db: Db, stored: Stored, headline: string | null) {
+export async function followRole(db: Db, stored: Stored, headline: string | null) {
   const parsed = parseCvContent(stored.content, stored.contentSchemaVersion);
   if (!parsed.ok) {
     logDamage(parsed.issue);
@@ -116,6 +125,21 @@ async function followRole(db: Db, stored: Stored, headline: string | null) {
   const isWritten =
     now !== null && now !== (await roleLabel(db, stored.targetRoleId, stored.language));
   return isWritten || now === headline ? undefined : headline;
+}
+
+/** Whether the user wrote something. Tags, the consent line and a headline that followed the role don't count. */
+function hasNewWords(stored: Stored, next: string, text: CvText | undefined) {
+  const wordsOf = (content: string, version: number) => {
+    const parsed = parseCvContent(content, version);
+    return JSON.stringify(parsed.ok && parsed.content, (key, value: unknown) =>
+      key === "skillIds" ||
+      key === "privacyConsent" ||
+      (key === "headline" && text?.headline === undefined)
+        ? undefined
+        : value,
+    );
+  };
+  return wordsOf(stored.content, stored.contentSchemaVersion) !== wordsOf(next, CV_CONTENT_VERSION);
 }
 
 const tagsIn = ({ experience = [], projects = [] }: CvText = {}) => [

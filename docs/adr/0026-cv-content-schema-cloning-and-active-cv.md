@@ -179,8 +179,10 @@ This is a sketch: exact helper names and messages are settled at build time. The
 - **Not copied:** snapshots, the `cv_import` link, and active status. A toast offers "Make active".
 - **One `db.batch()`:** the conditional `cv` insert (see Limits), then the `cv_skill` rows chunked under 100 parameters. Each `cv_skill` insert selects from the new `cv` row, so it writes nothing if the cap refused the CV. Capability `cv:clone` ([0021](0021-roles-capabilities-and-invites.md)).
 - **Cross-language clone:** the same operation with the other `language`. The text is copied as is, while headings, dates and skill labels switch.
-  - A dismissible notice shows until the first edit to the text: "Text copied from '<source>'. Translate it into Italian." It shows while `updated_at = created_at` and the language differs from the source's, so it needs no column. While an AI translation has open sections, "Translation: n sections left to review" takes its place (0027).
+  - A dismissible notice shows until the first edit to the text: "Text copied from '<source>'. Translate it into Italian." It shows while `cv.needs_translation` is set and the source is there in another language. A copy into another language sets it; the first change of the words or a dismissal clears it. Settings, skills, tags, the consent flag and a headline that follows the role don't (2027-01-02, [#27](https://github.com/AdrianPaval/jobdash/issues/27); was `updated_at = created_at`, which any save ended, which kept no dismissal, and which the sandbox's finished Italian CV would have met too). While an AI translation has open sections, "Translation: n sections left to review" takes its place (0027).
   - **No schema hook for AI translation:** `cloned_from_cv_id` plus a language difference is enough. "Translate with AI" on that notice belongs to the AI-features design.
+- **The headline rule holds for a copy too:** one that is still the role's name follows the copy's role and language. Everything else is copied as it is.
+- **A CV that can't be read isn't copied** (`invalid_input`).
 - **Lineage:** one level, "Cloned from <name>", linking to the source, in the CV list and the editor header. When the source is deleted, the reference becomes null and the line disappears. Relatives are never synced.
 
 ### The active CV and `user_pref`
