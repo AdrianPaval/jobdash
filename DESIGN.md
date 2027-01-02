@@ -454,7 +454,7 @@ Breakpoints:
 
 Decided in [Prototype the Applications page](docs/planning/issues/33-prototype-applications-page.md) on 2026-12-24. States, order and copy are in [ADR 0029](docs/adr/0029-application-tracker.md).
 
-**Applications list** (row "A · Strip under the title"): one list of 8px-radius sheets, no groups.
+**Applications list** (row "A · Strip under the title"): one list of 8px-radius sheets, no groups. Until issue #29 there is no Active | Finished control and no third column, and until issue #30 no "Add a job by hand" (2027-01-02).
 - **Header:** the title and "Add a job by hand". Under it, the **Active | Finished** segmented control (`aria-pressed`, the pressed segment Selected Blue), each with its count, then one Meta line naming the order.
 - **Row, three columns:** the title as a link with company and place; the tracking strip with "6 days ago" or "No reply for 24 days" under it; the next step's date (Titillium 17px) with its label, or "No next step". Finished rows drop the third column.
 - **<1280px:** the strip moves under the title. **<768px:** one column, with the next step last, under a Faint Ruling line.
@@ -578,7 +578,6 @@ Saved jobs as an ordered list of 8px-radius sheets on a 44px | fluid | match | p
 - **External rows:** the "External" tag, "—" for the match, no chips, and a postmark like any saved job.
 - **"No longer listed" group:** under the queue, a 17px heading with its count and one Meta line. Rows are flat on the ground with a dashed Franking Grey border and no number, match, postmark or arrows. Mark as sent and Remove are both visible.
 - **After a row leaves,** focus goes to the next row and the toast offers Undo. An external row asks first and has no Undo.
-- **Until issue #28** no row has "Mark as sent".
 
 ### Tracking strip
 How a sent application's history looks, in the list, on its page and in the detail panel. Decided in [Prototype the Applications page](docs/planning/issues/33-prototype-applications-page.md).
@@ -605,7 +604,7 @@ None of them uses yellow or vermilion.
 
 ### Application dialogs
 The same flat 460px dialogs as the CV ones. Confirm buttons are Ink.
-- **Mark as sent** ("A · One CV field"): one Select (Suggested, Other CVs, No CV recorded) and Date sent, today by default. The option holds only the CV's name. Its reason ("Tailored for this job", "Your active CV") goes on the help line, because it would be cut off inside the field. A CV that needs repair is listed, disabled, with "(needs repair)".
+- **Mark as sent** ("A · One CV field"): one Select (Suggested, Other CVs, No CV recorded) and Date sent, today by default. The browser's own date field follows the browser's language, so the day is written out under it, "Saturday, 2 January 2027" (2027-01-02). The option holds only the CV's name. Its reason ("Tailored for this job", "Your active CV") goes on the help line, because it would be cut off inside the field. A CV that needs repair is listed, disabled, with "(needs repair)".
 - **Change the CV sent:** the same Select without the date, and "This replaces the copy you have now. Dates and state stay the same." No Undo, because the old copy is gone.
 - **Edit history** ("B · A dialog"): one date field per move and "Remove '<state>'" for the last one. Nothing changes until Save, and a line counts the moves to be removed. When Applied is the only move, "Not sent after all" takes Remove's place and acts at once.
 - **Add a job by hand:** title, company, link (optional). From Applications it adds the CV and Date sent, and confirms with "Add as sent".

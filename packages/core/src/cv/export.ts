@@ -1,5 +1,5 @@
 import type { Db } from "@jobdash/db/client";
-import { cv, cvSkill } from "@jobdash/db/schema/cv";
+import { cv, cvSkill, cvSnapshot } from "@jobdash/db/schema/cv";
 import { role, skill } from "@jobdash/db/schema/skills";
 import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -121,4 +121,43 @@ export async function exportCvs(db: Db, userId: string) {
       ...(!parsed.ok && { contentAsStored: withoutIds(parsed.raw as Json, slugOf) }),
     };
   });
+}
+
+/** A skill as a copy keeps it. */
+const FrozenSkills = z.array(z.looseObject({ skillId: z.number(), slug: z.string() }));
+const FrozenRole = z.looseObject({ label: z.string() });
+
+/** What is stored as JSON, or null when it can't be read: one bad copy must not stop the export. */
+function readStored<T>(schema: z.ZodType<T>, stored: string | null): T | null {
+  try {
+    return schema.parse(JSON.parse(stored ?? "null"));
+  } catch {
+    return null;
+  }
+}
+
+/** The copies of CVs kept with the user's applications, each with a number to name it by. */
+export async function exportSentCvs(db: Db, userId: string) {
+  const rows = await db
+    .select()
+    .from(cvSnapshot)
+    .where(eq(cvSnapshot.userId, userId))
+    .orderBy(asc(cvSnapshot.createdAt), asc(cvSnapshot.id));
+  const sentCvs = rows.map((row, index) => {
+    const frozen = readStored(FrozenSkills, row.skills) ?? [];
+    const slugOf = new Map(frozen.map(({ skillId, slug }) => [skillId, slug]));
+    const parsed = parseCvContent(row.content, row.contentSchemaVersion);
+    return {
+      number: index + 1,
+      name: row.cvName,
+      language: row.language,
+      targetRole: readStored(FrozenRole, row.targetRole)?.label ?? null,
+      skills: frozen.map(({ slug, label, years, level }) => ({ slug, label, years, level })),
+      template: row.template,
+      templateOptions: readTemplateOptions(row.templateOptions) ?? row.templateOptions,
+      keptAt: row.createdAt,
+      content: withoutIds(parsed.ok ? parsed.content : (parsed.raw as Json), slugOf),
+    };
+  });
+  return { sentCvs, numbers: new Map(rows.map(({ id }, index) => [id, index + 1])) };
 }

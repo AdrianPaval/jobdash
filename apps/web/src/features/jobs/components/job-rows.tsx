@@ -9,6 +9,7 @@ import {
   type MouseEvent,
   type ReactNode,
 } from "react";
+import Link from "next/link";
 import { SearchLink } from "./search-navigation";
 
 /** The one row whose links are in the tab order. */
@@ -84,6 +85,11 @@ export function OpenJobLink({
 /** A button in a row. Like a link, it is reached only from its own row. */
 export function RowButton({ job, ...props }: ComponentProps<"button"> & { job: number }) {
   return <button type="button" tabIndex={useTabIndex(job)} {...props} />;
+}
+
+/** A link in a row to another page of ours. */
+export function RowPageLink({ job, ...props }: ComponentProps<typeof Link> & { job: number }) {
+  return <Link prefetch={false} tabIndex={useTabIndex(job)} {...props} />;
 }
 
 /** Any other link in a row: Tab reaches it only from its own row. */

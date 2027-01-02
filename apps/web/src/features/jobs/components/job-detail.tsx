@@ -1,7 +1,12 @@
 import type { JobDetail as Detail, JobList } from "@jobdash/core";
 import { ExternalLink, Info } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { SaveInPanel, type SavedJob } from "@/features/applications/components/save-job";
+import type { CvChoice } from "@/features/applications/components/mark-sent";
+import {
+  SaveInPanel,
+  type SavedJob,
+  type SentJob,
+} from "@/features/applications/components/save-job";
 import { formatDay } from "@/i18n/format-date";
 import { ButtonLink } from "@/ui/button";
 import type { NoCv } from "../no-cv";
@@ -11,10 +16,17 @@ import { StatedSalary } from "./salary";
 import { SkillChips } from "./skill-chips";
 import { SOURCE_LINK, SourceLinks } from "./source-links";
 
-type Props = { job: Detail; cv: JobList["cv"]; noCv: NoCv | null; saved: SavedJob | null };
+type Props = {
+  job: Detail;
+  cv: JobList["cv"];
+  noCv: NoCv | null;
+  saved: SavedJob | null;
+  sent: SentJob | null;
+  cvs: CvChoice[];
+};
 
 /** What the detail panel says about a job, below its title. */
-export function JobDetail({ job, cv, noCv, saved }: Props) {
+export function JobDetail({ job, cv, noCv, saved, sent, cvs }: Props) {
   const t = useTranslations("jobs");
   const tSaved = useTranslations("applyNext");
   const locale = useLocale();
@@ -43,7 +55,13 @@ export function JobDetail({ job, cv, noCv, saved }: Props) {
         </p>
       )}
       <MatchDetail match={job.match} cvName={cv?.name} noCv={noCv} />
-      <SaveInPanel key={job.id} jobId={job.id} title={job.title} saved={saved}>
+      <SaveInPanel
+        key={job.id}
+        jobId={job.id}
+        title={job.title}
+        company={job.company}
+        {...{ saved, sent, cvs }}
+      >
         {!job.closedAt && (
           <ButtonLink href={job.applyUrl} rel={job.attribution.rel} target="_blank">
             {t("apply")}

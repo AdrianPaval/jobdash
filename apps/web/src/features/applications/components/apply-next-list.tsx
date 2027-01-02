@@ -27,6 +27,7 @@ import { SECTION_HEADING } from "@/ui/section-heading";
 import { useToast } from "@/ui/toast";
 import { Tooltip } from "@/ui/tooltip";
 import { reorderJobs, resortJobs } from "../actions";
+import { MarkSent, type CvChoice } from "./mark-sent";
 import { Postmark } from "./postmark";
 import { useSaving } from "./saving";
 
@@ -35,13 +36,15 @@ type Props = {
   gone: ApplyNextRow[];
   /** Why nothing is matched, if nothing is. */
   noCv: NoCv | null;
+  /** To say which one was sent. */
+  cvs: CvChoice[];
 };
 type Job = NonNullable<ApplyNextRow["job"]>;
 
 const titleOf = ({ job, external }: ApplyNextRow) => (job ?? external).title;
 
 /** The saved jobs in the user's order, and under them the ones that are no longer listed. */
-export function ApplyNextList({ waiting, gone, noCv }: Props) {
+export function ApplyNextList({ waiting, gone, noCv, cvs }: Props) {
   const t = useTranslations();
   const router = useRouter();
   const showToast = useToast();
@@ -104,9 +107,27 @@ export function ApplyNextList({ waiting, gone, noCv }: Props) {
       });
     });
   };
-  const removeFrom = (group: ApplyNextRow[]) => async (id: string) => {
+  const focusAfter = (group: ApplyNextRow[], id: string) => {
     const at = group.findIndex((row) => row.id === id);
     focusNext.current = (group[at + 1] ?? group[at - 1])?.id ?? "";
+  };
+  const sendFrom = (group: ApplyNextRow[], row: ApplyNextRow) => (
+    <MarkSent
+      target={{ id: row.id }}
+      title={titleOf(row)}
+      company={(row.job ?? row.external).company}
+      cvs={cvs}
+      size="small"
+      onSent={() => {
+        focusAfter(group, row.id);
+      }}
+      onUndone={(id) => {
+        focusNext.current = id;
+      }}
+    />
+  );
+  const removeFrom = (group: ApplyNextRow[]) => async (id: string) => {
+    focusAfter(group, id);
     const isGone = await remove(id, (newId) => {
       focusNext.current = newId;
     });
@@ -134,6 +155,7 @@ export function ApplyNextList({ waiting, gone, noCv }: Props) {
               isLast={index === rows.length - 1}
               noCv={noCv}
               onMove={move}
+              send={sendFrom(rows, row)}
               onRemove={removeFrom(rows)}
             />
           ))}
@@ -148,7 +170,12 @@ export function ApplyNextList({ waiting, gone, noCv }: Props) {
           <p className="mt-0.5 mb-2.5 max-w-[65ch] text-meta text-mute">{t("applyNext.gone")}</p>
           <ul className="flex flex-col gap-2">
             {gone.map((row) => (
-              <GoneItem key={row.id} row={row} onRemove={removeFrom(gone)} />
+              <GoneItem
+                key={row.id}
+                row={row}
+                send={sendFrom(gone, row)}
+                onRemove={removeFrom(gone)}
+              />
             ))}
           </ul>
         </section>
@@ -200,12 +227,14 @@ type ItemProps = {
   isLast: boolean;
   noCv: NoCv | null;
   onMove: (id: string, by: -1 | 1) => void;
+  /** The button that marks it as sent. */
+  send: ReactNode;
   onRemove: (id: string) => Promise<void>;
 };
 
 const ROW = "scroll-my-3 focus-visible:-outline-offset-2";
 
-function WaitingItem({ row, position, isLast, noCv, onMove, onRemove }: ItemProps) {
+function WaitingItem({ row, position, isLast, noCv, onMove, send, onRemove }: ItemProps) {
   const t = useTranslations("applyNext");
   const tJobs = useTranslations("jobs");
   const { id, job, external } = row;
@@ -244,6 +273,7 @@ function WaitingItem({ row, position, isLast, noCv, onMove, onRemove }: ItemProp
         <Postmark savedAt={row.savedAt} position={position} size="card" />
       </span>
       <span className="flex items-center justify-end gap-1.5 max-md:col-span-2">
+        {send}
         <Remove row={row} onRemove={onRemove}>
           {(ask, opener) => (
             <Menu ref={opener} label={t("more", { title })}>
@@ -290,7 +320,7 @@ function Arrow({ label, isOff, onClick, children }: ArrowProps) {
   );
 }
 
-function GoneItem({ row, onRemove }: Pick<ItemProps, "row" | "onRemove">) {
+function GoneItem({ row, send, onRemove }: Pick<ItemProps, "row" | "send" | "onRemove">) {
   const t = useTranslations("applyNext");
   const locale = useLocale();
   return (
@@ -308,14 +338,17 @@ function GoneItem({ row, onRemove }: Pick<ItemProps, "row" | "onRemove">) {
           </p>
         )}
       </div>
-      <Remove row={row} onRemove={onRemove}>
-        {(ask, opener) => (
-          <Button ref={opener} size="small" onClick={ask} className="phone:min-h-10">
-            <span aria-hidden>{t("remove")}</span>
-            <span className="sr-only">{t("removeTitled", { title: titleOf(row) })}</span>
-          </Button>
-        )}
-      </Remove>
+      <span className="flex flex-wrap items-center gap-1.5">
+        {send}
+        <Remove row={row} onRemove={onRemove}>
+          {(ask, opener) => (
+            <Button ref={opener} size="small" onClick={ask} className="phone:min-h-10">
+              <span aria-hidden>{t("remove")}</span>
+              <span className="sr-only">{t("removeTitled", { title: titleOf(row) })}</span>
+            </Button>
+          )}
+        </Remove>
+      </span>
     </li>
   );
 }

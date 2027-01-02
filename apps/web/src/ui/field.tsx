@@ -1,7 +1,7 @@
 import { useId, type ComponentProps, type ReactNode } from "react";
 
 const CONTROL =
-  "mt-1 block w-full rounded-control border border-mute bg-sheet px-3 py-[9px] font-normal text-ink focus-visible:border-focus focus-visible:outline-1 focus-visible:outline-offset-0 disabled:opacity-60";
+  "mt-1 block w-full rounded-control border border-mute bg-sheet px-3 py-[9px] font-normal text-ink focus-visible:border-focus focus-visible:outline-1 focus-visible:outline-offset-0 disabled:opacity-60 aria-invalid:border-dashed aria-invalid:border-ink";
 
 type Labels = {
   label: string;

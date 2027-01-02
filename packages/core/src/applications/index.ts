@@ -12,6 +12,7 @@ import { fail, ok, type Result } from "../result";
 import { sharesOf } from "../scoring/match";
 import { APPLICATION_CAPS } from "./limits";
 import type { SaveJob } from "./schemas";
+import { createSentApplications, type SentStatus } from "./sent";
 
 /** A saved job: one of ours, or an external one that the user described. */
 export type ApplyNextRow = {
@@ -38,15 +39,18 @@ export type SavedJobs = {
   cap: number;
   /** Every saved job that is one of ours. Its place in the list is null once it isn't listed. */
   jobs: { id: string; jobId: number; savedAt: Date; position: number | null }[];
+  /** The ones of ours that were sent, where each stands and since which day. */
+  sent: { id: string; jobId: number; status: SentStatus; since: string }[];
 };
 /** What `save` needs to put a removed job back. */
 export type UndoRemove = SaveJob;
 
 export const createApplications = (
-  { db, clock, ids }: Deps,
+  deps: Deps,
   actor: Actor,
   activeProfile: () => Promise<CvProfile | null>,
 ) => {
+  const { db, clock, ids } = deps;
   const { userId } = actor;
   const mayManage = can(actor.role, "application:manage");
   const isMine = eq(application.userId, userId);
@@ -101,6 +105,8 @@ export const createApplications = (
   };
 
   return {
+    ...createSentApplications(deps, actor),
+
     /** The jobs this user means to apply to, and those that have gone since they were saved. */
     applyNext: async (): Promise<Result<ApplyNext, "not_found">> => {
       if (!mayManage) return fail("not_found");
@@ -151,7 +157,7 @@ export const createApplications = (
       });
     },
 
-    /** What every page shows of the saved jobs: how many wait, and which place each one has. */
+    /** What every page shows of the jobs: how many wait, which place each has, and which were sent. */
     saved: async (): Promise<Result<SavedJobs, "not_found">> => {
       if (!mayManage) return fail("not_found");
       const rows = await db
@@ -159,17 +165,23 @@ export const createApplications = (
           id: application.id,
           jobId: application.jobId,
           savedAt: application.createdAt,
+          status: application.status,
+          since: application.statusSince,
           isListed: sql<number>`${isListed}`.mapWith(Boolean),
         })
         .from(application)
-        .where(isSaved)
+        .where(isMine)
         .orderBy(...inOrder);
       let count = 0;
-      const jobs = rows.flatMap(({ id, jobId, savedAt, isListed: isWaiting }) => {
-        const position = isWaiting ? ++count : null;
-        return jobId === null ? [] : [{ id, jobId, savedAt, position }];
-      });
-      return ok({ count, cap: APPLICATION_CAPS[actor.role], jobs });
+      const jobs: SavedJobs["jobs"] = [];
+      const sent: SavedJobs["sent"] = [];
+      for (const { id, jobId, savedAt, status, since, isListed: isWaiting } of rows) {
+        const position = status === "saved" && isWaiting ? ++count : null;
+        if (jobId === null) continue;
+        if (status === "saved") jobs.push({ id, jobId, savedAt, position });
+        else if (since !== null) sent.push({ id, jobId, status, since });
+      }
+      return ok({ count, cap: APPLICATION_CAPS[actor.role], jobs, sent });
     },
 
     /** Puts a job at the end of the list, or with `undo` back where it was. Twice is once. */

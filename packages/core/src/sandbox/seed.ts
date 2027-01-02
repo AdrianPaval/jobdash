@@ -1,6 +1,7 @@
 import { and, not, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { startPreferences } from "../account/active-cv";
+import { releaseUnusedCopies } from "../applications/sent";
 import { deleteApplicationsOf, hasApplications, insertSavedJobs } from "../applications/saved-jobs";
 import type { Deps } from "../create-core";
 import type { CvLanguage } from "../cv/content";
@@ -81,8 +82,9 @@ export async function seedSandbox(
     markSeeded(db, userId, SEED_VERSION, condition),
   ];
   if (!replace) return (await db.batch([insertCv, ...rest]))[0].meta.changes === 1;
-  const [, , seeded] = await db.batch([
+  const [, , , seeded] = await db.batch([
     deleteApplicationsOf(db, userId, guest),
+    releaseUnusedCopies(db, userId),
     deleteCvsOf(db, userId, guest),
     insertCv,
     ...rest,

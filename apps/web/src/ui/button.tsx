@@ -34,11 +34,22 @@ export function Button({
   );
 }
 
-type LinkLook = { size?: keyof typeof SIZES | undefined; className?: string | undefined };
+const LINK_VARIANTS = {
+  ink: "border-button-ink bg-button-ink text-on-button-ink hover:border-button-ink-hover hover:bg-button-ink-hover",
+  secondary: "border-line bg-sheet text-ink hover:bg-hover",
+};
+type LinkLook = {
+  size?: keyof typeof SIZES | undefined;
+  className?: string | undefined;
+  variant?: keyof typeof LINK_VARIANTS | undefined;
+};
 
-/** The look of a secondary button, for a link of another kind. */
-export const buttonClass = ({ size = "normal", className = "" }: LinkLook = {}) =>
-  `${SHAPE} border-line bg-sheet text-ink hover:bg-hover ${SIZES[size]} ${className}`;
+/** The look of a button, for a link of another kind. */
+export const buttonClass = ({
+  size = "normal",
+  className = "",
+  variant = "secondary",
+}: LinkLook = {}) => `${SHAPE} ${LINK_VARIANTS[variant]} ${SIZES[size]} ${className}`;
 
 /** A link that looks like a secondary button, for what opens another page. */
 export function ButtonLink({ size, className, ...props }: ComponentProps<"a"> & LinkLook) {

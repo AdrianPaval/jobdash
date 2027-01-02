@@ -63,6 +63,8 @@ const twoLists = async (world: TestCore) => {
   };
   return [await withList(), await withList()] as const;
 };
+/** With the test clock's day, and no CV. */
+const SENT = { cvId: null, sentOn: "2026-06-15" };
 const INVITE = { role: "user", lang: "en", days: 7, maxUses: 1 } as const;
 
 type Admin = UserFacades["admin"];
@@ -153,8 +155,10 @@ const CASES: IsolationMap<UserFacades> = {
     },
     saved: async (world) => {
       const [mine, theirs] = await twoLists(world);
+      const [id = ""] = theirs.saved;
+      await theirs.applications.markSent({ target: { id }, ...SENT });
       const answer = await mine.applications.saved();
-      expect(answer).toMatchObject({ ok: true, value: { count: 2 } });
+      expect(answer).toMatchObject({ ok: true, value: { count: 2, sent: [] } });
       for (const id of theirs.saved) expect(JSON.stringify(answer)).not.toContain(id);
     },
     save: async (world) => {
@@ -181,6 +185,39 @@ const CASES: IsolationMap<UserFacades> = {
       await mine.applications.reorder({ ids: [...backwards, ...mine.saved] });
       expect(await theirs.order()).toEqual(theirs.saved);
       expect(await mine.order()).toEqual(mine.saved);
+    },
+    markSent: async (world) => {
+      const [mine, theirs] = await twoLists(world);
+      for (const id of theirs.saved)
+        expect(await mine.applications.markSent({ target: { id }, ...SENT })).toEqual(NOT_FOUND);
+      // A job of ours is everyone's: each has an application of their own to it.
+      const [job] = await listAllJobs(world);
+      await mine.applications.markSent({ target: { jobId: job?.id ?? 0 }, ...SENT });
+      // Nor with someone else's CV.
+      const cvId = await makeCv(world, theirs.actor);
+      const [, id = ""] = mine.saved;
+      const answer = await mine.applications.markSent({ target: { id }, ...SENT, cvId });
+      expect(answer).toEqual(NOT_FOUND);
+      expect(await theirs.order()).toEqual(theirs.saved);
+    },
+    undoSent: async (world) => {
+      const [mine, theirs] = await twoLists(world);
+      const [id = ""] = theirs.saved;
+      await theirs.applications.markSent({ target: { id }, ...SENT });
+      expect(await mine.applications.undoSent({ id })).toEqual(NOT_FOUND);
+      expect(await theirs.applications.get({ id })).toMatchObject({ ok: true });
+    },
+    list: async (world) => {
+      const [mine, theirs] = await twoLists(world);
+      const [id = ""] = theirs.saved;
+      await theirs.applications.markSent({ target: { id }, ...SENT });
+      expect(await mine.applications.list()).toEqual({ ok: true, value: [] });
+    },
+    get: async (world) => {
+      const [mine, theirs] = await twoLists(world);
+      const [id = ""] = theirs.saved;
+      await theirs.applications.markSent({ target: { id }, ...SENT });
+      expect(await mine.applications.get({ id })).toEqual(NOT_FOUND);
     },
     resortByMatch: async (world) => {
       const [mine, theirs] = await twoLists(world);

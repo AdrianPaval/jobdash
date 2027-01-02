@@ -153,7 +153,14 @@ test("a sandbox reset changes the guest's CVs, saved jobs and settings, and no o
   const before = await read();
   expect(await world.core.as({ ...actor, signedInAt }).sandbox.reset({ lang: "en" })).toEqual(DONE);
   const after: Record<string, unknown> = await read();
-  const replaced = ["application", "cv", "cv_skill", "user_pref"];
+  const replaced = [
+    "application",
+    "application_event",
+    "cv_snapshot",
+    "cv",
+    "cv_skill",
+    "user_pref",
+  ];
   const counted = { sandboxResetsOn: expect.any(String) as unknown, sandboxResets: 1 };
   // So `ai_usage` is covered from the day it exists: `useEverything` has to fill it (issue #13).
   for (const [table, rows] of Object.entries(before)) {

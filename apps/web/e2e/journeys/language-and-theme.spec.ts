@@ -160,33 +160,6 @@ for (const [layout, width] of [
   });
 }
 
-test("pages that aren't built yet are visible, marked and not links to anywhere", async ({
-  page,
-  signInAs,
-  messages: { shell },
-}) => {
-  await signInAs("user");
-  for (const [path, width] of [
-    ["/jobs", 1366],
-    ["/jobs", 820],
-    ["/more", 390],
-  ] as const) {
-    await page.setViewportSize({ width, height: 800 });
-    await page.goto(path);
-    for (const name of [shell.applications]) {
-      const item = page.getByRole("link", { name: `${name} ${shell.later}`, exact: true });
-      await expect(item).toBeVisible();
-      await expect(item).toBeDisabled();
-      await expect(item).not.toHaveAttribute("href");
-      if (width !== 820) continue;
-      await item.focus();
-      await expect(page.getByRole("tooltip"), "its name, by keyboard").toHaveText(
-        `${name} · ${shell.later}`,
-      );
-    }
-  }
-});
-
 test("the build loads its fonts itself, and signing out works from the shell", async ({
   page,
   signInAs,

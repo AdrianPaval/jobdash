@@ -14,6 +14,12 @@ export async function useEverything(world: TestCore, actor: Actor) {
   const saved = await applications.save({ jobId: job?.id ?? 0 });
   if (!saved.ok) throw new Error(saved.error.code);
   await makeExternal(world, actor);
+  const list = await applications.applyNext();
+  const sent = await applications.markSent({
+    target: { id: (list.ok && list.value.waiting[0]?.id) || "" },
+    ...{ cvId, sentOn: new Date(world.clock.now()).toISOString().slice(0, 10) },
+  });
+  if (!sent.ok) throw new Error(sent.error.code);
   const id = world.ids.new();
   await world.db
     .insert(twoFactor)
