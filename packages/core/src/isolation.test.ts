@@ -215,6 +215,28 @@ const CASES: IsolationMap<UserFacades> = {
       expect(answer).toEqual(NOT_FOUND);
       expect(await theirs.order()).toEqual(theirs.saved);
     },
+    addExternal: async (world) => {
+      const [mine, theirs] = await twoLists(world);
+      const job = { title: "By hand", company: "Fiordo", url: null };
+      // Not with someone else's CV.
+      const cvId = await makeCv(world, theirs.actor);
+      const answer = await mine.applications.addExternal({ ...job, sent: { ...SENT, cvId } });
+      expect(answer).toEqual(NOT_FOUND);
+      expect(await mine.applications.addExternal({ ...job, sent: null })).toMatchObject({
+        ok: true,
+      });
+      expect(await mine.order()).toHaveLength(3);
+      expect(await theirs.order()).toEqual(theirs.saved);
+    },
+    updateExternal: async (world) => {
+      const [mine, theirs] = await twoLists(world);
+      const id = await makeExternal(world, theirs.actor);
+      const before = await theirs.applications.get({ id });
+      const changes = { id, title: "Mine now", company: "Mine", url: null };
+      expect(await mine.applications.updateExternal(changes)).toEqual(NOT_FOUND);
+      expect(before).toMatchObject({ ok: true });
+      expect(await theirs.applications.get({ id })).toEqual(before);
+    },
     undoSent: async (world) => {
       const [mine, theirs] = await twoLists(world);
       const [id = ""] = theirs.saved;

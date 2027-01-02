@@ -1,6 +1,12 @@
 import { SENT_STATUSES } from "@jobdash/db/schema/application";
 import { z } from "zod";
-import { MAX_APPLICATIONS, MAX_MOVES, MAX_NEXT_STEP, MAX_NOTES } from "./limits";
+import {
+  EXTERNAL_JOB_LIMITS,
+  MAX_APPLICATIONS,
+  MAX_MOVES,
+  MAX_NEXT_STEP,
+  MAX_NOTES,
+} from "./limits";
 
 const id = z.string().min(1).max(64);
 
@@ -28,6 +34,26 @@ export const markSentSchema = z.object({
   sentOn: day,
 });
 export type MarkSent = z.infer<typeof markSentSchema>;
+
+/** A job that isn't one of ours, as the user describes it. */
+const externalJob = z.object({
+  title: z.string().trim().min(1).max(EXTERNAL_JOB_LIMITS.title),
+  company: z.string().trim().min(1).max(EXTERNAL_JOB_LIMITS.company),
+  url: z
+    .url({ protocol: /^https?$/ })
+    .max(EXTERNAL_JOB_LIMITS.url)
+    .nullable(),
+});
+export type ExternalJob = z.infer<typeof externalJob>;
+
+export const newExternalSchema = externalJob.extend({
+  /** How it was sent. Null saves it in Apply next. */
+  sent: markSentSchema.omit({ target: true }).nullable(),
+});
+export type NewExternal = z.infer<typeof newExternalSchema>;
+
+export const externalChangesSchema = externalJob.extend({ id });
+export type ExternalChanges = z.infer<typeof externalChangesSchema>;
 
 export const newOrderSchema = z.object({ ids: z.array(id).min(1).max(MAX_APPLICATIONS) });
 

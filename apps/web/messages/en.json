@@ -476,7 +476,22 @@
     "deleteText": "This deletes its history, notes and the copy of the CV you sent.",
     "deleteTextNoCv": "This deletes its history and notes.",
     "deleted": "Application deleted.",
-    "notSentYet": "Not sent yet. It’s in Apply next."
+    "notSentYet": "Not sent yet. It’s in Apply next.",
+    "addJob": "Add a job by hand",
+    "addSavedHelp": "For a job you found somewhere else. It joins Apply next, without a match score.",
+    "addSentHelp": "For a job you found somewhere else and already applied to.",
+    "jobTitle": "Job title",
+    "company": "Company",
+    "jobLink": "Link to the posting (optional)",
+    "noTitle": "Enter the job title.",
+    "noCompany": "Enter the company.",
+    "badLink": "Enter a full link, starting with https://",
+    "add": "Add",
+    "addSent": "Add as sent",
+    "added": "Added to Apply next.",
+    "editDetails": "Edit details",
+    "externalWhy": "This job isn’t in Search, so it has no match score.",
+    "detailsSaved": "Details saved."
   },
   "cvs": {
     "emptyTitle": "No CV yet",

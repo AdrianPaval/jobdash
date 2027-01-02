@@ -29,6 +29,7 @@ import { useToast } from "@/ui/toast";
 import { Tooltip } from "@/ui/tooltip";
 import { reorderJobs, resortJobs } from "../actions";
 import type { CvChoice } from "./cv-select";
+import { EditJob, type JobLimits } from "./external-job";
 import { MarkSent } from "./mark-sent";
 import { Postmark } from "./postmark";
 import { useSaving } from "./saving";
@@ -40,13 +41,15 @@ type Props = {
   noCv: NoCv | null;
   /** To say which one was sent. */
   cvs: CvChoice[];
+  /** How long the details of an external one may be. */
+  limits: JobLimits;
 };
 type Job = NonNullable<ApplyNextRow["job"]>;
 
 const titleOf = ({ job, external }: ApplyNextRow) => (job ?? external).title;
 
 /** The saved jobs in the user's order, and under them the ones that are no longer listed. */
-export function ApplyNextList({ waiting, gone, noCv, cvs }: Props) {
+export function ApplyNextList({ waiting, gone, noCv, cvs, limits }: Props) {
   const t = useTranslations();
   const router = useRouter();
   const showToast = useToast();
@@ -163,6 +166,7 @@ export function ApplyNextList({ waiting, gone, noCv, cvs }: Props) {
               position={index + 1}
               isLast={index === rows.length - 1}
               noCv={noCv}
+              limits={limits}
               onMove={move}
               send={sendFrom(rows, row)}
               onRemove={removeFrom(rows)}
@@ -235,6 +239,7 @@ type ItemProps = {
   position: number;
   isLast: boolean;
   noCv: NoCv | null;
+  limits: JobLimits;
   onMove: (id: string, by: -1 | 1) => void;
   /** The button that marks it as sent. */
   send: ReactNode;
@@ -243,13 +248,15 @@ type ItemProps = {
 
 const ROW = "scroll-my-3 focus-visible:-outline-offset-2";
 
-function WaitingItem({ row, position, isLast, noCv, onMove, send, onRemove }: ItemProps) {
+function WaitingItem({ row, position, isLast, noCv, limits, onMove, send, onRemove }: ItemProps) {
   const t = useTranslations("applyNext");
   const tJobs = useTranslations("jobs");
+  const tApplications = useTranslations("applications");
   const { id, job, external } = row;
   const title = titleOf(row);
   const isFirst = position === 1;
   const url = job ? job.applyUrl : external.url;
+  const [isEditing, setIsEditing] = useState(false);
   return (
     <li
       data-saved={id}
@@ -284,22 +291,45 @@ function WaitingItem({ row, position, isLast, noCv, onMove, send, onRemove }: It
       <span className="flex items-center justify-end gap-1.5 max-md:col-span-2">
         {send}
         <Remove row={row} onRemove={onRemove}>
-          {(ask, opener) => (
-            <Menu ref={opener} label={t("more", { title })}>
-              {url && (
+          {(ask, opener, button) => (
+            <>
+              <Menu ref={opener} label={t("more", { title })}>
+                {url && (
+                  <MenuItem asChild>
+                    <a
+                      href={url}
+                      rel={job?.attribution.rel ?? "noopener noreferrer"}
+                      target="_blank"
+                    >
+                      {t("open")}
+                      <span className="sr-only"> ({tJobs("newTab")})</span>
+                      <ExternalLink aria-hidden size={16} />
+                    </a>
+                  </MenuItem>
+                )}
                 <MenuItem asChild>
-                  <a href={url} rel={job?.attribution.rel ?? "noopener noreferrer"} target="_blank">
-                    {t("open")}
-                    <span className="sr-only"> ({tJobs("newTab")})</span>
-                    <ExternalLink aria-hidden size={16} />
-                  </a>
+                  <Link href={`/applications/${id}`}>{t("details")}</Link>
                 </MenuItem>
+                {external && (
+                  <MenuItem
+                    onSelect={() => {
+                      setIsEditing(true);
+                    }}
+                  >
+                    {tApplications("editDetails")}
+                  </MenuItem>
+                )}
+                <MenuItem onSelect={ask}>{t("remove")}</MenuItem>
+              </Menu>
+              {external && (
+                <EditJob
+                  {...{ id, external, limits }}
+                  isOpen={isEditing}
+                  onOpenChange={setIsEditing}
+                  returnTo={button}
+                />
               )}
-              <MenuItem asChild>
-                <Link href={`/applications/${id}`}>{t("details")}</Link>
-              </MenuItem>
-              <MenuItem onSelect={ask}>{t("remove")}</MenuItem>
-            </Menu>
+            </>
           )}
         </Remove>
         <span className="flex gap-1.5 md:flex-col md:gap-1">
@@ -439,7 +469,11 @@ function Reason({ job: { match } }: { job: Job }) {
 }
 
 type RemoveProps = Pick<ItemProps, "row" | "onRemove"> & {
-  children: (ask: () => void, opener: Ref<HTMLButtonElement>) => ReactNode;
+  children: (
+    ask: () => void,
+    opener: Ref<HTMLButtonElement>,
+    button: RefObject<HTMLButtonElement | null>,
+  ) => ReactNode;
 };
 
 /** Removes one of our jobs at once, with Undo. An external one can't come back, so it asks first. */
@@ -456,7 +490,7 @@ function Remove({ row, onRemove, children }: RemoveProps) {
   };
   return (
     <>
-      {children(row.external ? () => setIsOpen(true) : remove, setButton)}
+      {children(row.external ? () => setIsOpen(true) : remove, setButton, opener)}
       {row.external && (
         <ConfirmDialog
           title={t("externalTitle")}

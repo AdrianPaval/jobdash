@@ -2,8 +2,10 @@ export { deleteAccountSchema } from "./account/schemas";
 export {
   applicationIdSchema,
   editHistorySchema,
+  externalChangesSchema,
   markSentSchema,
   moveSchema,
+  newExternalSchema,
   newOrderSchema,
   nextStepSchema,
   notesSchema,
@@ -11,6 +13,7 @@ export {
   saveJobSchema,
   sentCvSchema,
   undoMoveSchema,
+  type ExternalJob,
   type MarkSent,
   type NextStep,
   type SaveJob,

@@ -462,3 +462,83 @@ test("a saved job gets notes, is sent, gets another CV, and is deleted", async (
   await page.goto(SEARCH);
   await expect(save("Toolmaker")).toBeVisible();
 });
+
+test("a job found elsewhere is added to both lists, corrected, and moves on like any other", async ({
+  page,
+  messages,
+}) => {
+  const { applications, applyNext, shell } = messages;
+  const { send, dialog: sendDialog, undo, says, rows, menuItem } = partsOf(page, messages);
+  const main = page.getByRole("main");
+  const add = main.getByRole("button", { name: applications.addJob });
+  const dialog = page.getByRole("dialog", { name: applications.addJob });
+  const edit = page.getByRole("dialog", { name: applications.editDetails });
+  const row = main.locator("ol [data-saved]");
+
+  await page.goto("/applications");
+  await add.click();
+  await dialog.getByLabel(applications.jobTitle).fill("Lighthouse Keeper");
+  await dialog.getByRole("button", { name: applications.addSent }).click();
+  await expect(dialog.getByLabel(applications.company)).toBeFocused();
+  await expect(dialog.getByText(applications.noCompany)).toBeVisible();
+  await expectAccessible(page);
+  await expectNothingCutOff(page);
+  await dialog.getByLabel(applications.company).fill("Velaria");
+  await dialog.getByRole("button", { name: applications.addSent }).click();
+  await expect(says(applications.sent)).toBeVisible();
+  await expect(rows).toContainText("Lighthouse Keeper");
+  await expect(rows).toContainText(applyNext.external);
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+  await expectAccessible(page);
+  await expectNothingCutOff(page);
+  await expectBigTargets(main);
+  await undo.click();
+  await expect(says(applications.backInApplyNext)).toBeVisible();
+  await expect(rows).toHaveCount(0);
+
+  await page.goto("/apply-next");
+  await expect(row).toHaveCount(1);
+  await add.click();
+  await dialog.getByLabel(applications.jobTitle).fill("Ropemaker");
+  await dialog.getByLabel(applications.company).fill("Orsa");
+  await dialog.getByLabel(applications.jobLink).fill("jobs.example/2");
+  await dialog.getByRole("button", { name: applications.add, exact: true }).press("Enter");
+  await expect(says(applications.added)).toBeVisible();
+  await expect(row).toHaveCount(2);
+  await expect(row.last()).toContainText("Ropemaker");
+  await expect(
+    page
+      .getByRole("link", { name: `${shell.applyNext}, 2`, exact: true })
+      .filter({ visible: true }),
+  ).toBeVisible();
+  await expectAccessible(page);
+  await expectNothingCutOff(page);
+  await expectBigTargets(main);
+
+  await page.getByRole("button", { name: fill(applyNext.more, { title: "Ropemaker" }) }).click();
+  await page.getByRole("menuitem", { name: applications.editDetails }).click();
+  await edit.getByLabel(applications.jobTitle).fill("Master Ropemaker");
+  await edit.getByRole("button", { name: applications.save }).click();
+  await expect(row.last()).toContainText("Master Ropemaker");
+
+  await send("Master Ropemaker").click();
+  await sendDialog.getByRole("button", { name: applications.markSent }).click();
+  await expect(row).toHaveCount(1);
+  await menuItem.click();
+  await rows.getByRole("link", { name: "Master Ropemaker" }).click();
+  await expect(main.getByRole("link", { name: applications.openPosting })).toHaveAttribute(
+    "href",
+    "https://jobs.example/2",
+  );
+  await main.getByRole("button", { name: applications.editDetails }).click();
+  await edit.getByLabel(applications.company).fill("Orsa Logistica");
+  await edit.getByRole("button", { name: applications.save }).click();
+  await expect(main).toContainText("Orsa Logistica");
+  await expectAccessible(page);
+  await expectNothingCutOff(page);
+  await expectBigTargets(main);
+  await main.getByRole("button", { name: applications.status.interviewing, exact: true }).click();
+  await expect(
+    main.getByRole("list", { name: applications.history }).getByRole("listitem"),
+  ).toHaveCount(2);
+});

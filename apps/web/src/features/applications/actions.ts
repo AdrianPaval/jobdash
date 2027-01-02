@@ -3,8 +3,10 @@
 import {
   applicationIdSchema,
   editHistorySchema,
+  externalChangesSchema,
   markSentSchema,
   moveSchema,
+  newExternalSchema,
   newOrderSchema,
   nextStepSchema,
   notesSchema,
@@ -19,6 +21,16 @@ import { defineAction } from "@/server/define-action";
 export const saveJob = defineAction(
   { capability: "application:manage", input: saveJobSchema },
   (core, job) => core.applications.save(job),
+);
+
+export const addExternal = defineAction(
+  { capability: "application:manage", input: newExternalSchema },
+  (core, job) => core.applications.addExternal(job),
+);
+
+export const updateExternal = defineAction(
+  { capability: "application:manage", input: externalChangesSchema },
+  (core, changed) => core.applications.updateExternal(changed),
 );
 
 export const removeJob = defineAction(

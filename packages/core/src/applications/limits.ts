@@ -15,5 +15,8 @@ export const NO_REPLY_AFTER_DAYS = 21;
 /** Notes on an application. */
 export const MAX_NOTES = 5000;
 
+/** What the user says about a job that isn't one of ours (ADR 0029). */
+export const EXTERNAL_JOB_LIMITS = { title: 200, company: 200, url: 2000 };
+
 /** What a next step says. */
 export const MAX_NEXT_STEP = 80;

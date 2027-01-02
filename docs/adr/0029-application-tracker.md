@@ -261,3 +261,7 @@ The delete copy drops "and the copy of the CV you sent" when no CV was recorded.
   - **A saved job's page** opens from every row of Apply next ("Notes and next step"), also when it has neither yet: otherwise a saved job could never get its first note. "Not sent after all" and the Undo of "Marked as sent" stay on the page, which is that page now.
   - **Unsave with notes or a next step:** the server refuses it until the user was asked, so a page from before they were written asks too, and so does Search.
   - **Notes:** the last ones saved win, as in the CV editor. Nothing that talks to an AI reads them. The line on `/privacy` waits for the launch.
+- **Built in [#30](https://github.com/AdrianPaval/jobdash/issues/30), first part (2027-01-02), without a migration:** `addExternal` and `updateExternal`.
+  - A job added as sent is one batch, the same as a job of ours that was never saved. Its Undo leaves it at the end of Apply next, so nothing that was typed is lost.
+  - A link holds at most 2,000 characters.
+  - A purged job can be edited like any other external one. The page says "This job isn't in Search, so it has no match score", which is true of both kinds.
