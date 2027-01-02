@@ -1,5 +1,6 @@
+import { SENT_STATUSES } from "@jobdash/db/schema/application";
 import { z } from "zod";
-import { MAX_APPLICATIONS } from "./limits";
+import { MAX_APPLICATIONS, MAX_MOVES, MAX_NEXT_STEP } from "./limits";
 
 const id = z.string().min(1).max(64);
 
@@ -25,3 +26,36 @@ export const markSentSchema = z.object({
 export type MarkSent = z.infer<typeof markSentSchema>;
 
 export const newOrderSchema = z.object({ ids: z.array(id).min(1).max(MAX_APPLICATIONS) });
+
+/** The history as the user saw it. Nothing is written if it isn't that any more. */
+const seen = z
+  .array(z.object({ status: z.enum(SENT_STATUSES), on: day }))
+  .min(1)
+  .max(MAX_MOVES);
+const nextStep = z.object({
+  on: day,
+  label: z
+    .string()
+    .trim()
+    .max(MAX_NEXT_STEP)
+    .transform((text) => text || null)
+    .nullable(),
+});
+export type NextStep = z.infer<typeof nextStep>;
+
+/** `on` is the user's own day. */
+export const moveSchema = z.object({ id, seen, to: z.enum(SENT_STATUSES), on: day });
+export type MoveOn = z.infer<typeof moveSchema>;
+
+export const undoMoveSchema = z.object({ id, eventId: id, cleared: nextStep.nullable() });
+export type UndoMove = z.infer<typeof undoMoveSchema>;
+
+/** A day for each move that stays, from the first on. */
+export const editHistorySchema = z.object({ id, seen, days: z.array(day).min(1).max(MAX_MOVES) });
+export type EditHistory = z.infer<typeof editHistorySchema>;
+
+export const nextStepSchema = z.object({ id, nextStep: nextStep.nullable() });
+export type ChangeNextStep = z.infer<typeof nextStepSchema>;
+
+export const listSchema = z.object({ view: z.enum(["active", "finished"]) });
+export type ListView = z.infer<typeof listSchema>["view"];

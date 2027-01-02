@@ -5,26 +5,35 @@ import { useLocale, useTranslations } from "next-intl";
 import { usePlace } from "@/features/jobs/components/job-facts";
 import { formatDay } from "@/i18n/format-date";
 import { DaysAgo } from "./days-ago";
+import { NextStepDay } from "./next-step-day";
 import { TrackingStrip } from "./tracking-strip";
 
-/** The applications that are going on. `today` is the server's, until the browser knows better. */
-export function SentList({ sent, today }: { sent: SentApplication[]; today: string }) {
+type Dates = {
+  /** The server's, until the browser knows better. */
+  today: string;
+  /** After how many days without an answer it says so. */
+  quietAfter: number;
+};
+
+/** Applications that were sent. */
+export function SentList({ sent, ...dates }: { sent: SentApplication[] } & Dates) {
   return (
     <ul className="flex flex-col gap-2">
       {sent.map((one) => (
-        <SentRow key={one.id} sent={one} today={today} />
+        <SentRow key={one.id} sent={one} {...dates} />
       ))}
     </ul>
   );
 }
 
-function SentRow({ sent, today }: { sent: SentApplication; today: string }) {
-  const { id, job, external, history } = sent;
-  const last = history.at(-1);
+function SentRow({ sent, ...dates }: { sent: SentApplication } & Dates) {
+  const t = useTranslations("applications");
+  const { id, job, external, history, nextStep } = sent;
+  const isActive = !isFinished(sent);
   return (
     <li
       data-application={id}
-      className="grid gap-x-[22px] gap-y-2.5 rounded-sheet border border-line bg-sheet px-4 py-[13px] xl:grid-cols-[minmax(200px,1fr)_minmax(400px,1.7fr)]"
+      className={`grid gap-x-[22px] gap-y-2.5 rounded-sheet border border-line bg-sheet px-4 py-[13px] ${isActive ? "md:grid-cols-[minmax(0,1fr)_170px] xl:grid-cols-[minmax(200px,1fr)_minmax(400px,1.7fr)_170px]" : "xl:grid-cols-[minmax(200px,1fr)_minmax(400px,1.7fr)]"}`}
     >
       <div className="min-w-0">
         <p className="text-row-title font-bold break-words">
@@ -37,18 +46,46 @@ function SentRow({ sent, today }: { sent: SentApplication; today: string }) {
           <Whose sent={sent} />
         </p>
       </div>
-      <div className="min-w-0">
-        <TrackingStrip history={history} />
+      <div className={`min-w-0 ${isActive ? "md:max-xl:row-start-2" : ""}`}>
+        <TrackingStrip history={history} isFolded />
         <p className="mt-1.5 flex flex-wrap gap-x-3.5 gap-y-0.5 text-meta text-mute">
-          {last && (
-            <span>
-              <DaysAgo day={last.on} serverDay={today} />
-            </span>
-          )}
-          <GoneSince closedAt={sent.closedAt} />
+          <SinceLastMove sent={sent} {...dates} />
+          {isActive && <GoneSince closedAt={sent.closedAt} />}
         </p>
       </div>
+      {isActive && (
+        <div
+          data-next-step
+          className="min-w-0 max-md:border-t max-md:border-line-soft max-md:pt-2.5 md:max-xl:row-span-2 md:max-xl:row-start-1 md:max-xl:col-start-2"
+        >
+          <span className="sr-only">{t("nextStep")}: </span>
+          {nextStep ? (
+            <NextStepDay nextStep={nextStep} serverDay={dates.today} size="row" />
+          ) : (
+            <p className="text-meta text-mute">{t("noNext")}</p>
+          )}
+        </div>
+      )}
     </li>
+  );
+}
+
+export const isFinished = ({ status }: SentApplication) =>
+  status === "rejected" || status === "withdrawn";
+
+/** How long ago the last move was, or for how long there has been no reply. */
+export function SinceLastMove({ sent, today, quietAfter }: { sent: SentApplication } & Dates) {
+  const last = sent.history.at(-1);
+  return (
+    last && (
+      <span>
+        <DaysAgo
+          day={last.on}
+          serverDay={today}
+          quietAfter={last.status === "applied" ? quietAfter : undefined}
+        />
+      </span>
+    )
   );
 }
 

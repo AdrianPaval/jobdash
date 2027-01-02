@@ -4,6 +4,7 @@ const VARIANTS = {
   ink: "border-button-ink bg-button-ink text-on-button-ink enabled:hover:border-button-ink-hover enabled:hover:bg-button-ink-hover",
   next: "border-postal-yellow bg-postal-yellow text-on-yellow enabled:hover:brightness-96",
   secondary: "border-line bg-sheet text-ink enabled:hover:bg-hover",
+  ghost: "border-transparent bg-transparent text-ink enabled:hover:bg-hover",
 };
 const SIZES = {
   normal: "px-3.5 py-2 font-bold",

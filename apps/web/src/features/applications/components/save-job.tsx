@@ -1,6 +1,6 @@
 "use client";
 
-import type { SavedJobs } from "@jobdash/core";
+import type { Move, SavedJobs } from "@jobdash/core";
 import { Bookmark, BookmarkCheck } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
@@ -14,6 +14,8 @@ import { LastStop, TrackingStrip } from "./tracking-strip";
 
 export type SavedJob = SavedJobs["jobs"][number];
 export type SentJob = SavedJobs["sent"][number];
+/** For the panel, which shows all that happened. */
+export type SentWithHistory = SentJob & { history: Move[] };
 type Props = {
   jobId: number;
   title: string;
@@ -97,7 +99,7 @@ export function SentInRow({ sent, title }: { sent: SentJob; title: string }) {
 type PanelProps = Props & {
   company: string;
   /** Null until it is sent. */
-  sent: SentJob | null;
+  sent: SentWithHistory | null;
   cvs: CvChoice[];
   children?: ReactNode;
 };
@@ -124,7 +126,7 @@ export function SaveInPanel({ children, company, sent, cvs, ...props }: PanelPro
     return (
       <>
         <div className="mt-[18px] border-t border-line-soft pt-3.5">
-          <TrackingStrip history={[{ status: sent.status, on: sent.since }]} />
+          <TrackingStrip history={sent.history} isFolded />
         </div>
         <div className="mt-3.5 flex flex-wrap gap-2.5">
           <Link ref={view} href={`/applications/${sent.id}`} className={buttonClass()}>

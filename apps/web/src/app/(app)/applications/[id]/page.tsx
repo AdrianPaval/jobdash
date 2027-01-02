@@ -1,4 +1,4 @@
-import type { JobDetail, SentApplication } from "@jobdash/core";
+import { NO_REPLY_AFTER_DAYS, type JobDetail, type SentApplication } from "@jobdash/core";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -7,10 +7,17 @@ import { NextIntlClientProvider, useLocale, useTranslations } from "next-intl";
 import { getMessages, getTranslations } from "next-intl/server";
 import { cache, type ReactNode } from "react";
 import { romeDay } from "@/features/applications/calendar";
-import { DaysAgo } from "@/features/applications/components/days-ago";
-import { NotSent } from "@/features/applications/components/not-sent";
-import { ExternalTag, GoneSince, Whose } from "@/features/applications/components/sent-list";
+import { EditHistory } from "@/features/applications/components/edit-history";
+import { NextStepCard } from "@/features/applications/components/next-step";
+import {
+  ExternalTag,
+  GoneSince,
+  isFinished,
+  SinceLastMove,
+  Whose,
+} from "@/features/applications/components/sent-list";
 import { TrackingStrip } from "@/features/applications/components/tracking-strip";
+import { WhatNext } from "@/features/applications/components/what-next";
 import { CvTags } from "@/features/cv/components/cv-tags";
 import { SOURCE_LINK, SourceLinks } from "@/features/jobs/components/source-links";
 import { PageHeader } from "@/features/shell/components/page-header";
@@ -42,18 +49,19 @@ export default async function ApplicationPage({ params }: Props) {
   const actor = await getActor();
   const sent = await getApplication((await params).id);
   if (!actor || !sent) notFound();
-  const { id, job, external, history, status } = sent;
+  const { id, job, external, history } = sent;
+  const today = romeDay();
+  const isOver = isFinished(sent);
   const [detail, t, { applications, errors }] = await Promise.all([
     job && getCore().as(actor).jobs.detail({ id: job.id }),
     getTranslations("applications"),
     getMessages(),
   ]);
-  const last = history.at(-1);
   return (
     <NextIntlClientProvider messages={{ applications, errors }}>
       <div className="max-w-[1180px]">
         <Link
-          href="/applications"
+          href={isOver ? "/applications?view=finished" : "/applications"}
           className="mb-1 inline-flex min-h-8 items-center gap-1.5 font-semibold hover:underline phone:min-h-10"
         >
           <ArrowLeft aria-hidden size={16} />
@@ -65,19 +73,22 @@ export default async function ApplicationPage({ params }: Props) {
             <Whose sent={sent} />
           </span>
           {external && <ExternalTag />}
-          {last && (
-            <span>
-              · <DaysAgo day={last.on} serverDay={romeDay()} />
-            </span>
-          )}
+          <span aria-hidden>·</span>
+          <SinceLastMove sent={sent} today={today} quietAfter={NO_REPLY_AFTER_DAYS} />
         </p>
-        <Card title={t("history")}>
+        {!isOver && <NextStepCard id={id} nextStep={sent.nextStep} serverDay={today} />}
+        <Card
+          title={t("history")}
+          action={
+            <EditHistory
+              {...{ id, history }}
+              title={(job ?? external).title}
+              company={(job ?? external).company}
+            />
+          }
+        >
           <TrackingStrip history={history} />
-          {status === "applied" && history.length === 1 && (
-            <div className="mt-3.5 border-t border-line-soft pt-3">
-              <NotSent id={id} />
-            </div>
-          )}
+          <WhatNext id={id} history={history} />
         </Card>
         <div className="mt-3.5 grid items-start gap-3.5 lg:grid-cols-[minmax(0,1fr)_340px]">
           <div className="lg:order-2">
@@ -90,10 +101,15 @@ export default async function ApplicationPage({ params }: Props) {
   );
 }
 
-function Card({ title, children }: { title: string; children: ReactNode }) {
+type CardProps = { title: string; action?: ReactNode; children: ReactNode };
+
+function Card({ title, action, children }: CardProps) {
   return (
     <section className="rounded-sheet border border-line bg-sheet px-[18px] py-4">
-      <h2 className={`${SECTION_HEADING} mb-2.5`}>{title}</h2>
+      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-x-3">
+        <h2 className={SECTION_HEADING}>{title}</h2>
+        {action}
+      </div>
       {children}
     </section>
   );
@@ -139,7 +155,7 @@ function TheJob({ sent, detail }: { sent: SentApplication; detail: JobDetail | n
           <p className="font-semibold">
             <GoneSince closedAt={closedAt} />
           </p>
-          <p className="max-w-[65ch] text-meta text-mute">{t("goneWhy")}</p>
+          {!isFinished(sent) && <p className="max-w-[65ch] text-meta text-mute">{t("goneWhy")}</p>}
         </div>
       )}
       {job && (
