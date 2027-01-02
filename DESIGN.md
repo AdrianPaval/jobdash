@@ -455,10 +455,10 @@ Breakpoints:
 
 Decided in [Prototype the Applications page](docs/planning/issues/33-prototype-applications-page.md) on 2026-12-24. States, order and copy are in [ADR 0029](docs/adr/0029-application-tracker.md).
 
-**Applications list** (row "A · Strip under the title"): one list of 8px-radius sheets, no groups. Until issue #29 there is no Active | Finished control and no third column, and until issue #30 no "Add a job by hand" (2027-01-02).
-- **Header:** the title and "Add a job by hand". Under it, the **Active | Finished** segmented control (`aria-pressed`, the pressed segment Selected Blue), each with its count, then one Meta line naming the order.
+**Applications list** (row "A · Strip under the title"): one list of 8px-radius sheets, no groups. Until issue #30 there is no "Add a job by hand" (2027-01-02).
+- **Header:** the title and "Add a job by hand". Under it, the **Active | Finished** segmented control (the one of the Account page: a radio group, the chosen segment Selected Blue), each with its count, then one Meta line naming the order. The address holds the view, so Back returns to it.
 - **Row, three columns:** the title as a link with company and place; the tracking strip with "6 days ago" or "No reply for 24 days" under it; the next step's date (Titillium 17px) with its label, or "No next step". Finished rows drop the third column.
-- **<1280px:** the strip moves under the title. **<768px:** one column, with the next step last, under a Faint Ruling line.
+- **<1280px:** the strip moves under the title, and the next step stays at the right. **<768px:** one column, with the next step last, under a Faint Ruling line.
 
 **An application's page** ("A · Its own page"), up to 1180px wide, in this order:
 1. **Header:** "← All applications", the title, then company, place, "External" and the days figure.
@@ -607,7 +607,7 @@ None of them uses yellow or vermilion.
 The same flat 460px dialogs as the CV ones. Confirm buttons are Ink.
 - **Mark as sent** ("A · One CV field"): one Select (Suggested, Other CVs, No CV recorded) and Date sent, today by default. The browser's own date field follows the browser's language, so the day is written out under it, "Saturday, 2 January 2027" (2027-01-02). The option holds only the CV's name. Its reason ("Tailored for this job", "Your active CV") goes on the help line, because it would be cut off inside the field. A CV that needs repair is listed, disabled, with "(needs repair)".
 - **Change the CV sent:** the same Select without the date, and "This replaces the copy you have now. Dates and state stay the same." No Undo, because the old copy is gone.
-- **Edit history** ("B · A dialog"): one date field per move and "Remove '<state>'" for the last one. Nothing changes until Save, and a line counts the moves to be removed. When Applied is the only move, "Not sent after all" takes Remove's place and acts at once.
+- **Edit history** ("B · A dialog"): one date field per move, with the day written out under it, and "Remove '<state>'" for the last one. Nothing changes until Save, and a line counts the moves to be removed. When Applied is the only move, "Not sent after all" takes Remove's place and acts at once.
 - **Add a job by hand:** title, company, link (optional). From Applications it adds the CV and Date sent, and confirms with "Add as sent".
 - **Delete, and Remove with notes:** alertdialogs with focus on Cancel.
 - **Errors:** a weight-600 Letter Ink line under the field, a dashed ink border, and focus on the field. They name the limit: "It can't be before the previous move, on 18 Nov."

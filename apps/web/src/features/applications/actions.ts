@@ -2,9 +2,13 @@
 
 import {
   applicationIdSchema,
+  editHistorySchema,
   markSentSchema,
+  moveSchema,
   newOrderSchema,
+  nextStepSchema,
   saveJobSchema,
+  undoMoveSchema,
 } from "@jobdash/core/schemas";
 import { z } from "zod";
 import { defineAction } from "@/server/define-action";
@@ -37,4 +41,24 @@ export const markSent = defineAction(
 export const undoSent = defineAction(
   { capability: "application:manage", input: applicationIdSchema },
   (core, sent) => core.applications.undoSent(sent),
+);
+
+export const moveOn = defineAction(
+  { capability: "application:manage", input: moveSchema },
+  (core, move) => core.applications.move(move),
+);
+
+export const undoMove = defineAction(
+  { capability: "application:manage", input: undoMoveSchema },
+  (core, move) => core.applications.undoMove(move),
+);
+
+export const editHistory = defineAction(
+  { capability: "application:manage", input: editHistorySchema },
+  (core, edited) => core.applications.editHistory(edited),
+);
+
+export const setNextStep = defineAction(
+  { capability: "application:manage", input: nextStepSchema },
+  (core, planned) => core.applications.setNextStep(planned),
 );

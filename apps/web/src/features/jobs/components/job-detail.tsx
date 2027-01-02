@@ -5,7 +5,7 @@ import type { CvChoice } from "@/features/applications/components/mark-sent";
 import {
   SaveInPanel,
   type SavedJob,
-  type SentJob,
+  type SentWithHistory,
 } from "@/features/applications/components/save-job";
 import { formatDay } from "@/i18n/format-date";
 import { ButtonLink } from "@/ui/button";
@@ -21,7 +21,7 @@ type Props = {
   cv: JobList["cv"];
   noCv: NoCv | null;
   saved: SavedJob | null;
-  sent: SentJob | null;
+  sent: SentWithHistory | null;
   cvs: CvChoice[];
 };
 

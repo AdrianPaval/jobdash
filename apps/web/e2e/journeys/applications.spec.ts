@@ -27,7 +27,8 @@ const partsOf = (page: Page, { applications, applyNext, jobs, shell }: Messages)
     queue: main.locator("ol [data-saved] a[href^='/jobs']"),
     rows: main.locator("[data-application]"),
     strip: main.getByRole("list", { name: applications.history }),
-    notSent: main.getByRole("button", { name: applications.notSent }),
+    editHistory: main.getByRole("button", { name: applications.editHistory }),
+    notSent: page.getByRole("button", { name: applications.notSent }),
     panel: page.getByRole("complementary", { name: jobs.detail }),
     menuItem: page
       .getByRole("link", { name: shell.applications, exact: true })
@@ -46,10 +47,8 @@ test("a saved job is marked as sent, keeps the CV's name, and goes back to its p
   messages,
 }) => {
   const { applications, applyNext } = messages;
-  const { save, send, dialog, undo, says, queue, rows, strip, notSent, menuItem } = partsOf(
-    page,
-    messages,
-  );
+  const { save, send, dialog, undo, says, queue, rows, strip, editHistory, notSent, menuItem } =
+    partsOf(page, messages);
   await page.goto("/applications");
   await expect(page.getByText(applications.emptyTitle)).toBeVisible();
   await expect(menuItem).toHaveAttribute("aria-current", "page");
@@ -97,6 +96,7 @@ test("a saved job is marked as sent, keeps the CV's name, and goes back to its p
   await expectNothingCutOff(page);
   await expectBigTargets(page.locator("main"));
 
+  await editHistory.click();
   await notSent.click();
   await expect(page).toHaveURL("/apply-next");
   await expect(says(applications.backInApplyNext)).toBeVisible();
@@ -174,7 +174,7 @@ test("the sent CV can be read and downloaded as it was, whatever happens to the 
   locale,
 }) => {
   const { applications, cvs } = messages;
-  const { dialog, panel, strip, notSent } = partsOf(page, messages);
+  const { dialog, panel, strip, editHistory, notSent } = partsOf(page, messages);
   const { field } = cvPartsOf(page, messages);
   const language = locale?.startsWith("it") ? "IT" : "EN";
   await makeCv(page, messages, "Workshop CV");
@@ -227,6 +227,7 @@ test("the sent CV can be read and downloaded as it was, whatever happens to the 
   await expectBigTargets(main);
 
   await main.getByRole("link", { name: applications.backToApplication }).click();
+  await editHistory.click();
   await notSent.click();
   await expect(page).toHaveURL("/apply-next");
   const answer = await page.goto(`${applicationUrl}/cv`);
@@ -245,4 +246,133 @@ test("Undo still works from the application's own page", async ({ page, messages
   await undo.click();
   await expect(page).toHaveURL("/apply-next");
   await expect(queue).toHaveText(["Toolmaker"]);
+});
+
+/** A day `days` from now, by the browser's clock. */
+const dayFrom = (days: number) => {
+  const day = new Date();
+  day.setDate(day.getDate() + days);
+  const two = (part: number) => String(part).padStart(2, "0");
+  return `${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}`;
+};
+
+test("an application moves on, is corrected, and ends", async ({ page, messages }) => {
+  const { applications } = messages;
+  const { dialog, panel, undo, says, rows, strip, editHistory } = partsOf(page, messages);
+  const main = page.getByRole("main");
+  const { status } = applications;
+  const press = (name: string) => main.getByRole("button", { name, exact: true });
+  const moved = (state: string) => says(fill(applications.movedTo, { state }));
+  const stops = strip.getByRole("listitem");
+
+  await page.goto(SEARCH);
+  await page.locator("a[data-job]").filter({ visible: true, hasText: "Toolmaker" }).click();
+  await panel.getByRole("button", { name: applications.markSent }).click();
+  await dialog.getByLabel(applications.dateSent).fill(dayFrom(-30));
+  await dialog.getByRole("button", { name: applications.markSent }).click();
+  await panel.getByRole("link", { name: applications.view }).click();
+  const quiet = fill(applications.noReply, { days: "30" });
+  await expect(main.getByText(quiet)).toBeVisible();
+
+  // What is planned.
+  await press(applications.addNext).click();
+  await main.getByLabel(applications.nextDay, { exact: true }).fill(dayFrom(-1));
+  await main.getByLabel(applications.nextWhat).fill("Call the workshop");
+  await expectAccessible(page);
+  await expectNothingCutOff(page);
+  await press(applications.save).click();
+  await expect(says(applications.nextSaved)).toBeVisible();
+  await expect(main.getByText(applications.overdue, { exact: true })).toBeVisible();
+
+  // On to interviews, an offer, and back to interviews: each is one more stop.
+  for (const [count, state] of [
+    [2, status.interviewing],
+    [3, status.offer],
+    [4, status.interviewing],
+  ] as const) {
+    await press(state).click();
+    await expect(moved(state)).toBeVisible();
+    await expect(stops).toHaveCount(count);
+  }
+  await expect(stops.last()).toContainText(status.interviewing);
+  await expect(press(status.offer), "the likely next one").toBeFocused();
+  await expect(main.getByText(quiet)).toBeHidden();
+  await expectAccessible(page);
+  await expectNothingCutOff(page);
+  await expectBigTargets(main);
+
+  // One save takes two away and corrects a day.
+  const history = page.getByRole("dialog", { name: applications.editHistory });
+  await editHistory.click();
+  await expectAccessible(page);
+  await expectNothingCutOff(page);
+  for (const state of [status.interviewing, status.offer])
+    await history
+      .getByRole("button", { name: fill(applications.removeLast, { state }), exact: true })
+      .click();
+  await history.getByLabel(status.interviewing).fill(dayFrom(1));
+  await history.getByRole("button", { name: applications.save }).click();
+  await expect(history.getByText(applications.futureDay)).toBeVisible();
+  await history.getByLabel(status.interviewing).fill(dayFrom(-10));
+  await history.getByRole("button", { name: applications.save }).click();
+  await expect(says(applications.historySaved)).toBeVisible();
+  await expect(stops).toHaveCount(2);
+  await expect(stops.last().locator("time")).toHaveAttribute("datetime", dayFrom(-10));
+
+  // It ends. The next step goes, Undo brings it back, and then it ends for good.
+  await press(status.rejected).click();
+  await expect(moved(status.rejected)).toBeVisible();
+  await expect(main.getByText("Call the workshop")).toBeHidden();
+  await undo.click();
+  await expect(main.getByText("Call the workshop")).toBeVisible();
+  await expect(stops).toHaveCount(2);
+
+  const view = (name: string) => main.getByRole("radio", { name: new RegExp(`^${name}`) });
+  await page.goto("/applications");
+  await expect(view(applications.active)).toContainText("1");
+  await expect(rows).toContainText("Call the workshop");
+  await expectAccessible(page);
+  await expectNothingCutOff(page);
+  await view(applications.finished).click();
+  await expect(main.getByText(applications.nothingFinished)).toBeVisible();
+  await view(applications.active).click();
+  await rows.getByRole("link").click();
+  await press(status.withdrawn).click();
+  await expect(moved(status.withdrawn)).toBeVisible();
+  await expect(stops).toHaveCount(3);
+
+  await main.getByRole("link", { name: applications.all }).click();
+  await expect(page).toHaveURL("/applications?view=finished");
+  await expect(view(applications.finished)).toBeChecked();
+  await expect(rows).toContainText(status.withdrawn);
+  await expectAccessible(page);
+  await expectNothingCutOff(page);
+  await expectBigTargets(main);
+  await view(applications.active).click();
+  await expect(main.getByText(applications.nothingActive)).toBeVisible();
+});
+
+test("an old tab changes nothing, and shows how it stands", async ({ page, context, messages }) => {
+  const { applications, errors } = messages;
+  const { dialog, panel, says, strip } = partsOf(page, messages);
+  await page.goto(SEARCH);
+  await page.locator("a[data-job]").filter({ visible: true }).first().click();
+  await panel.getByRole("button", { name: applications.markSent }).click();
+  await dialog.getByRole("button", { name: applications.markSent }).click();
+  await panel.getByRole("link", { name: applications.view }).click();
+  await expect(page).toHaveURL(/\/applications\/.+/);
+  await expect(strip.getByRole("listitem")).toHaveCount(1);
+  const press = (tab: Page, name: string) =>
+    tab.getByRole("main").getByRole("button", { name, exact: true }).click();
+
+  const newer = await context.newPage();
+  await newer.goto(page.url());
+  await press(newer, applications.status.offer);
+  await expect(newer.getByRole("main").getByRole("listitem")).toHaveCount(2);
+
+  await press(page, applications.status.rejected);
+  await expect(says(errors.changed)).toBeVisible();
+  await expect(strip.getByRole("listitem")).toHaveCount(2);
+  await expect(strip).toContainText(applications.status.offer);
+  await expect(strip).not.toContainText(applications.status.rejected);
 });

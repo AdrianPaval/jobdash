@@ -13,36 +13,58 @@ function Mark({ status, isCurrent }: { status: SentStatus; isCurrent: boolean })
   );
 }
 
-/** What happened to an application, in the order it happened. */
-export function TrackingStrip({ history }: { history: Move[] }) {
+/** A list shows no more stops than this. */
+const MOST = 5;
+
+/** What happened to an application, in the order it happened. `isFolded` leaves out the middle of a long one. */
+export function TrackingStrip({ history, isFolded }: { history: Move[]; isFolded?: boolean }) {
   const t = useTranslations("applications");
   const locale = useLocale();
+  const hidden = isFolded && history.length > MOST ? history.length - 3 : 0;
   return (
     <ol aria-label={t("history")} className="flex flex-wrap gap-y-2.5">
       {history.map(({ status, on }, index) => {
+        if (index > 1 && index <= hidden) return null;
         const isCurrent = index === history.length - 1;
+        const isFold = hidden > 0 && index === 1;
         return (
           <li
             key={index}
             aria-current={isCurrent ? "step" : undefined}
             className="relative min-w-[76px] flex-[0_1_140px] pr-2 not-last:before:absolute not-last:before:top-[4.5px] not-last:before:right-0 not-last:before:left-[11px] not-last:before:h-[1.6px] not-last:before:bg-stamp"
           >
-            <Mark status={status} isCurrent={isCurrent} />
-            <span
-              className={`mt-[5px] block text-meta leading-[1.35] ${isCurrent ? "font-bold" : "text-mute"}`}
-            >
-              {t(`status.${status}`)}
-            </span>
-            <time
-              dateTime={on}
-              className={`block text-label leading-[1.35] ${isCurrent ? "" : "text-mute"}`}
-            >
-              {formatCalendarDay(on, locale)}
-            </time>
+            {isFold ? (
+              // The line runs on under it.
+              <span className="mt-4 block text-meta leading-[1.35] text-mute before:absolute before:top-[4.5px] before:left-0 before:h-[1.6px] before:w-[11px] before:bg-stamp">
+                {t("moreMoves", { count: hidden })}
+              </span>
+            ) : (
+              <Stop status={status} on={on} isCurrent={isCurrent} locale={locale} />
+            )}
           </li>
         );
       })}
     </ol>
+  );
+}
+
+function Stop({ status, on, isCurrent, locale }: Move & { isCurrent: boolean; locale: string }) {
+  const t = useTranslations("applications");
+  return (
+    <>
+      <Mark status={status} isCurrent={isCurrent} />
+      <span
+        className={`mt-[5px] block text-meta leading-[1.35] ${isCurrent ? "font-bold" : "text-mute"}`}
+      >
+        {t(`status.${status}`)}
+      </span>
+      <time
+        dateTime={on}
+        className={`block text-label leading-[1.35] ${isCurrent ? "" : "text-mute"}`}
+      >
+        {formatCalendarDay(on, locale)}
+      </time>
+    </>
   );
 }
 

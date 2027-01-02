@@ -8,7 +8,7 @@ import { ToastProvider } from "@/ui/toast";
 import en from "../../../../messages/en.json";
 import it from "../../../../messages/it.json";
 import { Postmark } from "./postmark";
-import { SaveInPanel, SaveInRow, type SavedJob, type SentJob } from "./save-job";
+import { SaveInPanel, SaveInRow, type SavedJob, type SentWithHistory } from "./save-job";
 import { SavingLimits } from "./saving";
 
 const router = { refresh: vi.fn() };
@@ -29,7 +29,7 @@ const SAVED: SavedJob = {
   position: 3,
 };
 let stored: SavedJob | null;
-let storedSent: SentJob | null;
+let storedSent: SentWithHistory | null;
 
 function Page({ Save }: { Save: typeof SaveInRow | typeof SaveInPanel }) {
   const [saved, setSaved] = useState(stored);
@@ -104,7 +104,13 @@ test("a job that was saved before doesn't stamp in", async () => {
 
 test("a job sent from the panel shows its application, and Undo brings Save back", async () => {
   server.markSent.mockImplementation(() => {
-    storedSent = { id: "x", jobId: 7, status: "applied", since: "2026-12-28" };
+    storedSent = {
+      id: "x",
+      jobId: 7,
+      status: "applied",
+      since: "2026-12-28",
+      history: [{ status: "applied", on: "2026-12-28" }],
+    };
     return Promise.resolve({ ok: true, value: { id: "x" } });
   });
   server.undoSent.mockImplementation(() => {

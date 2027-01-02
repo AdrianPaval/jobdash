@@ -15,7 +15,9 @@
     "wrong_email": "Non è l’email di questo account.",
     "wrong_name": "Non è il nome di questa fonte.",
     "purging": "I dati di questa fonte si stanno eliminando. Potrai attivarla quando sarà finito.",
-    "already_sent": "Questa candidatura risulta già inviata."
+    "already_sent": "Questa candidatura risulta già inviata.",
+    "changed": "Questa candidatura è cambiata in un’altra scheda o su un altro dispositivo. Ecco com’è adesso.",
+    "too_many_moves": "Una candidatura può avere fino a 50 passaggi."
   },
   "signIn": {
     "signIn": "Accedi",
@@ -358,13 +360,16 @@
     "capDemo": "Nella demo puoi seguire fino a {cap, number} annunci. Rimuovine uno per aggiungerne un altro."
   },
   "applications": {
-    "hint": "Prima quelle in attesa da più tempo.",
+    "hint": {
+      "active": "Prima quelle con un prossimo passo, poi quelle in attesa da più tempo.",
+      "finished": "Prima le ultime concluse."
+    },
     "emptyTitle": "Ancora nessuna candidatura",
     "empty": "Quando ti candidi a un annuncio, segnalo come inviato: da “Da candidarsi” passa qui.",
     "emptyPoints": {
-      "day": "Il giorno in cui l’hai inviata, e quanto tempo è passato",
-      "copy": "Una copia del CV inviato, com’era",
-      "job": "L’annuncio, anche quando non è più pubblicato"
+      "moves": "Ogni passaggio con il suo giorno, da “Inviata” all’esito",
+      "next": "Il prossimo passo, e chi non risponde da tre settimane",
+      "copy": "Una copia del CV inviato, com’era"
     },
     "goToApplyNext": "Vai a “Da candidarsi”",
     "searchJobs": "Cerca annunci",
@@ -420,7 +425,40 @@
     "skills": "Competenze",
     "openCurrent": "Apri il CV attuale: {name}",
     "originalGone": "Il CV originale è stato eliminato. Questa copia resta finché esiste la candidatura.",
-    "unreadable": "Questa copia non si può mostrare qui. Non si è perso nulla: è nell’esportazione dei tuoi dati."
+    "unreadable": "Questa copia non si può mostrare qui. Non si è perso nulla: è nell’esportazione dei tuoi dati.",
+    "views": "Quali candidature",
+    "active": "In corso",
+    "finished": "Concluse",
+    "nothingActive": "Niente in corso",
+    "allFinished": "{count, plural, one {La tua unica candidatura è conclusa.} other {Tutte le tue # candidature sono concluse.}}",
+    "nothingFinished": "Ancora niente di concluso",
+    "finishedHere": "Qui arrivano le candidature rifiutate o ritirate.",
+    "noReply": "Nessuna risposta da {days} giorni",
+    "nextStep": "Prossimo passo",
+    "noNext": "Nessun prossimo passo",
+    "overdue": "In ritardo",
+    "inDays": "{days, plural, =0 {oggi} =1 {domani} other {tra # giorni}}",
+    "late": "{days, plural, one {da # giorno} other {da # giorni}}",
+    "nothingPlanned": "Niente in programma. Aggiungi un colloquio, un sollecito o una scadenza.",
+    "addNext": "Aggiungi un prossimo passo",
+    "change": "Modifica",
+    "done": "Fatto",
+    "nextDone": "Prossimo passo completato.",
+    "nextSaved": "Prossimo passo salvato.",
+    "nextDay": "Giorno",
+    "nextWhat": "Cosa (facoltativo)",
+    "nextExample": "es. Colloquio tecnico, ore 15:00",
+    "save": "Salva",
+    "undone": "Annullato.",
+    "whatNext": "Cos’è successo dopo?",
+    "movedTo": "Ora è in “{state}”, da oggi.",
+    "moreMoves": "altri {count} passaggi",
+    "editHistory": "Modifica cronologia",
+    "removeLast": "Rimuovi “{state}”",
+    "willRemove": "{count, plural, one {# passaggio verrà rimosso quando salvi.} other {# passaggi verranno rimossi quando salvi.}}",
+    "beforePrevious": "Non può essere prima del passaggio precedente, il {date}.",
+    "afterNext": "Non può essere dopo il passaggio successivo, il {date}.",
+    "historySaved": "Cronologia aggiornata."
   },
   "cvs": {
     "emptyTitle": "Ancora nessun CV",

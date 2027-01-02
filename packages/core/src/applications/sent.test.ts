@@ -276,12 +276,7 @@ test("the list has what is going on: next steps first, then the longest wait", a
     return list.ok && list.value.sent.map(({ external }) => external?.title);
   };
   expect(await titles("finished")).toEqual(["Over later", "Over"]);
-  expect(await titles("active")).toEqual([
-    "Planned soon",
-    "Planned later",
-    "Old",
-    "Recent",
-  ]);
+  expect(await titles("active")).toEqual(["Planned soon", "Planned later", "Old", "Recent"]);
 });
 
 test("Reset and the deletion of the account take the applications and the copies with them", async () => {

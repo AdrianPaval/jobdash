@@ -58,7 +58,7 @@ stateDiagram-v2
   - The client sends the user's own calendar day. The server accepts up to tomorrow in UTC, so time zones ahead of UTC work without storing one.
 - **It records what happened, not what was clicked.** Removing the latest event returns the application to its previous state and leaves no trace. Only the latest can be removed.
 - **Edits are saved together.** "Edit history" sends the days and how many of the latest moves to drop, as one `editHistory` batch. Several moves can go in one save, always from the end, and the first `applied` never does.
-- `application.status` and `status_since` copy the latest event, written in the same `db.batch()`. Each batch is conditional on the status the user was looking at, so a stale tab changes nothing.
+- `application.status` and `status_since` copy the latest event, written in the same `db.batch()`. Each batch is conditional on the **whole history** the user was looking at, so a stale tab changes nothing. (2026-12-24 said "on the status". That isn't enough, because a state can come back: see the check in [#29](https://github.com/AdrianPaval/jobdash/issues/29) below.)
 
 ### Marking as sent
 
@@ -251,3 +251,9 @@ The delete copy drops "and the copy of the CV you sent" when no CV was recorded.
   - **Not there yet:** the Finished view, the next step, "No reply for n days", later moves and "Change the CV sent" ([#29](https://github.com/AdrianPaval/jobdash/issues/29)); adding a job by hand ([#30](https://github.com/AdrianPaval/jobdash/issues/30)). The list shows only the order it has: the ones waiting longest first.
   - The dialog suggests only the active CV. Without an active CV that can be read, it starts at "No CV recorded".
 - **Second part (2027-01-02):** `sentCv` gives an application with its whole copy, for View sent CV at `/applications/[id]/cv`. The page is HTML, and the PDF code loads only when Download PDF is pressed.
+- **Checked in [#29](https://github.com/AdrianPaval/jobdash/issues/29) (2027-01-02):** `editHistory` as one conditional batch works on D1, also with ten tabs at once and with 50 moves. Comparing only the status doesn't: after Interviewing, Offer, Interviewing, a tab from the first Interviewing still went through and removed moves. So the tab sends the history it showed. The batch deletes the events if they are still those, inserts the corrected ones only where none are left, and updates the application only if the new last event went in.
+- **Built in [#29](https://github.com/AdrianPaval/jobdash/issues/29), first part (2027-01-02), without a migration:** `move`, `undoMove`, `editHistory` and `setNextStep` in `core/applications/moves.ts`, and `list(view)` with both counts.
+  - A write from an old tab answers `changed`. The app says so and shows how the application stands now.
+  - Edit history gives the events new IDs, so a toast's Undo from before it does nothing.
+  - Edit history also clears the next step when it ends in a finished state.
+  - The next step isn't compared: the last one saved wins. Undo brings back what was stored, not what the tab showed.

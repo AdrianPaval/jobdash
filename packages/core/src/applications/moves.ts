@@ -187,9 +187,7 @@ export const createMoves = ({ db, clock, ids }: Deps, actor: Actor) => {
     setNextStep: async ({
       id,
       nextStep,
-    }: ChangeNextStep): Promise<
-      Result<{ previous: NextStep | null }, "not_found" | "changed">
-    > => {
+    }: ChangeNextStep): Promise<Result<{ previous: NextStep | null }, "not_found" | "changed">> => {
       if (!mayManage) return fail("not_found");
       const isIt = and(
         isMine,

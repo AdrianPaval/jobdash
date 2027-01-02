@@ -15,7 +15,9 @@
     "wrong_email": "That isn’t this account’s email.",
     "wrong_name": "That isn’t the name of this source.",
     "purging": "This source is being purged. You can switch it on once that is done.",
-    "already_sent": "This job is already marked as sent."
+    "already_sent": "This job is already marked as sent.",
+    "changed": "This application has changed in another tab or on another device. This is how it stands now.",
+    "too_many_moves": "An application can hold up to 50 moves."
   },
   "signIn": {
     "signIn": "Sign in",
@@ -358,13 +360,16 @@
     "capDemo": "You can track up to {cap, number} jobs in the demo. Remove one to add another."
   },
   "applications": {
-    "hint": "The ones waiting longest come first.",
+    "hint": {
+      "active": "Next steps first, then the ones waiting longest.",
+      "finished": "Most recently finished first."
+    },
     "emptyTitle": "No applications yet",
     "empty": "When you’ve applied to a job, mark it as sent. It moves here from Apply next.",
     "emptyPoints": {
-      "day": "The day you sent it, and how long ago that was",
-      "copy": "A copy of the CV you sent, as it was",
-      "job": "The job, also when it’s no longer listed"
+      "moves": "Every move with its day, from Applied to the outcome",
+      "next": "The next step, and who hasn’t replied in three weeks",
+      "copy": "A copy of the CV you sent, as it was"
     },
     "goToApplyNext": "Go to Apply next",
     "searchJobs": "Search jobs",
@@ -420,7 +425,40 @@
     "skills": "Skills",
     "openCurrent": "Open the current CV: {name}",
     "originalGone": "The original CV was deleted. This copy stays as long as the application does.",
-    "unreadable": "This copy can’t be shown here. Nothing has been lost: it’s in your data export."
+    "unreadable": "This copy can’t be shown here. Nothing has been lost: it’s in your data export.",
+    "views": "Which applications",
+    "active": "Active",
+    "finished": "Finished",
+    "nothingActive": "Nothing active",
+    "allFinished": "{count, plural, one {Your one application is finished.} other {All # of your applications are finished.}}",
+    "nothingFinished": "Nothing finished yet",
+    "finishedHere": "Applications land here when they’re rejected or you withdraw.",
+    "noReply": "No reply for {days} days",
+    "nextStep": "Next step",
+    "noNext": "No next step",
+    "overdue": "Overdue",
+    "inDays": "{days, plural, =0 {today} =1 {tomorrow} other {in # days}}",
+    "late": "{days, plural, one {# day late} other {# days late}}",
+    "nothingPlanned": "Nothing planned. Add an interview, a follow-up or a deadline.",
+    "addNext": "Add a next step",
+    "change": "Change",
+    "done": "Done",
+    "nextDone": "Next step done.",
+    "nextSaved": "Next step saved.",
+    "nextDay": "Day",
+    "nextWhat": "What (optional)",
+    "nextExample": "e.g. Technical interview, 15:00",
+    "save": "Save",
+    "undone": "Undone.",
+    "whatNext": "What happened next?",
+    "movedTo": "Moved to {state}, today.",
+    "moreMoves": "{count} more moves",
+    "editHistory": "Edit history",
+    "removeLast": "Remove “{state}”",
+    "willRemove": "{count, plural, one {# move will be removed when you save.} other {# moves will be removed when you save.}}",
+    "beforePrevious": "It can’t be before the previous move, on {date}.",
+    "afterNext": "It can’t be after the next move, on {date}.",
+    "historySaved": "History updated."
   },
   "cvs": {
     "emptyTitle": "No CV yet",

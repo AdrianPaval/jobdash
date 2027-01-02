@@ -58,6 +58,8 @@ export default async function JobsPage({ searchParams }: PageProps<"/jobs">) {
   const noCv = whyNoMatch(cv, mine?.cvs.length ?? 0);
   const savedJobs = new Map(saved.jobs.map((one) => [one.jobId, one]));
   const sentJobs = new Map(saved.sent.map((one) => [one.jobId, one]));
+  const sentJob = detail?.ok ? sentJobs.get(detail.value.id) : undefined;
+  const sent = sentJob && (await core.applications.get({ id: sentJob.id }));
   const { APP_ENV: environment } = getEnv();
   const [t, { jobs, applications, applyNext, errors, sandbox: sandboxTexts }] = await Promise.all([
     getTranslations(),
@@ -108,7 +110,7 @@ export default async function JobsPage({ searchParams }: PageProps<"/jobs">) {
                   cv={cv}
                   noCv={noCv}
                   saved={savedJobs.get(detail.value.id) ?? null}
-                  sent={sentJobs.get(detail.value.id) ?? null}
+                  sent={sentJob && sent?.ok ? { ...sentJob, history: sent.value.history } : null}
                   cvs={cvs}
                 />
               ) : (

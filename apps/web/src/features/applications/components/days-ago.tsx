@@ -1,18 +1,27 @@
 "use client";
 
+import { Clock } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useSyncExternalStore } from "react";
-import { daysSince, localDay } from "../calendar";
+import { daysSince, isQuiet } from "../calendar";
+import { useToday } from "../use-today";
 
-const never = () => () => undefined;
+type Props = {
+  day: string;
+  serverDay: string;
+  /** For one that waits for an answer: after so many days it says that none came. */
+  quietAfter?: number | undefined;
+};
 
-/** Such as "6 days ago", by the user's own calendar. Until the browser takes over it is by `serverDay`. */
-export function DaysAgo({ day, serverDay }: { day: string; serverDay: string }) {
+/** Such as "6 days ago", or "No reply for 24 days", by the user's own calendar. */
+export function DaysAgo({ day, serverDay, quietAfter }: Props) {
   const t = useTranslations("applications");
-  const today = useSyncExternalStore(
-    never,
-    () => localDay(),
-    () => serverDay,
+  const today = useToday(serverDay);
+  const days = daysSince(day, today);
+  if (quietAfter === undefined || !isQuiet(day, today, quietAfter)) return t("ago", { days });
+  return (
+    <span className="inline-flex items-center gap-1 font-bold text-ink">
+      <Clock aria-hidden size={14} className="flex-none" />
+      {t("noReply", { days })}
+    </span>
   );
-  return t("ago", { days: daysSince(day, today) });
 }
