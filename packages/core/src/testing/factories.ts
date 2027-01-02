@@ -29,9 +29,18 @@ export async function makeUser(
 export async function changeUser(
   { db }: Pick<Deps, "db">,
   id: string,
-  change: Partial<Pick<typeof user.$inferInsert, "role" | "lastActiveAt">>,
+  change: Partial<Pick<typeof user.$inferInsert, "role" | "lastActiveAt" | "sandboxSeedVersion">>,
 ) {
   await db.update(user).set(change).where(eq(user.id, id));
+}
+
+/** Which version of the demo data a guest has. */
+export async function seedVersionOf({ db }: Pick<Deps, "db">, id: string) {
+  const [row] = await db
+    .select({ version: user.sandboxSeedVersion })
+    .from(user)
+    .where(eq(user.id, id));
+  return row?.version;
 }
 
 /** A way for them to sign in. */

@@ -29,7 +29,7 @@ function refuse(reason: keyof typeof REFUSALS): never {
  * Gives a new guest the demo data. It never throws and never takes long: the user exists by now, so
  * anything else would spoil a sign-up that worked (ADR 0023). Without the data they get "Load demo data".
  */
-async function seedInTime(visitor: Visitor, userId: string) {
+async function seedInTime(visitor: Visitor, userId: string, lang: "en" | "it") {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const tooLate = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
@@ -37,7 +37,7 @@ async function seedInTime(visitor: Visitor, userId: string) {
     }, SEED_WAIT_MS);
   });
   try {
-    await Promise.race([visitor.seedSandbox(userId), tooLate]);
+    await Promise.race([visitor.seedSandbox(userId, lang), tooLate]);
   } catch (error) {
     logSafely("error", describeError(error));
   } finally {
@@ -162,8 +162,11 @@ export function invites(visitor: Visitor) {
                   },
                 };
               },
-              async after(user) {
-                if (user.role === "user") await seedInTime(visitor, user.id);
+              async after(user, ctx) {
+                if (user.role !== "user") return;
+                // From the invite, unless the visitor picked the other one on its page.
+                const lang = ctx?.getCookie("locale") === "it" ? "it" : "en";
+                await seedInTime(visitor, user.id, lang);
               },
             },
           },

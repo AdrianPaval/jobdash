@@ -26,6 +26,15 @@ test("the made-up guest finds the demo data, however often it runs", async () =>
   const jobs = catalogSql(app.deps.db, buildFixtureCatalog({ count: 300, seed: 1, now }));
   const people = await peopleSql(jobs, now);
   for (let run = 1; run <= 2; run++) await app.DB.exec(`${jobs}\n${people}`);
+  const tagsOf = async (cvId = "") => {
+    const { results } = await app.DB.prepare(
+      `SELECT skill.slug FROM cv, json_each(cv.content, '$.experience[0].skillIds') AS tag
+       JOIN skill ON skill.id = tag.value WHERE cv.id = ? ORDER BY tag.key LIMIT 5`,
+    )
+      .bind(cvId)
+      .all<{ slug: string }>();
+    return results.map(({ slug }) => slug);
+  };
   const contents = async (email: string) => {
     const visitor = browser(app);
     expect((await signIn(visitor, email)).status).toBe(200);
@@ -36,14 +45,20 @@ test("the made-up guest finds the demo data, however often it runs", async () =>
     if (!cvs.ok || !list.ok) throw new Error("Nothing to read");
     return {
       skills: cvs.value.cvs.map(({ name, skillCount }) => [name, skillCount]),
+      tags: await tagsOf(cvs.value.cvs[0]?.id),
       matches: list.value.waiting.map(({ job }) => (job?.match?.percent ?? 0) > 0),
     };
   };
   expect(await contents("guest@example.com")).toEqual({
-    skills: [["Software Engineer · EN (demo)", 17]],
+    skills: [
+      ["Software Engineer · EN (demo)", 17],
+      ["Software Engineer · IT (demo)", 17],
+    ],
+    // Their IDs went from one database to another, and still name the same skills.
+    tags: ["typescript", "react", "node-js", "postgresql", "sql"],
     matches: [true, true, true, true, true],
   });
-  expect(await contents("member@example.com")).toEqual({ skills: [], matches: [] });
+  expect(await contents("member@example.com")).toEqual({ skills: [], tags: [], matches: [] });
 });
 
 test("the insights go back a year, a day at a time and then a week, and each day is written once", async () => {

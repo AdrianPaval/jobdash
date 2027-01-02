@@ -302,26 +302,26 @@ const CASES: IsolationMap<UserFacades> = {
   sandbox: {
     status: async (world) => {
       const [mine, theirs] = await twoGuests(world);
-      expect(await theirs.sandbox.load()).toMatchObject({ ok: true });
+      expect(await theirs.sandbox.load({ lang: "en" })).toMatchObject({ ok: true });
       expect(await mine.sandbox.status()).toMatchObject({
         value: { isSeeded: false, isEmpty: true },
       });
     },
     load: async (world) => {
       const [mine, theirs] = await twoGuests(world);
-      await mine.sandbox.load();
+      await mine.sandbox.load({ lang: "en" });
       expect(await theirs.cv.list()).toMatchObject({ value: { cvs: [] } });
     },
     reset: async (world) => {
       const [mine, theirs] = await twoGuests(world);
-      await theirs.sandbox.load();
+      await theirs.sandbox.load({ lang: "en" });
       const before = [await theirs.cv.list(), await theirs.applications.applyNext()];
-      expect(await mine.sandbox.reset()).toMatchObject({ ok: true });
+      expect(await mine.sandbox.reset({ lang: "en" })).toMatchObject({ ok: true });
       expect([await theirs.cv.list(), await theirs.applications.applyNext()]).toEqual(before);
     },
     dismissWelcome: async (world) => {
       const [mine, theirs] = await twoGuests(world);
-      await theirs.sandbox.load();
+      await theirs.sandbox.load({ lang: "en" });
       await mine.sandbox.dismissWelcome();
       expect(await theirs.sandbox.status()).toMatchObject({ value: { isWelcomeOpen: true } });
     },

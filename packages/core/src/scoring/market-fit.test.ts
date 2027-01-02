@@ -150,10 +150,10 @@ test("the guest's persona has a figure and real gaps", async () => {
     await db.batch(catalogStatements(db, history.slice(from, from + 400)));
   await core.system().ingest.aggregate(today(world));
   const guest = await makeActor(world);
-  await core.visitor().seedSandbox(guest.userId);
+  await core.visitor().seedSandbox(guest.userId, "en");
   const list = await core.as(guest).cv.list();
   const [demo] = list.ok ? list.value.cvs : [];
-  expect(demo?.name).toBe(PERSONA.cvName);
+  expect(demo?.name).toBe(PERSONA.cvNames.en);
   const { fit, gaps } = await okWith(world, guest, demo?.id ?? "");
   expect(fit.percent).toBeGreaterThan(20);
   expect(fit.percent).toBeLessThan(90);
