@@ -8,6 +8,7 @@ import {
   extractAllSkills,
   makeActor,
   makeCv,
+  makeExternal,
   makePosting,
   newSource,
   roleId,
@@ -158,4 +159,30 @@ test("the guest's persona has a figure and real gaps", async () => {
   expect(fit.percent).toBeGreaterThan(20);
   expect(fit.percent).toBeLessThan(90);
   expect(gaps.length).toBeGreaterThan(2);
+});
+
+test("a sent CV keeps the order of demand of its day, and a later day makes no second copy", async () => {
+  const world = newWorld();
+  const actor = await makeActor(world);
+  const { applications } = world.core.as(actor);
+  await openings(world, { count: 30, title: "Front-end Developer", asking: ASKING });
+  const cvId = await aimedAt(world, actor, "front-end-developer", [
+    "typescript",
+    "react",
+    "python",
+  ]);
+  const send = async () => {
+    const target = { id: await makeExternal(world, actor) };
+    await applications.markSent({ target, cvId, sentOn: today(world) });
+    const sent = await applications.sentCv(target);
+    if (!sent.ok) throw new Error(sent.error.code);
+    return Object.fromEntries(sent.value.cv.skills.map(({ label, rank }) => [label.en, rank]));
+  };
+  const first = await send();
+  expect(first.Python).toBeNull();
+  expect(first.React ?? 99).toBeLessThan(first.TypeScript ?? 0);
+
+  world.clock.advance(DAY);
+  await openings(world, { count: 30, title: "Front-end Developer", asking: { TypeScript: 30 } });
+  expect(await send(), "the same CV, so the same copy").toEqual(first);
 });

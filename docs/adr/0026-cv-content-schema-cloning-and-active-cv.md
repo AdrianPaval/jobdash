@@ -225,11 +225,11 @@ This is a sketch: exact helper names and messages are settled at build time. The
   |---|---|
   | `content` | upgraded to the latest schema at freeze time |
   | `content_schema_version` | for later upgrades on read |
-  | `skills` JSON | `[{skillId, slug, label, category, years, level}]`, with `label` in the CV's language |
+  | `skills` JSON | `[{skillId, slug, label, category, years, level, rank?}]`, with `label` in the CV's language. `rank` is the skill's place in the order of demand on that day, which is the order it prints in (2027-01-02, [#28](https://github.com/AdrianPaval/jobdash/issues/28)) |
   | `cv_name` | |
   | `target_role` JSON | `{roleId, label}` or null |
   | `language`, `template`, `template_options` | |
-  | `content_hash` | SHA-256 of the canonical JSON of everything above |
+  | `content_hash` | SHA-256 of the canonical JSON of everything above, without `rank`: the market moves every day, and an unchanged CV must keep one copy. Applications that share a copy share the order of the first |
   | `cv_id` | null, set null when the CV is deleted |
   | `user_id`, `created_at` | |
 

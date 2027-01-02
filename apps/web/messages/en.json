@@ -405,7 +405,22 @@
     "readPosting": "Read the posting",
     "textGone": "The posting’s text is no longer available.",
     "seeInSearch": "See it in Search",
-    "openPosting": "Open posting"
+    "openPosting": "Open posting",
+    "viewCv": "View sent CV",
+    "sentCv": "Sent CV",
+    "readOnly": "Read-only",
+    "backToApplication": "Back to the application",
+    "sentOn": "Sent on {date}",
+    "rendered": "Rendered with today’s template ({template}).",
+    "asRecorded": "The content is as it was when you recorded it, on {date}.",
+    "frozenTitle": "Frozen when sent",
+    "cvName": "CV name",
+    "targetRole": "Target role",
+    "language": "Language",
+    "skills": "Skills",
+    "openCurrent": "Open the current CV: {name}",
+    "originalGone": "The original CV was deleted. This copy stays as long as the application does.",
+    "unreadable": "This copy can’t be shown here. Nothing has been lost: it’s in your data export."
   },
   "cvs": {
     "emptyTitle": "No CV yet",

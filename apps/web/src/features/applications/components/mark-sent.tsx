@@ -94,7 +94,10 @@ function SentForm({ target, cvs, onSent, onUndone }: FormProps) {
 
   const undo = async (id: string) => {
     const result = await undoSent({ id }).catch(() => null);
-    router.refresh();
+    // The message may outlive the page it came from, and the application's own page is gone now.
+    if (result?.ok && window.location.pathname.startsWith(`/applications/${id}`))
+      router.push("/apply-next");
+    else router.refresh();
     if (!result?.ok) {
       showToast(t(result?.message ?? "errors.unexpected"));
       return;

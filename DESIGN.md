@@ -441,14 +441,15 @@ Breakpoints:
 - **The page on a phone** (issue #25, 2027-01-01): to read, as wide as the screen, not the printed sheet made smaller, whose text would be 6px. The Letter template's words, order and serif headings on a white 8px sheet; the name 26px, text 16px, dates and places 14px. Empty fields and sections are absent, and web addresses are links. The Meta line above it: "On a phone you can read your CV, and change its settings and skills. To edit the text, use a tablet or computer.", then the link "Go to settings and skills", because they come after the whole CV. With [#26](https://github.com/AdrianPaval/jobdash/issues/26) (2027-01-01) the line reads "On a phone you can read your CV, export it, and change its settings and skills. …", and Export PDF (Ink, the full width) stands between it and the link.
 
 **View sent CV** ("V2 · Full page"): its own page, reached from an application.
-- **Header:** "← Back to the application", the title "Sent CV" with a dashed "Read-only" tag, and a Meta line naming the job, the company and "Sent on 20 December 2026". The page is reached from the CV sent card.
-- **Note:** an info line above the page: "Rendered with today's template (Letter). The content is as it was when you recorded it, on 20 December 2026." The date is when the CV was recorded, not the date sent (ADR 0029).
+- **Header:** "← Back to the application", the title "Sent CV" with a dashed "Read-only" tag, and a Meta line naming the job, the company and "Sent on 20 Dec 2026". The page is reached from the CV sent card.
+- **Note:** an info line above the page: "Rendered with today's template (Letter). The content is as it was when you recorded it, on 20 Dec 2026." The date is when the CV was recorded, not the date sent (ADR 0029).
 - **Page:** the frozen snapshot at full size (an 820px column).
 - **Side sheet (300px):**
   - Download PDF (Ink) and the file name;
   - "Frozen when sent": CV name, target role, language and skill count;
   - "Open the current CV: <name>", or, if that CV was deleted, "The original CV was deleted. This copy stays as long as the application does."
-- **<1280px:** the side sheet stacks under the page.
+- **<1280px:** the side sheet stacks under the page. **On a phone** it comes first, with Download PDF on top, and the CV is shown to read, as wide as the screen, like the page of a CV (2027-01-02).
+- **A copy that can't be read** shows one line in place of the page, and no download (2027-01-02).
 
 ### Applications pages
 

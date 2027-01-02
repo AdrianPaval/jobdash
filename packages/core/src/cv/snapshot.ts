@@ -1,12 +1,15 @@
 import type { Db } from "@jobdash/db/client";
-import { cv, cvSkill, cvSnapshot } from "@jobdash/db/schema/cv";
-import { role, skill } from "@jobdash/db/schema/skills";
+import { cv, cvSkill, cvSnapshot, LANGUAGE_LEVELS } from "@jobdash/db/schema/cv";
+import { role, skill, SKILL_CATEGORIES } from "@jobdash/db/schema/skills";
 import { and, asc, eq, exists, not, sql, type SQL, type SQLWrapper } from "drizzle-orm";
+import { z } from "zod";
 import { insertIf } from "../insert-capped";
 import { italianLabel } from "../labels";
 import { fail, ok, type Result } from "../result";
 import { CV_CONTENT_VERSION, keepTags, parseCvContent } from "./content";
+import type { Cv, CvSkill } from "./index";
 import { ownCv } from "./own-cv";
+import { DEFAULT_TEMPLATE_OPTIONS, readTemplateOptions } from "./template-options";
 
 /** A CV as it is now, ready to be kept: everything it prints, and nothing that points elsewhere. */
 export type FrozenCv = {
@@ -30,11 +33,15 @@ async function sha256(text: string) {
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-/** Reads one of a user's CVs to keep a copy of it. One that can't be read can't have been sent. */
+/**
+ * Reads one of a user's CVs to keep a copy of it. One that can't be read can't have been sent. `demand`
+ * is the skills in the order the market asks for them, which is the order they print in.
+ */
 export async function freezeCv(
   db: Db,
   userId: string,
   cvId: string,
+  demand: number[],
 ): Promise<Result<FrozenCv, "not_found" | "invalid_input">> {
   const [[found], skills] = await db.batch([
     db
@@ -64,6 +71,9 @@ export async function freezeCv(
   if (!parsed.ok) return fail("invalid_input");
   const onCv = new Set(skills.map(({ skillId }) => skillId));
   const label = language === "it" ? found.roleIt : found.roleEn;
+  const kept = skills.map(({ en, it, skillId, slug, category, years, level }) => ({
+    ...{ skillId, slug, label: language === "it" ? it : en, category, years, level },
+  }));
   // Always in this order, so that an unchanged CV has the same hash.
   const values = {
     cvName: name,
@@ -73,13 +83,15 @@ export async function freezeCv(
     templateOptions,
     content: JSON.stringify(keepTags(parsed.content, onCv)),
     contentSchemaVersion: CV_CONTENT_VERSION,
-    skills: JSON.stringify(
-      skills.map(({ en, it, skillId, slug, category, years, level }) => ({
-        ...{ skillId, slug, label: language === "it" ? it : en, category, years, level },
-      })),
-    ),
+    skills: JSON.stringify(kept),
   };
-  return ok({ cvId, values: { ...values, contentHash: await sha256(JSON.stringify(values)) } });
+  // The market moves every day and the CV doesn't, so the order isn't in the hash.
+  const contentHash = await sha256(JSON.stringify(values));
+  const ranked = kept.map((one) => {
+    const index = demand.indexOf(one.skillId);
+    return index === -1 ? one : { ...one, rank: index + 1 };
+  });
+  return ok({ cvId, values: { ...values, skills: JSON.stringify(ranked), contentHash } });
 }
 
 export const isOwnCv = (db: Db, userId: string, cvId: string) =>
@@ -130,3 +142,68 @@ export const copiesOf = (db: Db, userId: string, ids: SQLWrapper) =>
     .select({ id: cvSnapshot.id, name: cvSnapshot.cvName, language: cvSnapshot.language })
     .from(cvSnapshot)
     .where(and(eq(cvSnapshot.userId, userId), sql`${cvSnapshot.id} in ${ids}`));
+
+const FrozenSkills = z.array(
+  z.object({
+    skillId: z.number(),
+    slug: z.string(),
+    label: z.string(),
+    category: z.enum(SKILL_CATEGORIES),
+    years: z.number().nullable(),
+    level: z.enum(LANGUAGE_LEVELS).nullable(),
+    /** Its place in the order of demand. Copies from before 2027-01-02 have none. */
+    rank: z.number().optional(),
+  }),
+);
+const FrozenRole = z.object({ label: z.string() });
+
+/** What is stored as JSON, or null when it can't be read: one bad copy must not stop the rest. */
+function readStored<T>(schema: z.ZodType<T>, stored: string | null): T | null {
+  try {
+    return schema.parse(JSON.parse(stored ?? "null"));
+  } catch {
+    return null;
+  }
+}
+
+export const readFrozen = (row: typeof cvSnapshot.$inferSelect) => ({
+  skills: readStored(FrozenSkills, row.skills),
+  role: readStored(FrozenRole, row.targetRole)?.label ?? null,
+});
+
+/** A copy of a CV as it was sent. */
+export type SentCv = Pick<Cv, "name" | "language" | "template" | "templateOptions" | "content"> & {
+  /** In the CV's language. */
+  role: string | null;
+  skills: (CvSkill & { rank: number | null })[];
+  /** The CV it was copied from, as it is now. Null once that was deleted. */
+  current: { id: string; name: string } | null;
+};
+
+/** The copy to show. `content` is null when it can't be read. `id` is a subquery. */
+export async function readCopy(db: Db, userId: string, id: SQLWrapper): Promise<SentCv | null> {
+  const [found] = await db
+    .select({ copy: cvSnapshot, currentName: cv.name })
+    .from(cvSnapshot)
+    .leftJoin(cv, eq(cv.id, cvSnapshot.cvId))
+    .where(and(eq(cvSnapshot.userId, userId), sql`${cvSnapshot.id} = ${id}`));
+  if (!found) return null;
+  const { copy, currentName } = found;
+  const { skills, role } = readFrozen(copy);
+  const parsed = parseCvContent(copy.content, copy.contentSchemaVersion);
+  return {
+    name: copy.cvName,
+    language: copy.language,
+    role,
+    template: copy.template,
+    templateOptions: readTemplateOptions(copy.templateOptions) ?? DEFAULT_TEMPLATE_OPTIONS,
+    content: parsed.ok && skills ? parsed.content : null,
+    skills: (skills ?? []).map(({ skillId, label, category, years, level, rank }) => ({
+      ...{ skillId, category, years, level, rank: rank ?? null },
+      label: { en: label, it: label },
+      isLanguage: category === "spoken_language",
+      isRetired: false,
+    })),
+    current: copy.cvId && currentName !== null ? { id: copy.cvId, name: currentName } : null,
+  };
+}

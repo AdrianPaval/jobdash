@@ -6,6 +6,7 @@ import { z } from "zod";
 import { activeCvIdOf } from "../account/active-cv";
 import { italianLabel } from "../labels";
 import { CvContent, keepTags, parseCvContent } from "./content";
+import { readFrozen } from "./snapshot";
 import { readTemplateOptions } from "./template-options";
 
 type Json = null | string | number | boolean | Json[] | { [key: string]: Json };
@@ -123,19 +124,6 @@ export async function exportCvs(db: Db, userId: string) {
   });
 }
 
-/** A skill as a copy keeps it. */
-const FrozenSkills = z.array(z.looseObject({ skillId: z.number(), slug: z.string() }));
-const FrozenRole = z.looseObject({ label: z.string() });
-
-/** What is stored as JSON, or null when it can't be read: one bad copy must not stop the export. */
-function readStored<T>(schema: z.ZodType<T>, stored: string | null): T | null {
-  try {
-    return schema.parse(JSON.parse(stored ?? "null"));
-  } catch {
-    return null;
-  }
-}
-
 /** The copies of CVs kept with the user's applications, each with a number to name it by. */
 export async function exportSentCvs(db: Db, userId: string) {
   const rows = await db
@@ -144,14 +132,15 @@ export async function exportSentCvs(db: Db, userId: string) {
     .where(eq(cvSnapshot.userId, userId))
     .orderBy(asc(cvSnapshot.createdAt), asc(cvSnapshot.id));
   const sentCvs = rows.map((row, index) => {
-    const frozen = readStored(FrozenSkills, row.skills) ?? [];
+    const { skills, role } = readFrozen(row);
+    const frozen = skills ?? [];
     const slugOf = new Map(frozen.map(({ skillId, slug }) => [skillId, slug]));
     const parsed = parseCvContent(row.content, row.contentSchemaVersion);
     return {
       number: index + 1,
       name: row.cvName,
       language: row.language,
-      targetRole: readStored(FrozenRole, row.targetRole)?.label ?? null,
+      targetRole: role,
       skills: frozen.map(({ slug, label, years, level }) => ({ slug, label, years, level })),
       template: row.template,
       templateOptions: readTemplateOptions(row.templateOptions) ?? row.templateOptions,

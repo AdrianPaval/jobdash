@@ -405,7 +405,22 @@
     "readPosting": "Leggi l’annuncio",
     "textGone": "Il testo dell’annuncio non è più disponibile.",
     "seeInSearch": "Vedi in Cerca",
-    "openPosting": "Apri l’annuncio"
+    "openPosting": "Apri l’annuncio",
+    "viewCv": "Vedi il CV inviato",
+    "sentCv": "CV inviato",
+    "readOnly": "Sola lettura",
+    "backToApplication": "Torna alla candidatura",
+    "sentOn": "Inviato il {date}",
+    "rendered": "Ricreato con il modello di oggi ({template}).",
+    "asRecorded": "Il contenuto è quello di quando l’hai registrato, il {date}.",
+    "frozenTitle": "Fissato all’invio",
+    "cvName": "Nome del CV",
+    "targetRole": "Ruolo target",
+    "language": "Lingua",
+    "skills": "Competenze",
+    "openCurrent": "Apri il CV attuale: {name}",
+    "originalGone": "Il CV originale è stato eliminato. Questa copia resta finché esiste la candidatura.",
+    "unreadable": "Questa copia non si può mostrare qui. Non si è perso nulla: è nell’esportazione dei tuoi dati."
   },
   "cvs": {
     "emptyTitle": "Ancora nessun CV",

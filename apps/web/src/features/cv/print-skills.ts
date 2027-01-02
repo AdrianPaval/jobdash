@@ -1,5 +1,4 @@
 import type { CvSkill } from "@jobdash/core";
-import type { Asked } from "./read-cv";
 
 /** What the Compact template puts together, in its order. A language here is one to program in. */
 const GROUPS = {
@@ -18,12 +17,15 @@ export type SkillWords = Record<
   string
 > & { groups: Record<Group, string> };
 
+/** The place of each skill in the order of demand, by its ID. */
+export type Order = ReadonlyMap<number, { rank: number }>;
+
 type Options = {
   /** The CV's own. */
   language: "en" | "it";
   words: SkillWords;
   /** The demand in the target role's jobs, when there are enough. */
-  asked: Asked | null;
+  asked: Order | null;
   hasYears: boolean;
 };
 
