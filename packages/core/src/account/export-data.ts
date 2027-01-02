@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { strToU8, zipSync } from "fflate";
 import { exportApplications } from "../applications/export";
 import type { Deps } from "../create-core";
-import { exportCvs, exportedContentSchema } from "../cv/export";
+import { exportCvs, exportedContentSchema, exportSentCvs } from "../cv/export";
 import { CV_CONTENT_VERSION } from "../cv/content";
 import { exportInviteUsed } from "../invites/export";
 import { exportUser } from "../users/own-account";
@@ -29,12 +29,13 @@ async function exportPreferences(db: Db, userId: string) {
  */
 export async function exportData({ db, clock }: Deps, userId: string) {
   const now = new Date(clock.now());
+  const { sentCvs, numbers } = await exportSentCvs(db, userId);
   const [who, inviteUsed, preferences, cvs, applications] = await Promise.all([
     exportUser(db, userId),
     exportInviteUsed(db, userId),
     exportPreferences(db, userId),
     exportCvs(db, userId),
-    exportApplications(db, userId),
+    exportApplications(db, userId, numbers),
   ]);
   const file = (content: unknown) => strToU8(`${JSON.stringify(content, null, 2)}\n`);
   const zip = zipSync(
@@ -43,7 +44,7 @@ export async function exportData({ db, clock }: Deps, userId: string) {
         ...{ format: "jobdash-export", version: EXPORT_VERSION, generatedAt: now },
         ...who,
         ...{ inviteUsed, preferences },
-        ...{ cvContentVersion: CV_CONTENT_VERSION, cvs, applications },
+        ...{ cvContentVersion: CV_CONTENT_VERSION, cvs, applications, sentCvs },
       }),
       "cv-content.schema.json": file(exportedContentSchema()),
     },

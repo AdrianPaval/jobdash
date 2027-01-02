@@ -8,12 +8,17 @@ import { ToastProvider } from "@/ui/toast";
 import en from "../../../../messages/en.json";
 import it from "../../../../messages/it.json";
 import { Postmark } from "./postmark";
-import { SaveInPanel, SaveInRow, type SavedJob } from "./save-job";
+import { SaveInPanel, SaveInRow, type SavedJob, type SentJob } from "./save-job";
 import { SavingLimits } from "./saving";
 
 const router = { refresh: vi.fn() };
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
-const server = vi.hoisted(() => ({ saveJob: vi.fn(), removeJob: vi.fn() }));
+const server = vi.hoisted(() => ({
+  saveJob: vi.fn(),
+  removeJob: vi.fn(),
+  markSent: vi.fn(),
+  undoSent: vi.fn(),
+}));
 vi.mock("../actions", () => server);
 
 const SAVED: SavedJob = {
@@ -24,18 +29,21 @@ const SAVED: SavedJob = {
   position: 3,
 };
 let stored: SavedJob | null;
+let storedSent: SentJob | null;
 
-function Page({ Save }: { Save: typeof SaveInRow }) {
+function Page({ Save }: { Save: typeof SaveInRow | typeof SaveInPanel }) {
   const [saved, setSaved] = useState(stored);
+  const [sent, setSent] = useState(storedSent);
   router.refresh.mockImplementation(() => {
     setSaved(stored);
+    setSent(storedSent);
   });
-  const { applyNext, jobs, errors } = en;
+  const { applications, applyNext, jobs, errors } = en;
   return (
-    <NextIntlClientProvider locale="en" messages={{ applyNext, jobs, errors }}>
+    <NextIntlClientProvider locale="en" messages={{ applications, applyNext, jobs, errors }}>
       <ToastProvider dismiss="Dismiss">
         <SavingLimits cap={100} isDemo>
-          <Save jobId={7} title="Beekeeper" saved={saved} />
+          <Save jobId={7} title="Beekeeper" company="Fiordo" saved={saved} sent={sent} cvs={[]} />
         </SavingLimits>
       </ToastProvider>
     </NextIntlClientProvider>
@@ -45,6 +53,7 @@ function Page({ Save }: { Save: typeof SaveInRow }) {
 beforeEach(() => {
   vi.clearAllMocks();
   stored = null;
+  storedSent = null;
   server.saveJob.mockImplementation(() => {
     stored = SAVED;
     return Promise.resolve({ ok: true, value: { id: "a" } });
@@ -91,6 +100,30 @@ test("a job that was saved before doesn't stamp in", async () => {
   const { container } = await render(<Page Save={SaveInPanel} />);
   await expect.element(page.getByRole("img", { name: "Saved 24 Dec, #3" })).toBeVisible();
   expect(container.querySelector(".stamp-in")).toBeNull();
+});
+
+test("a job sent from the panel shows its application, and Undo brings Save back", async () => {
+  server.markSent.mockImplementation(() => {
+    storedSent = { id: "x", jobId: 7, status: "applied", since: "2026-12-28" };
+    return Promise.resolve({ ok: true, value: { id: "x" } });
+  });
+  server.undoSent.mockImplementation(() => {
+    storedSent = null;
+    return Promise.resolve({ ok: true });
+  });
+  const { container } = await render(<Page Save={SaveInPanel} />);
+  await page.getByRole("button", { name: "Mark as sent: Beekeeper" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Mark as sent" }).click();
+  const view = page.getByRole("link", { name: "View application" });
+  await expect.element(view).toHaveFocus();
+  await expect.element(view).toHaveAttribute("href", "/applications/x");
+  await expect
+    .element(page.getByRole("list", { name: "History" }))
+    .toHaveTextContent("Applied28 Dec");
+  expect((await axe.run(container)).violations).toEqual([]);
+  await page.getByRole("button", { name: "Undo" }).click();
+  expect(server.undoSent).toHaveBeenCalledWith({ id: "x" });
+  await expect.element(page.getByRole("button", { name: "Save to Apply next" })).toHaveFocus();
 });
 
 test("at the cap it says how many a user may keep", async () => {

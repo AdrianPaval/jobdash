@@ -19,6 +19,8 @@ const server = vi.hoisted(() => ({
   removeJob: vi.fn(),
   reorderJobs: vi.fn(),
   resortJobs: vi.fn(),
+  markSent: vi.fn(),
+  undoSent: vi.fn(),
 }));
 vi.mock("../actions", () => server);
 
@@ -76,18 +78,18 @@ function Page({
       setAnswer(new Promise((done) => setTimeout(() => done([...stored]))));
     });
   });
-  const { applyNext, jobs, errors } = en;
+  const { applications, applyNext, jobs, errors } = en;
   const of = (group: ApplyNextRow[]) =>
     ids.flatMap((id) => group.find((row) => row.id === id) ?? []);
   return (
     <NextIntlClientProvider
       locale="en"
-      messages={{ applyNext, jobs, errors }}
+      messages={{ applications, applyNext, jobs, errors }}
       timeZone="Europe/Rome"
     >
       <ToastProvider dismiss="Dismiss">
         <SavingLimits cap={100} isDemo={false}>
-          <ApplyNextList waiting={of(rows)} gone={of(gone)} noCv={noCv} />
+          <ApplyNextList waiting={of(rows)} gone={of(gone)} noCv={noCv} cvs={[]} />
         </SavingLimits>
       </ToastProvider>
     </NextIntlClientProvider>
@@ -256,4 +258,27 @@ test("external and closed jobs are drawn, on a wide page and on a phone", async 
   }
   await expect.element(button("Remove: Analyst")).toBeVisible();
   await expect.element(button("More actions: Analyst")).not.toBeInTheDocument();
+});
+
+test("a job marked as sent gives the focus to the next one, and Undo brings both back", async () => {
+  server.markSent.mockImplementation(({ target }: { target: { id: string } }) => {
+    stored = stored.filter((id) => id !== target.id);
+    return Promise.resolve({ ok: true, value: { id: target.id } });
+  });
+  server.undoSent.mockImplementation(() => {
+    stored = ["a", "b", "c", "d"];
+    return Promise.resolve({ ok: true });
+  });
+  await render(<Page rows={[A, B, C]} gone={[GONE]} />);
+  await expect.element(button("Mark as sent: Analyst")).toBeVisible();
+  await button("Mark as sent: Toolmaker").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Mark as sent" }).click();
+  await expect.poll(items).toEqual(["a", "c"]);
+  expect(server.markSent.mock.calls[0]?.[0]).toMatchObject({ target: { id: "b" }, cvId: null });
+  const row = (id: string) => () => document.activeElement?.getAttribute("data-saved") === id;
+  await expect.poll(row("c")).toBe(true);
+  await button("Undo").click();
+  await expect.poll(items).toEqual(["a", "b", "c"]);
+  await expect.element(announced("Back in Apply next, not sent.")).toBeVisible();
+  await expect.poll(row("b")).toBe(true);
 });

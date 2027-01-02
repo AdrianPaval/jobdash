@@ -1,6 +1,6 @@
 import type { JobList as Found } from "@jobdash/core";
 import { useFormatter, useTranslations } from "next-intl";
-import type { SavedJob } from "@/features/applications/components/save-job";
+import type { SavedJob, SentJob } from "@/features/applications/components/save-job";
 import { DemoLabel, type DemoKind } from "@/features/shell/components/demo-label";
 import { EmptyState } from "@/features/shell/components/empty-state";
 import { ButtonLink } from "@/ui/button";
@@ -17,12 +17,13 @@ type Props = {
   /** Why nothing is matched, if nothing is. */
   noCv: NoCv | null;
   saved: Map<number, SavedJob>;
+  sent: Map<number, SentJob>;
   /** What to say about the data, if it isn't all real. */
   demo: DemoKind | null;
 };
 
 /** What a search found: how many jobs, whether they may be stale, and the list or why there is none. */
-export function Results({ search, list, noCv, saved, demo }: Props) {
+export function Results({ search, list, noCv, saved, sent, demo }: Props) {
   const t = useTranslations("jobs");
   const format = useFormatter();
   const { jobs, total, pages, from, to, openJobs, staleSources } = list;
@@ -52,7 +53,7 @@ export function Results({ search, list, noCv, saved, demo }: Props) {
       {jobs.length > 0 ? (
         <>
           <MatchLegend noCv={noCv} />
-          <JobList list={list} search={search} noCv={noCv} saved={saved} />
+          <JobList list={list} search={search} noCv={noCv} saved={saved} sent={sent} />
           <Pages search={search} pages={pages} />
         </>
       ) : openJobs === 0 ? (

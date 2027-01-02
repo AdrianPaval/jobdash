@@ -18,13 +18,12 @@ import { Tooltip } from "@/ui/tooltip";
 type Item = {
   name: "search" | "applyNext" | "applications" | "insights" | "cvs" | "account" | "more";
   icon: LucideIcon;
-  /** Missing while the page isn't built yet. */
-  href?: string;
+  href: string;
 };
 
 const SEARCH: Item = { name: "search", icon: Search, href: "/jobs" };
 const APPLY_NEXT: Item = { name: "applyNext", icon: ListOrdered, href: "/apply-next" };
-const APPLICATIONS: Item = { name: "applications", icon: Mail };
+const APPLICATIONS: Item = { name: "applications", icon: Mail, href: "/applications" };
 const INSIGHTS: Item = { name: "insights", icon: ChartLine, href: "/insights" };
 const CVS: Item = { name: "cvs", icon: FileText, href: "/cvs" };
 const ACCOUNT: Item = { name: "account", icon: CircleUser, href: "/account" };
@@ -74,12 +73,6 @@ function RailItem({
   const t = useTranslations("shell");
   const nameOf = useNameOf(waiting);
   const isCurrent = useIsCurrent();
-  if (!href)
-    return (
-      <Tooltip text={`${t(name)} · ${t("later")}`} className="xl:hidden">
-        <LaterItem name={t(name)} later={t("later")} icon={Icon} onRail />
-      </Tooltip>
-    );
   return (
     <Tooltip text={nameOf(name)} className="xl:hidden">
       <Link
@@ -119,26 +112,6 @@ export function RailItems({ waiting }: { waiting: number }) {
 /** Account stands apart, at the foot of the rail. */
 export const RailAccount = () => <RailItem item={ACCOUNT} />;
 
-type LaterItemProps = { name: string; later: string; icon: LucideIcon; onRail?: boolean };
-
-/** A page that isn't built yet: visible, but it goes nowhere. On the rail it takes the focus, for its tooltip. */
-function LaterItem({ name, later, icon: Icon, onRail, ...fromTooltip }: LaterItemProps) {
-  const hidden = onRail ? "max-xl:sr-only" : "";
-  return (
-    <span
-      role="link"
-      aria-disabled
-      tabIndex={onRail ? 0 : undefined}
-      className={`opacity-70 ${onRail ? RAIL_ITEM : "flex items-center gap-[11px] px-4 py-3 font-semibold"}`}
-      {...fromTooltip}
-    >
-      <Icon aria-hidden size={18} className="flex-none" />
-      <span className={hidden}>{name}</span>{" "}
-      <span className={`ml-auto text-tag font-normal ${hidden}`}>{later}</span>
-    </span>
-  );
-}
-
 /** What the phone's tab bar has no room for. */
 export function MoreItems() {
   const t = useTranslations("shell");
@@ -146,17 +119,13 @@ export function MoreItems() {
     <ul className="divide-y divide-line-soft rounded-sheet border border-line bg-sheet">
       {[ACCOUNT, APPLICATIONS, INSIGHTS].map(({ name, icon: Icon, href }) => (
         <li key={name}>
-          {href ? (
-            <Link
-              href={href}
-              className="flex items-center gap-[11px] px-4 py-3 font-semibold hover:bg-hover focus-visible:-outline-offset-2"
-            >
-              <Icon aria-hidden size={18} className="flex-none" />
-              {t(name)}
-            </Link>
-          ) : (
-            <LaterItem name={t(name)} later={t("later")} icon={Icon} />
-          )}
+          <Link
+            href={href}
+            className="flex items-center gap-[11px] px-4 py-3 font-semibold hover:bg-hover focus-visible:-outline-offset-2"
+          >
+            <Icon aria-hidden size={18} className="flex-none" />
+            {t(name)}
+          </Link>
         </li>
       ))}
     </ul>
@@ -170,7 +139,7 @@ export function TabItems({ waiting }: { waiting: number }) {
   const isCurrent = useIsCurrent();
   return (
     <ul className="grid grid-cols-4">
-      {[SEARCH, APPLY_NEXT, CVS, MORE].map(({ name, icon: Icon, href = "" }) => (
+      {[SEARCH, APPLY_NEXT, CVS, MORE].map(({ name, icon: Icon, href }) => (
         <li key={name}>
           <Link
             href={href}

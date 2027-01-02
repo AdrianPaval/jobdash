@@ -32,3 +32,17 @@ export const formatDay = (date: Date, language: string) =>
     month: "short",
     timeZone: "Europe/Rome",
   }).format(date);
+
+/** A day of the calendar, `YYYY-MM-DD`, as "23 Dec" or "23 dic". It is the same day everywhere. */
+export const formatCalendarDay = (day: string, language: string) =>
+  new Intl.DateTimeFormat(LOCALES[language], {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  }).format(new Date(day));
+
+/** The same in full: "Saturday 2 January 2027" or "sabato 2 gennaio 2027". */
+export const formatLongDay = (day: string, language: string) =>
+  new Intl.DateTimeFormat(LOCALES[language], { dateStyle: "full", timeZone: "UTC" }).format(
+    new Date(day),
+  );

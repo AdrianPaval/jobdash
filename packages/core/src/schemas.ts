@@ -1,8 +1,10 @@
 export { deleteAccountSchema } from "./account/schemas";
 export {
   applicationIdSchema,
+  markSentSchema,
   newOrderSchema,
   saveJobSchema,
+  type MarkSent,
   type SaveJob,
 } from "./applications/schemas";
 export { CvContent } from "./cv/content";

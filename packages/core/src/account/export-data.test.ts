@@ -29,6 +29,8 @@ const TABLES: Record<string, { in: string } | { leftOut: string }> = {
   cv: { in: "cvs" },
   cv_skill: { in: "cvs.0.skills" },
   application: { in: "applications" },
+  application_event: { in: "applications.0.history" },
+  cv_snapshot: { in: "sentCvs" },
   two_factor: { leftOut: "Secrets. `account.hasTwoFactor` says whether it is on." },
   verification: { leftOut: "Short-lived secrets, such as a reset link." },
   invite: { leftOut: "Only the owner makes them, and they can hold someone else's email." },
@@ -119,6 +121,14 @@ test("the export holds a part of each table, and no ID or secret of ours", async
     inviteUsed: { role: "guest", language: "it" },
     preferences: { searchRemote: true, searchItaly: false },
   });
+  // One was sent, with a copy of the CV that it names by number.
+  const history = [{ status: "applied", on: "2026-06-15" }];
+  expect((data as { applications?: unknown }).applications).toContainEqual(
+    expect.objectContaining({ cvSent: 1, history: [expect.objectContaining(history[0])] }),
+  );
+  expect((data as { sentCvs?: unknown }).sentCvs).toMatchObject([
+    { number: 1, name: "Demo CV", skills: [{ slug: "docker", label: "Docker" }] },
+  ]);
   expect(text).toContain("Boat Engineer");
   expect(text).toContain("Lighthouse Engineer");
   for (const secret of ["session-token", "password-hash", '"secret"', '"codes"', cvId])
@@ -197,5 +207,5 @@ test("template options that can't be read don't stop the export", async () => {
 test("a new account can be exported too", async () => {
   const world = testCore(env);
   const { data } = await read(world, await makeActor(world, "member"));
-  expect(data).toMatchObject({ inviteUsed: null, cvs: [], applications: [] });
+  expect(data).toMatchObject({ inviteUsed: null, cvs: [], applications: [], sentCvs: [] });
 });

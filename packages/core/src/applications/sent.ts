@@ -1,0 +1,265 @@
+import type { Db } from "@jobdash/db/client";
+import { application, applicationEvent, type SENT_STATUSES } from "@jobdash/db/schema/application";
+import {
+  and,
+  asc,
+  eq,
+  exists,
+  inArray,
+  isNull,
+  ne,
+  sql,
+  type SQL,
+  type SQLWrapper,
+} from "drizzle-orm";
+import { can, type Actor } from "../access/index";
+import type { Deps } from "../create-core";
+import type { CvLanguage } from "../cv/content";
+import { copiesOf, freezeCv, isOwnCv, keepCopy, releaseCopies } from "../cv/snapshot";
+import { insertIf } from "../insert-capped";
+import { jobIsOpen, jobRowsOf } from "../jobs/by-id";
+import { toJobRow, type JobRow } from "../jobs/job-row";
+import { fail, ok, type Result } from "../result";
+import { APPLICATION_CAPS } from "./limits";
+import type { MarkSent } from "./schemas";
+
+export type SentStatus = (typeof SENT_STATUSES)[number];
+/** A move, and the calendar day it happened: `YYYY-MM-DD`. */
+export type Move = { status: SentStatus; on: string };
+
+/** An application that was sent. */
+export type SentApplication = {
+  id: string;
+  status: SentStatus;
+  /** In the order things happened. The last one is where it stands. */
+  history: Move[];
+  /** Null while it is listed. An external job's is only right to the day. */
+  closedAt: Date | null;
+  /** The copy of the CV that was sent. Null when none was recorded. */
+  cv: { name: string; language: CvLanguage; recordedAt: Date } | null;
+} & (
+  | { job: JobRow; external: null }
+  | { job: null; external: { title: string; company: string; url: string | null } }
+);
+
+const ACTIVE = ["applied", "interviewing", "offer"] as const;
+const DAY = 24 * 60 * 60 * 1000;
+
+/** Whether an application still uses this copy of a CV. */
+const isUsedCopy = (db: Db) => (id: SQLWrapper) =>
+  exists(
+    db.select({ id: application.id }).from(application).where(eq(application.cvSnapshotId, id)),
+  );
+
+/** For a batch that let go of copies. */
+export const releaseUnusedCopies = (db: Db, userId: string) =>
+  releaseCopies(db, userId, isUsedCopy(db));
+
+/** The applications that were sent, and how they became so. */
+export const createSentApplications = ({ db, clock, ids }: Deps, actor: Actor) => {
+  const { userId } = actor;
+  const mayManage = can(actor.role, "application:manage");
+  const isMine = eq(application.userId, userId);
+  const isSaved = and(isMine, eq(application.status, "saved"));
+  const isSent = and(isMine, ne(application.status, "saved"));
+  const some = (where: SQL | undefined) =>
+    exists(db.select({ id: application.id }).from(application).where(where));
+
+  const read = async (which: SQL | undefined): Promise<SentApplication[]> => {
+    const where = and(isSent, which);
+    const [rows, events, jobs, copies] = await db.batch([
+      db
+        .select()
+        .from(application)
+        .where(where)
+        .orderBy(
+          // What is planned first, the earliest day on top. Then the ones that wait longest.
+          asc(isNull(application.nextStepOn)),
+          asc(application.nextStepOn),
+          asc(application.statusSince),
+          asc(application.createdAt),
+          asc(application.id),
+        ),
+      db
+        .select({
+          applicationId: applicationEvent.applicationId,
+          status: applicationEvent.status,
+          on: applicationEvent.happenedOn,
+        })
+        .from(applicationEvent)
+        .where(
+          inArray(
+            applicationEvent.applicationId,
+            db.select({ id: application.id }).from(application).where(where),
+          ),
+        )
+        .orderBy(asc(applicationEvent.createdAt), asc(applicationEvent.id)),
+      jobRowsOf(db, db.select({ id: application.jobId }).from(application).where(where)),
+      copiesOf(
+        db,
+        userId,
+        db.select({ id: application.cvSnapshotId }).from(application).where(where),
+      ),
+    ]);
+    const jobOf = new Map(jobs.map((found) => [found.row.id, found]));
+    const copyOf = new Map(copies.map(({ id, ...copy }) => [id, copy]));
+    return rows.flatMap((row): SentApplication[] => {
+      const { id, status, externalTitle: title, externalCompany: company } = row;
+      if (status === "saved") return [];
+      const copy = copyOf.get(row.cvSnapshotId ?? "");
+      const shared = {
+        ...{ id, status },
+        history: events.flatMap(({ applicationId, ...move }) =>
+          applicationId === id ? [move] : [],
+        ),
+        cv: copy && row.cvRecordedAt ? { ...copy, recordedAt: row.cvRecordedAt } : null,
+      };
+      const found = jobOf.get(row.jobId ?? 0);
+      if (found) {
+        const job = toJobRow(found.row, clock.now(), null);
+        return [{ ...shared, closedAt: found.closedAt, job, external: null }];
+      }
+      if (title === null || company === null) return [];
+      return [
+        {
+          ...shared,
+          closedAt: row.externalClosedOn ? new Date(`${row.externalClosedOn}T12:00Z`) : null,
+          job: null,
+          external: { title, company, url: row.externalUrl },
+        },
+      ];
+    });
+  };
+
+  return {
+    /** The ones still going on: those with a next step first, then the ones that wait longest. */
+    list: async (): Promise<Result<SentApplication[], "not_found">> =>
+      mayManage ? ok(await read(inArray(application.status, [...ACTIVE]))) : fail("not_found"),
+
+    /** One that was sent. A saved job is in Apply next. */
+    get: async ({ id }: { id: string }): Promise<Result<SentApplication, "not_found">> => {
+      if (!mayManage) return fail("not_found");
+      const [found] = await read(eq(application.id, id));
+      return found ? ok(found) : fail("not_found");
+    },
+
+    /**
+     * Records that the user applied, and keeps a copy of the CV as it is now. `target` is a saved job, or
+     * one of ours that may not be saved yet: that one counts towards the cap. Either all of it is
+     * written or nothing is.
+     */
+    markSent: async ({
+      target,
+      cvId,
+      sentOn,
+    }: MarkSent): Promise<
+      Result<{ id: string }, "not_found" | "invalid_input" | "already_sent" | "cap_reached">
+    > => {
+      if (!mayManage) return fail("not_found");
+      const now = new Date(clock.now());
+      // The user's own day. Where it is earliest it is tomorrow in UTC, never later.
+      if (sentOn > new Date(clock.now() + DAY).toISOString().slice(0, 10))
+        return fail("invalid_input");
+      const frozen = cvId === null ? null : await freezeCv(db, userId, cvId);
+      if (frozen && !frozen.ok) return frozen;
+
+      const isTarget = and(
+        isMine,
+        "id" in target ? eq(application.id, target.id) : eq(application.jobId, target.jobId),
+      );
+      const isWaiting = and(isTarget, eq(application.status, "saved"));
+      // The CV may be deleted between the two batches. Then nothing is written.
+      const isCvThere = cvId === null ? sql`1` : isOwnCv(db, userId, cvId);
+      const copy =
+        frozen &&
+        keepCopy(db, {
+          ...{ id: ids.new(), userId, frozen: frozen.value, now },
+          condition: sql`${some(isWaiting)} and ${isCvThere}`,
+        });
+      const eventId = ids.new();
+      const isUnderCap = sql`(select count(*) from ${application} where ${isMine}) < ${APPLICATION_CAPS[actor.role]}`;
+      const save =
+        "jobId" in target &&
+        // At the end of the list, which is where "Not sent after all" leaves it.
+        insertIf(
+          db,
+          application,
+          {
+            ...{ id: ids.new(), userId, jobId: target.jobId, status: "saved" },
+            sortOrder: sql`(select coalesce(max(${application.sortOrder}), 0) + 1 from ${application} where ${isMine})`,
+            ...{ createdAt: now, updatedAt: now },
+          },
+          sql`${isUnderCap} and ${jobIsOpen(db, target.jobId)} and ${isCvThere}`,
+        ).onConflictDoNothing({ target: [application.userId, application.jobId] });
+      const send = db
+        .update(application)
+        .set({
+          ...{ status: "applied", statusSince: sentOn, updatedAt: now },
+          ...(copy && { cvSnapshotId: copy.id, cvRecordedAt: now }),
+        })
+        .where(and(isWaiting, isCvThere));
+      const isNewlySent = and(
+        isTarget,
+        eq(application.status, "applied"),
+        sql`not exists (select 1 from ${applicationEvent} where ${applicationEvent.applicationId} = ${application.id})`,
+      );
+      const log = db.insert(applicationEvent).select(
+        sql`select ${eventId}, ${application.id}, ${application.userId}, 'applied', ${sentOn}, ${now.getTime()}
+          from ${application} where ${isNewlySent}`,
+      );
+      const find = db
+        .select({
+          id: application.id,
+          event: sql<string | null>`${applicationEvent.id}`.as("event_id"),
+        })
+        .from(application)
+        .leftJoin(applicationEvent, eq(applicationEvent.id, eventId))
+        .where(isTarget);
+      const isOpen = db
+        .select({
+          isOpen: "jobId" in target ? sql<number>`${jobIsOpen(db, target.jobId)}` : sql<number>`0`,
+        })
+        .from(sql`(select 1)`);
+      const results = await db.batch([
+        isOpen,
+        ...(save ? [save] : []),
+        ...(copy ? [copy.insert] : []),
+        send,
+        log,
+        find,
+      ]);
+      const [known] = results[0];
+      const [found] = results.at(-1) as Awaited<typeof find>;
+      if (found?.event) return ok({ id: found.id });
+      if (found) return fail("already_sent");
+      return fail(known?.isOpen ? "cap_reached" : "not_found");
+    },
+
+    /**
+     * "Not sent after all": back to its place in Apply next, as long as being sent is all that happened.
+     * The copy of the CV goes, unless another application uses it.
+     */
+    undoSent: async ({ id }: { id: string }): Promise<Result<void, "not_found">> => {
+      if (!mayManage) return fail("not_found");
+      const isIt = eq(application.id, id);
+      const events = db.$count(
+        applicationEvent,
+        eq(applicationEvent.applicationId, application.id),
+      );
+      const [undone] = await db.batch([
+        db
+          .update(application)
+          .set({
+            ...{ status: "saved", statusSince: null, cvSnapshotId: null, cvRecordedAt: null },
+            updatedAt: new Date(clock.now()),
+          })
+          .where(and(isMine, isIt, eq(application.status, "applied"), sql`${events} = 1`)),
+        db
+          .delete(applicationEvent)
+          .where(and(eq(applicationEvent.applicationId, id), some(and(isSaved, isIt)))),
+        releaseUnusedCopies(db, userId),
+      ]);
+      return undone.meta.changes === 1 ? ok(undefined) : fail("not_found");
+    },
+  };
+};

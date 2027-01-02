@@ -2,7 +2,12 @@ import type { JobList as Found, JobRow, JobSort } from "@jobdash/core";
 import { ChevronDown, ChevronUp, ExternalLink } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
-import { SaveInRow, type SavedJob } from "@/features/applications/components/save-job";
+import {
+  SaveInRow,
+  SentInRow,
+  type SavedJob,
+  type SentJob,
+} from "@/features/applications/components/save-job";
 import { buttonClass } from "@/ui/button";
 import { Tooltip } from "@/ui/tooltip";
 import { FIRST_DIRECTION, type SearchAddress } from "../address";
@@ -24,14 +29,16 @@ type Props = {
   noCv: NoCv | null;
   /** The jobs that the user has saved, by job. */
   saved: Map<number, SavedJob>;
+  /** And those that were sent. */
+  sent: Map<number, SentJob>;
 };
 
 /** Jobs as a table, or on a phone as a list. Only one of the two is ever on the page for a reader. */
-export function JobList({ list, search, noCv, saved }: Props) {
+export function JobList({ list, search, noCv, saved, sent }: Props) {
   const { jobs } = list;
   return (
     <JobRows ids={jobs.map(({ id }) => id)} openJob={search.job}>
-      <JobTable list={list} search={search} noCv={noCv} saved={saved} />
+      <JobTable list={list} search={search} noCv={noCv} saved={saved} sent={sent} />
       <SortPills order={list} noCv={noCv} />
       <ul className="divide-y divide-line-soft rounded-sheet border border-line bg-sheet md:hidden">
         {jobs.map((job) => (
@@ -45,7 +52,7 @@ export function JobList({ list, search, noCv, saved }: Props) {
             <div className="flex flex-none flex-col items-end gap-2">
               <MatchCell match={job.match} noCv={noCv} />
               <ApplyLink job={job} />
-              <SaveInRow jobId={job.id} title={job.title} saved={saved.get(job.id) ?? null} />
+              <Mark job={job} saved={saved} sent={sent} />
             </div>
           </li>
         ))}
@@ -54,12 +61,19 @@ export function JobList({ list, search, noCv, saved }: Props) {
   );
 }
 
+/** What the user did with a job: nothing yet, saved it, or sent an application. */
+function Mark({ job, saved, sent }: { job: JobRow } & Pick<Props, "saved" | "sent">) {
+  const application = sent.get(job.id);
+  if (application) return <SentInRow sent={application} title={job.title} />;
+  return <SaveInRow jobId={job.id} title={job.title} saved={saved.get(job.id) ?? null} />;
+}
+
 const ROW =
   "cursor-pointer hover:bg-hover has-[[aria-current=true]]:bg-selected has-[[data-job]:focus-visible]:outline-2 has-[[data-job]:focus-visible]:-outline-offset-2 has-[[data-job]:focus-visible]:outline-focus";
 const HEAD = "border-b border-line px-3 py-1 text-label font-semibold whitespace-nowrap text-mute";
 const CELL = "px-3 py-[11px] align-top";
 
-function JobTable({ list, search, noCv, saved }: Props) {
+function JobTable({ list, search, noCv, saved, sent }: Props) {
   const t = useTranslations("jobs");
   const tSaved = useTranslations("applyNext");
   return (
@@ -110,7 +124,7 @@ function JobTable({ list, search, noCv, saved }: Props) {
                 <PostedOn date={job.postedAt} />
               </td>
               <td className="px-1.5 py-1.5 align-top">
-                <SaveInRow jobId={job.id} title={job.title} saved={saved.get(job.id) ?? null} />
+                <Mark job={job} saved={saved} sent={sent} />
               </td>
               <td className={`${CELL} text-right`}>
                 <ApplyLink job={job} />

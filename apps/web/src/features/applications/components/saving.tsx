@@ -15,20 +15,26 @@ export function SavingLimits({ cap, isDemo, children }: Limits & { children: Rea
   return <LimitsContext value={{ cap, isDemo }}>{children}</LimitsContext>;
 }
 
+/** What to say when they can keep no more. */
+export function useCapText() {
+  const t = useTranslations("applyNext");
+  const { cap, isDemo } = useContext(LimitsContext);
+  return t(isDemo ? "capDemo" : "cap", { cap });
+}
+
 /** Saves and removes jobs, says so, and reads the page again. Both give null when it didn't work. */
 export function useSaving() {
   const t = useTranslations();
   const router = useRouter();
   const showToast = useToast();
-  const { cap, isDemo } = useContext(LimitsContext);
+  const capText = useCapText();
 
   const save = async (job: UndoRemove) => {
     const result = await saveJob(job).catch(() => null);
     router.refresh();
     if (result?.ok) return result.value.id;
     const message = result?.message ?? "errors.unexpected";
-    const isAtCap = message === "errors.cap_reached";
-    showToast(isAtCap ? t(isDemo ? "applyNext.capDemo" : "applyNext.cap", { cap }) : t(message));
+    showToast(message === "errors.cap_reached" ? capText : t(message));
     return null;
   };
 

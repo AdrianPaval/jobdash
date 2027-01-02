@@ -13,6 +13,7 @@ import { PageHeader } from "@/features/shell/components/page-header";
 import { requireSignedIn } from "@/server/auth/get-auth";
 import { getActor } from "@/server/get-actor";
 import { getCore } from "@/server/get-core";
+import { getCvChoices } from "@/server/get-cv-choices";
 import { getMyCvs } from "@/server/get-my-cvs";
 import { getSavedJobs } from "@/server/get-saved-jobs";
 
@@ -24,10 +25,11 @@ export default async function ApplyNextPage() {
   await requireSignedIn(); // the page and its layout are built side by side
   const actor = await getActor();
   if (!actor) notFound();
-  const [list, saved, mine, t, { applyNext, jobs, errors }] = await Promise.all([
+  const [list, saved, mine, cvs, t, { applications, applyNext, jobs, errors }] = await Promise.all([
     getCore().as(actor).applications.applyNext(),
     getSavedJobs(),
     getMyCvs(),
+    getCvChoices(),
     getTranslations(),
     getMessages(),
   ]);
@@ -35,7 +37,7 @@ export default async function ApplyNextPage() {
   const { waiting, gone, cv } = list.value;
   const noCv = whyNoMatch(cv, mine?.cvs.length ?? 0);
   return (
-    <NextIntlClientProvider messages={{ applyNext, jobs, errors }}>
+    <NextIntlClientProvider messages={{ applications, applyNext, jobs, errors }}>
       <PageHeader title={t("shell.applyNext")} />
       {noCv?.why === "inactive" && (
         <p className="mb-3">
@@ -61,7 +63,7 @@ export default async function ApplyNextPage() {
         )}
         {/* Always there: it puts the focus back after the last job is removed. */}
         <SavingLimits cap={saved.cap} isDemo={actor.role === "user"}>
-          <ApplyNextList waiting={waiting} gone={gone} noCv={noCv} />
+          <ApplyNextList waiting={waiting} gone={gone} noCv={noCv} cvs={cvs} />
         </SavingLimits>
       </div>
     </NextIntlClientProvider>

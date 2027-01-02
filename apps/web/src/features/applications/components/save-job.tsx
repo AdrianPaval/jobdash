@@ -3,13 +3,17 @@
 import type { SavedJobs } from "@jobdash/core";
 import { Bookmark, BookmarkCheck } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useRef, useState, useTransition, type ReactNode } from "react";
-import { RowButton } from "@/features/jobs/components/job-rows";
-import { Button } from "@/ui/button";
+import Link from "next/link";
+import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { RowButton, RowPageLink } from "@/features/jobs/components/job-rows";
+import { Button, buttonClass } from "@/ui/button";
+import { MarkSent, type CvChoice } from "./mark-sent";
 import { Postmark, usePostmarkLabel } from "./postmark";
 import { useSaving } from "./saving";
+import { LastStop, TrackingStrip } from "./tracking-strip";
 
 export type SavedJob = SavedJobs["jobs"][number];
+export type SentJob = SavedJobs["sent"][number];
 type Props = {
   jobId: number;
   title: string;
@@ -75,12 +79,61 @@ export function SaveInRow(props: Props) {
   );
 }
 
-/** In the detail panel: the postmark, and under it the yellow button beside `children`. */
-export function SaveInPanel({ children, ...props }: Props & { children?: ReactNode }) {
-  const { saved } = props;
+/** In a row of Search, for a job that was sent: where it stands, which leads to the application. */
+export function SentInRow({ sent, title }: { sent: SentJob; title: string }) {
+  const t = useTranslations("applications");
+  return (
+    <RowPageLink
+      job={sent.jobId}
+      href={`/applications/${sent.id}`}
+      className="inline-block rounded-control px-1.5 py-1 hover:bg-hover"
+    >
+      <LastStop status={sent.status} on={sent.since} />
+      <span className="sr-only">. {t("viewTitled", { title })}</span>
+    </RowPageLink>
+  );
+}
+
+type PanelProps = Props & {
+  company: string;
+  /** Null until it is sent. */
+  sent: SentJob | null;
+  cvs: CvChoice[];
+  children?: ReactNode;
+};
+
+/**
+ * In the detail panel, beside `children`: the postmark with the yellow button to save and the one to
+ * mark as sent, or for a job that was sent, its strip and the way to its application.
+ */
+export function SaveInPanel({ children, company, sent, cvs, ...props }: PanelProps) {
+  const { jobId, title, saved } = props;
   const t = useTranslations("applyNext");
+  const tSent = useTranslations("applications");
   const { button, isBusy, isNew, toggle } = useSaveToggle(props);
+  const view = useRef<HTMLAnchorElement>(null);
+  /** What was pressed goes when the page is read again, so the focus moves to what takes its place. */
+  const focusNext = useRef(false);
+  useEffect(() => {
+    if (!focusNext.current) return;
+    focusNext.current = false;
+    (view.current ?? button.current)?.focus();
+  }, [sent, button]);
   const position = saved?.position ?? null;
+  if (sent)
+    return (
+      <>
+        <div className="mt-[18px] border-t border-line-soft pt-3.5">
+          <TrackingStrip history={[{ status: sent.status, on: sent.since }]} />
+        </div>
+        <div className="mt-3.5 flex flex-wrap gap-2.5">
+          <Link ref={view} href={`/applications/${sent.id}`} className={buttonClass()}>
+            {tSent("view")}
+          </Link>
+          {children}
+        </div>
+      </>
+    );
   return (
     <>
       {saved && position !== null && (
@@ -105,6 +158,18 @@ export function SaveInPanel({ children, ...props }: Props & { children?: ReactNo
           {!saved ? t("save") : position === null ? t("removeFrom") : t("saved", { position })}
         </Button>
         {children}
+        <MarkSent
+          target={{ jobId }}
+          title={title}
+          company={company}
+          cvs={cvs}
+          onSent={() => {
+            focusNext.current = true;
+          }}
+          onUndone={() => {
+            focusNext.current = true;
+          }}
+        />
       </div>
     </>
   );
