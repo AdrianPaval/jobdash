@@ -66,11 +66,33 @@ export async function freezeCv(
       .orderBy(asc(skill.id)),
   ]);
   if (!found) return fail("not_found");
-  const { name, language, targetRoleId, template, templateOptions } = found.cv;
-  const parsed = parseCvContent(found.cv.content, found.cv.contentSchemaVersion);
-  if (!parsed.ok) return fail("invalid_input");
+  const { roleEn: en, roleIt: it } = found;
+  const frozen = await toFrozen(found.cv, en === null ? null : { en, it }, skills, demand);
+  return frozen ? ok(frozen) : fail("invalid_input");
+}
+
+/** A skill of a CV with its names. */
+export type NamedSkill = Pick<CvSkill, "skillId" | "category" | "years" | "level"> & {
+  slug: string;
+  en: string;
+  it: string;
+};
+
+/**
+ * The same for a CV at hand, as in the batch that also writes it. `skills` come in the order of their
+ * IDs. Null when the CV can't be read.
+ */
+export async function toFrozen(
+  row: typeof cv.$inferSelect,
+  role: { en: string; it: string } | null,
+  skills: NamedSkill[],
+  demand: number[] = [],
+): Promise<FrozenCv | null> {
+  const { name, language, targetRoleId, template, templateOptions } = row;
+  const parsed = parseCvContent(row.content, row.contentSchemaVersion);
+  if (!parsed.ok) return null;
   const onCv = new Set(skills.map(({ skillId }) => skillId));
-  const label = language === "it" ? found.roleIt : found.roleEn;
+  const label = role && role[language];
   const kept = skills.map(({ en, it, skillId, slug, category, years, level }) => ({
     ...{ skillId, slug, label: language === "it" ? it : en, category, years, level },
   }));
@@ -91,7 +113,7 @@ export async function freezeCv(
     const index = demand.indexOf(one.skillId);
     return index === -1 ? one : { ...one, rank: index + 1 };
   });
-  return ok({ cvId, values: { ...values, skills: JSON.stringify(ranked), contentHash } });
+  return { cvId: row.id, values: { ...values, skills: JSON.stringify(ranked), contentHash } };
 }
 
 export const isOwnCv = (db: Db, userId: string, cvId: string) =>

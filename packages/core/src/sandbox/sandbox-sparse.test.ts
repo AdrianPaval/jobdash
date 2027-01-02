@@ -10,7 +10,7 @@ import {
   runSource,
   testCore,
 } from "../testing/index";
-import { PERSONA, personaContent } from "./persona";
+import { PERSONA, personaContent, SENT_DEMOS } from "./persona";
 
 test("every skill and the role of the persona are on the curated lists", () => {
   const { skills, roles } = parseTaxonomy(SEED);
@@ -24,6 +24,7 @@ test("whatever has a made-up name says that it is a demo", () => {
     PERSONA.fullName,
     ...Object.values(PERSONA.cvNames),
     ...PERSONA.externalJobs.map((one) => one.company),
+    ...SENT_DEMOS.map((one) => one.company),
     ...(["en", "it"] as const).flatMap((language) => {
       const about = { now: new Date(0), roleLabel: null, skillIds: new Map<string, number>() };
       const { experience, projects, education, certifications } = personaContent(language, about);
@@ -46,7 +47,15 @@ test("sparse: where few jobs suit the persona, fictional ones fill the list", as
     if (!list.ok) throw new Error(list.error.code);
     return list.value.waiting.map(({ job, external }) => job?.title ?? external?.company);
   };
+  const sentBy = async (actor: typeof first) => {
+    const list = await world.core.as(actor).applications.list({ view: "active" });
+    if (!list.ok) throw new Error(list.error.code);
+    return { ...list.value.counts, real: list.value.sent.filter(({ job }) => job).length };
+  };
   await world.core.visitor().seedSandbox(first.userId, "en");
+  expect(await sentBy(first), "there is no sixth job to send").toEqual({
+    ...{ active: 2, finished: 1, real: 0 },
+  });
   expect(await listOf(first)).toEqual([
     "Fiordo (demo)",
     "Lanterna Assicura (demo)",
@@ -74,4 +83,5 @@ test("sparse: where few jobs suit the persona, fictional ones fill the list", as
     "Lanterna Assicura (demo)",
     "Orsa Logistica (demo)",
   ]);
+  expect(await sentBy(second)).toMatchObject({ active: 2, finished: 1, real: 0 });
 });

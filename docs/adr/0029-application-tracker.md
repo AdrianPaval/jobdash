@@ -265,3 +265,4 @@ The delete copy drops "and the copy of the CV you sent" when no CV was recorded.
   - A job added as sent is one batch, the same as a job of ours that was never saved. Its Undo leaves it at the end of Apply next, so nothing that was typed is lost.
   - A link holds at most 2,000 characters.
   - A purged job can be edited like any other external one. The page says "This job isn't in Search, so it has no match score", which is true of both kinds.
+- **Second part (2027-01-02):** the sandbox seed above. What it came to is in [0023](0023-recruiter-sandbox-and-guest-lifetime.md).

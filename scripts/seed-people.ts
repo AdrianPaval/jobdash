@@ -15,7 +15,16 @@ export const PEOPLE = [
 
 const MIGRATIONS = "packages/db/migrations";
 /** What `seedSandbox` and the two accounts write, parents first. */
-const TABLES = ["user", "account", "cv", "cv_skill", "user_pref", "application"];
+const TABLES = [
+  "user",
+  "account",
+  "cv",
+  "cv_skill",
+  "user_pref",
+  "cv_snapshot",
+  "application",
+  "application_event",
+];
 /** IDs that another database may have given to another row. They travel as a slug. */
 const BY_SLUG: Record<string, string> = { skill_id: "skill", target_role_id: "role" };
 
@@ -24,18 +33,22 @@ const quote = (value: unknown) =>
     ? "NULL"
     : typeof value === "number"
       ? String(value)
-      : `'${String(value).replaceAll("'", "''")}'`;
+      : // `exec` takes each line for a statement of its own.
+        `('${String(value).replaceAll("'", "''").replaceAll("\n", "' || char(10) || '")}')`;
 
-/** A CV's text holds the IDs of its tags. They become those of the target in the same way. */
+/** A CV's text, and the skills of a copy, hold the IDs of skills. They become those of the target in the same way. */
 async function contentSql(db: D1Database, content: string) {
   const { results } = await db.prepare("SELECT id, slug FROM skill").all<Record<string, unknown>>();
   const slugOf = new Map(results.map(({ id, slug }) => [Number(id), String(slug)]));
   const used = new Set<string>();
-  const marked = content.replace(/"skillIds":\[([\d,]+)\]/g, (_, ids: string) => {
-    const slugs = ids.split(",").map((id) => slugOf.get(Number(id)) ?? "");
-    for (const slug of slugs) used.add(slug);
-    return `"skillIds":[${slugs.map((slug) => `"@${slug}"`).join(",")}]`;
-  });
+  const mark = (id: string) => {
+    const slug = slugOf.get(Number(id)) ?? "";
+    used.add(slug);
+    return `"@${slug}"`;
+  };
+  const marked = content.replace(/"skillIds?":(\[[\d,]+\]|\d+)/g, (found) =>
+    found.replace(/\d+/g, mark),
+  );
   return [...used].reduce(
     (sql, slug) =>
       `replace(${sql}, ${quote(`"@${slug}"`)}, (SELECT id FROM "skill" WHERE slug = ${quote(slug)}))`,
@@ -97,7 +110,14 @@ export async function peopleSql(jobsSql: string, now: Date): Promise<string> {
       for (const row of results) {
         const values = await Promise.all(
           Object.entries(row).map(async ([column, value]) => {
-            if (table === "cv" && column === "content") return contentSql(DB, String(value));
+            const isJson = column === "content" || (table === "cv_snapshot" && column === "skills");
+            if (isJson) return contentSql(DB, String(value));
+            if (table === "cv_snapshot" && column === "target_role" && value !== null) {
+              const slug = await DB.prepare("SELECT slug FROM role WHERE id = ? ->> 'roleId'")
+                .bind(value)
+                .first("slug");
+              return `json_set(${quote(value)}, '$.roleId', (SELECT id FROM role WHERE slug = ${quote(slug)}))`;
+            }
             const other = BY_SLUG[column];
             if (!other || value === null) return quote(value);
             const slug = await DB.prepare(`SELECT slug FROM "${other}" WHERE id = ?`)

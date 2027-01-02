@@ -152,7 +152,7 @@ for (const way of ["password", "GitHub"] as const) {
     const { visitor } = await invited();
     await joinBy(visitor);
     expect(await stateOf(visitor)).toMatchObject({ status: "signed-in", user: { role: "user" } });
-    expect([await rowsIn("cv"), await rowsIn("application")]).toEqual([2, 5]);
+    expect([await rowsIn("cv"), await rowsIn("application")]).toEqual([2, 8]);
     expect(await activeLanguage()).toBe("en");
 
     await clearDatabase(app);
@@ -185,7 +185,7 @@ for (const way of ["password", "GitHub"] as const) {
 
     await app.DB.exec("DROP TRIGGER broken");
     expect(await app.core.as(state.actor).sandbox.load({ lang: "en" })).toMatchObject({ ok: true });
-    expect([await rowsIn("cv"), await rowsIn("application")]).toEqual([2, 5]);
+    expect([await rowsIn("cv"), await rowsIn("application")]).toEqual([2, 8]);
   });
 
   test(`demo data that never arrives doesn't hold up a sign-up by ${way}`, async () => {

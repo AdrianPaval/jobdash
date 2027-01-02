@@ -16,7 +16,7 @@ import {
   testCore,
   type TestCore,
 } from "../testing/index";
-import { PERSONA } from "./persona";
+import { dayFrom, PERSONA } from "./persona";
 
 const DAY = 24 * 60 * 60_000;
 const DONE = { ok: true, value: undefined };
@@ -193,6 +193,120 @@ test("the persona has a whole CV in both languages, the Italian one cloned and w
   expect(italian.content.summary).not.toBe(english.content.summary);
 });
 
+/** The sent applications of a guest, without the IDs. */
+async function readSent({ applications }: Awaited<ReturnType<typeof newGuest>>) {
+  const [active, finished] = [
+    await applications.list({ view: "active" }),
+    await applications.list({ view: "finished" }),
+  ];
+  if (!active.ok || !finished.ok) throw new Error("Nothing to read");
+  return [...active.value.sent, ...finished.value.sent].map(
+    ({ job, external, history, nextStep, notes, cv }) => ({
+      ...{ jobId: job?.id ?? null, company: external?.company ?? null, history, nextStep },
+      ...{ notes: notes?.split("\n")[0] ?? null, cv: cv?.name ?? null },
+    }),
+  );
+}
+const COPIES = "SELECT count(*) AS n FROM cv_snapshot WHERE user_id = ?";
+
+test("rich: a job hunt is under way, and only made-up companies have answered", async () => {
+  const guest = await newGuest(); // it is Monday 15 June 2026
+  await guest.seed();
+  const search = { ...EVERY_JOB, remote: true, italy: true, sort: null, direction: null };
+  const list = await guest.jobs.search(search);
+  const sixth = (list.ok && list.value.jobs[5]?.id) || 0;
+  const en = "Software Engineer · EN (demo)";
+  const sent = await readSent(guest);
+  expect(sent).toEqual([
+    {
+      ...{ jobId: null, company: "Rotta Comune (demo)", cv: en, notes: null },
+      history: [{ status: "applied", on: "2026-05-22" }],
+      nextStep: { on: "2026-06-14", label: "Follow up with HR" },
+    },
+    {
+      ...{ jobId: null, company: "Bottega Vela (demo)", cv: en },
+      history: [
+        { status: "applied", on: "2026-05-30" },
+        { status: "interviewing", on: "2026-06-09" },
+      ],
+      nextStep: { on: "2026-06-18", label: "Technical interview, 15:00" },
+      notes: "First call went well: a team of five, TypeScript and PostgreSQL, one release a week.",
+    },
+    {
+      ...{ jobId: sixth, company: null, cv: en, nextStep: null, notes: null },
+      history: [{ status: "applied", on: expect.stringMatching(/^2026-06-1[45]$/) as string }],
+    },
+    {
+      ...{ jobId: null, company: "Nuvola Bassa (demo)", nextStep: null, notes: null },
+      cv: "Software Engineer · IT (demo)",
+      history: [
+        { status: "applied", on: "2026-05-16" },
+        { status: "rejected", on: "2026-06-03" },
+      ],
+    },
+  ]);
+  expect((await guest.read()).jobs).not.toContain(sixth);
+  const copies = () => env.DB.prepare(COPIES).bind(guest.actor.userId).first("n");
+  expect(await copies(), "three share the English one").toBe(2);
+  // The copy is the very one that marking a job as sent would make.
+  const waiting = await guest.applications.applyNext();
+  const id = (waiting.ok && waiting.value.waiting[0]?.id) || "";
+  const cvs = await guest.cv.list();
+  const cvId = (cvs.ok && cvs.value.cvs.find(({ name }) => name === en)?.id) || "";
+  expect(
+    await guest.applications.markSent({ target: { id }, cvId, sentOn: "2026-06-15" }),
+  ).toMatchObject({ ok: true });
+  expect(await copies()).toBe(2);
+});
+
+test("the real job was sent yesterday, or today if it is new today", async () => {
+  const { db, clock } = testCore(env);
+  const sentOn = async (firstSeenAt: Date) => {
+    const guest = await newGuest();
+    await env.DB.prepare("UPDATE job SET first_seen_at = ?").bind(firstSeenAt.getTime()).run();
+    await guest.seed();
+    return (await readSent(guest)).find(({ jobId }) => jobId !== null)?.history[0]?.on;
+  };
+  const before = await db.$client.prepare("SELECT id, first_seen_at AS at FROM job").all<{
+    id: number;
+    at: number;
+  }>();
+  expect(await sentOn(new Date(clock.now()))).toBe("2026-06-15");
+  // Still the 14th in UTC, and already today in Rome.
+  expect(await sentOn(new Date("2026-06-14T22:30:00Z"))).toBe("2026-06-15");
+  expect(await sentOn(new Date("2026-06-14T12:00:00Z"))).toBe("2026-06-14");
+  expect(await sentOn(new Date("2026-05-01T12:00:00Z"))).toBe("2026-06-14");
+  await env.DB.batch(
+    before.results.map(({ id, at }) =>
+      env.DB.prepare("UPDATE job SET first_seen_at = ? WHERE id = ?").bind(at, id),
+    ),
+  );
+});
+
+test("an interview never falls on a weekend", () => {
+  expect(dayFrom("2026-06-15", 3)).toBe("2026-06-18");
+  expect(dayFrom("2026-06-17", 3), "Saturday").toBe("2026-06-22");
+  expect(dayFrom("2026-06-18", 3), "Sunday").toBe("2026-06-22");
+  expect(dayFrom("2026-06-15", -1), "what is overdue stays").toBe("2026-06-14");
+});
+
+test("Reset rebuilds the applications, with the notes in the page's language", async () => {
+  const guest = await newGuest();
+  await guest.seed();
+  const fresh = await readSent(guest);
+  const list = await guest.applications.list({ view: "active" });
+  if (!list.ok) throw new Error(list.error.code);
+  for (const { id } of list.value.sent) await guest.applications.delete({ id });
+  const own = { title: "Mine", company: "Mine", url: null, sent: null };
+  await guest.applications.addExternal(own);
+  expect(await guest.sandbox.reset({ lang: "en" })).toEqual(DONE);
+  expect(await readSent(guest)).toEqual(fresh);
+  expect(JSON.stringify(await guest.applications.applyNext())).not.toContain("Mine");
+  await guest.sandbox.reset({ lang: "it" });
+  const labels = (await readSent(guest)).map(({ nextStep }) => nextStep?.label);
+  expect(labels).toContain("Colloquio tecnico, ore 15:00");
+});
+
 test("the CV in the guest's language is active, at the start and after a reset", async () => {
   const { world, actor, sandbox, read } = await newGuest();
   const activeName = async () => (await read()).names.find(({ isActive }) => isActive)?.name;
@@ -204,14 +318,14 @@ test("the CV in the guest's language is active, at the start and after a reset",
   expect(await activeName()).toBe("Software Engineer · IT (demo)");
 });
 
-test("Reset gives a guest of the first version the whole persona", async () => {
+test("Reset gives a guest of an older version the whole persona", async () => {
   const { world, actor, sandbox, cv } = await newGuest();
   await makeCv(world, actor, { name: "Software Engineer · EN (demo)", skills: ["react"] });
-  await changeUser(world, actor.userId, { sandboxSeedVersion: 1 });
+  await changeUser(world, actor.userId, { sandboxSeedVersion: 2 });
   expect(await sandbox.reset({ lang: "en" })).toEqual(DONE);
   const whole = await cv.listWhole();
   expect(whole.ok && whole.value.map(({ content }) => content?.experience.length)).toEqual([3, 3]);
-  expect(await seedVersionOf(world, actor.userId)).toBe(2);
+  expect(await seedVersionOf(world, actor.userId)).toBe(3);
 });
 
 test("a reset that fails loses nothing", async () => {
