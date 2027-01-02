@@ -14,20 +14,22 @@ import {
   type ComponentProps,
   type ReactNode,
   type Ref,
+  type RefObject,
 } from "react";
 import { usePlace } from "@/features/jobs/components/job-facts";
 import { MatchCell } from "@/features/jobs/components/match";
 import { SOURCE_LINK, SourceLinks } from "@/features/jobs/components/source-links";
 import type { NoCv } from "@/features/jobs/no-cv";
 import { formatDay } from "@/i18n/format-date";
-import { Button } from "@/ui/button";
+import { Button, buttonClass } from "@/ui/button";
 import { ConfirmDialog } from "@/ui/confirm-dialog";
 import { Menu, MenuItem } from "@/ui/menu";
 import { SECTION_HEADING } from "@/ui/section-heading";
 import { useToast } from "@/ui/toast";
 import { Tooltip } from "@/ui/tooltip";
 import { reorderJobs, resortJobs } from "../actions";
-import { MarkSent, type CvChoice } from "./mark-sent";
+import type { CvChoice } from "./cv-select";
+import { MarkSent } from "./mark-sent";
 import { Postmark } from "./postmark";
 import { useSaving } from "./saving";
 
@@ -126,13 +128,20 @@ export function ApplyNextList({ waiting, gone, noCv, cvs }: Props) {
       }}
     />
   );
-  const removeFrom = (group: ApplyNextRow[]) => async (id: string) => {
-    focusAfter(group, id);
-    const isGone = await remove(id, (newId) => {
-      focusNext.current = newId;
-    });
-    if (!isGone) focusNext.current = null;
-  };
+  const removeFrom =
+    (group: ApplyNextRow[]) => async (id: string, opener: RefObject<HTMLElement | null>) => {
+      focusAfter(group, id);
+      // An external one has been asked about already.
+      const isAsked = group.some((row) => row.id === id && row.external !== null);
+      const isGone = await remove(
+        id,
+        (newId) => {
+          focusNext.current = newId;
+        },
+        { opener, isAsked },
+      );
+      if (!isGone) focusNext.current = null;
+    };
 
   return (
     <div ref={all} tabIndex={-1} className="outline-none">
@@ -229,7 +238,7 @@ type ItemProps = {
   onMove: (id: string, by: -1 | 1) => void;
   /** The button that marks it as sent. */
   send: ReactNode;
-  onRemove: (id: string) => Promise<void>;
+  onRemove: (id: string, opener: RefObject<HTMLElement | null>) => Promise<void>;
 };
 
 const ROW = "scroll-my-3 focus-visible:-outline-offset-2";
@@ -286,6 +295,9 @@ function WaitingItem({ row, position, isLast, noCv, onMove, send, onRemove }: It
                   </a>
                 </MenuItem>
               )}
+              <MenuItem asChild>
+                <Link href={`/applications/${id}`}>{t("details")}</Link>
+              </MenuItem>
               <MenuItem onSelect={ask}>{t("remove")}</MenuItem>
             </Menu>
           )}
@@ -340,6 +352,13 @@ function GoneItem({ row, send, onRemove }: Pick<ItemProps, "row" | "send" | "onR
       </div>
       <span className="flex flex-wrap items-center gap-1.5">
         {send}
+        <Link
+          href={`/applications/${row.id}`}
+          className={buttonClass({ size: "small", className: "phone:min-h-10" })}
+        >
+          <span aria-hidden>{t("details")}</span>
+          <span className="sr-only">{t("detailsTitled", { title: titleOf(row) })}</span>
+        </Link>
         <Remove row={row} onRemove={onRemove}>
           {(ask, opener) => (
             <Button ref={opener} size="small" onClick={ask} className="phone:min-h-10">
@@ -426,17 +445,18 @@ type RemoveProps = Pick<ItemProps, "row" | "onRemove"> & {
 /** Removes one of our jobs at once, with Undo. An external one can't come back, so it asks first. */
 function Remove({ row, onRemove, children }: RemoveProps) {
   const t = useTranslations("applyNext");
-  const opener = useRef<HTMLButtonElement>(null);
+  const [button, setButton] = useState<HTMLButtonElement | null>(null);
+  const opener = { current: button };
   const [isOpen, setIsOpen] = useState(false);
   const [isBusy, start] = useTransition();
   const remove = () => {
     if (isBusy) return;
     setIsOpen(false);
-    start(() => onRemove(row.id));
+    start(() => onRemove(row.id, opener));
   };
   return (
     <>
-      {children(row.external ? () => setIsOpen(true) : remove, opener)}
+      {children(row.external ? () => setIsOpen(true) : remove, setButton)}
       {row.external && (
         <ConfirmDialog
           title={t("externalTitle")}

@@ -139,7 +139,10 @@ export const releaseCopies = (db: Db, userId: string, isUsed: (id: SQLWrapper) =
 /** What an application says about the CV that was sent. `ids` is a subquery. */
 export const copiesOf = (db: Db, userId: string, ids: SQLWrapper) =>
   db
-    .select({ id: cvSnapshot.id, name: cvSnapshot.cvName, language: cvSnapshot.language })
+    .select({
+      ...{ id: cvSnapshot.id, cvId: cvSnapshot.cvId },
+      ...{ name: cvSnapshot.cvName, language: cvSnapshot.language },
+    })
     .from(cvSnapshot)
     .where(and(eq(cvSnapshot.userId, userId), sql`${cvSnapshot.id} in ${ids}`));
 

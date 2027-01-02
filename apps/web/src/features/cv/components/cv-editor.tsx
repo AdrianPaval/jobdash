@@ -25,6 +25,7 @@ import {
   type ReactNode,
 } from "react";
 import { flushSync } from "react-dom";
+import { SaveStatus } from "@/features/autosave/save-status";
 import type { ActionResult } from "@/server/define-action";
 import { Button } from "@/ui/button";
 import { SelectField } from "@/ui/field";
@@ -54,7 +55,6 @@ import { MarketFit } from "./market-fit";
 import { ProofSheet } from "./proof-sheet";
 import { ReadingPage } from "./reading-page";
 import { RoleOptions } from "./role-options";
-import { SaveStatus } from "./save-status";
 import { TranslateNotice } from "./translate-notice";
 import { useAutosave } from "./use-autosave";
 

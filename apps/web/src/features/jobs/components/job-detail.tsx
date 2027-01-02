@@ -1,7 +1,7 @@
 import type { JobDetail as Detail, JobList } from "@jobdash/core";
 import { ExternalLink, Info } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import type { CvChoice } from "@/features/applications/components/mark-sent";
+import type { CvChoice } from "@/features/applications/components/cv-select";
 import {
   SaveInPanel,
   type SavedJob,

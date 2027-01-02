@@ -257,3 +257,7 @@ The delete copy drops "and the copy of the CV you sent" when no CV was recorded.
   - Edit history gives the events new IDs, so a toast's Undo from before it does nothing.
   - Edit history also clears the next step when it ends in a finished state.
   - The next step isn't compared: the last one saved wins. Undo brings back what was stored, not what the tab showed.
+- **Second part (2027-01-02), without a migration:** `setNotes`, `changeSentCv` and `delete`; `get` also gives a saved job.
+  - **A saved job's page** opens from every row of Apply next ("Notes and next step"), also when it has neither yet: otherwise a saved job could never get its first note. "Not sent after all" and the Undo of "Marked as sent" stay on the page, which is that page now.
+  - **Unsave with notes or a next step:** the server refuses it until the user was asked, so a page from before they were written asks too, and so does Search.
+  - **Notes:** the last ones saved win, as in the CV editor. Nothing that talks to an AI reads them. The line on `/privacy` waits for the launch.

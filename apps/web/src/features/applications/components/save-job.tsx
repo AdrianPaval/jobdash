@@ -7,7 +7,8 @@ import Link from "next/link";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { RowButton, RowPageLink } from "@/features/jobs/components/job-rows";
 import { Button, buttonClass } from "@/ui/button";
-import { MarkSent, type CvChoice } from "./mark-sent";
+import type { CvChoice } from "./cv-select";
+import { MarkSent } from "./mark-sent";
 import { Postmark, usePostmarkLabel } from "./postmark";
 import { useSaving } from "./saving";
 import { LastStop, TrackingStrip } from "./tracking-strip";
@@ -34,7 +35,7 @@ function useSaveToggle({ jobId, saved }: Props) {
       if (!saved) setIsNew((await save({ jobId })) !== null);
       else {
         setIsNew(false);
-        await remove(saved.id, () => button.current?.focus());
+        await remove(saved.id, () => button.current?.focus(), { opener: button });
       }
     });
   };

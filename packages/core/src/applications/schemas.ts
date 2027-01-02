@@ -1,10 +1,14 @@
 import { SENT_STATUSES } from "@jobdash/db/schema/application";
 import { z } from "zod";
-import { MAX_APPLICATIONS, MAX_MOVES, MAX_NEXT_STEP } from "./limits";
+import { MAX_APPLICATIONS, MAX_MOVES, MAX_NEXT_STEP, MAX_NOTES } from "./limits";
 
 const id = z.string().min(1).max(64);
 
 export const applicationIdSchema = z.object({ id });
+
+/** `isAsked`: the user has agreed that its notes and next step go too. */
+export const removeJobSchema = z.object({ id, isAsked: z.boolean().optional() });
+export type RemoveJob = z.infer<typeof removeJobSchema>;
 
 export const saveJobSchema = z.object({
   jobId: z.number().int().positive(),
@@ -56,6 +60,13 @@ export type EditHistory = z.infer<typeof editHistorySchema>;
 
 export const nextStepSchema = z.object({ id, nextStep: nextStep.nullable() });
 export type ChangeNextStep = z.infer<typeof nextStepSchema>;
+
+export const notesSchema = z.object({ id, notes: z.string().max(MAX_NOTES) });
+export type ChangeNotes = z.infer<typeof notesSchema>;
+
+/** Null is "No CV recorded". */
+export const sentCvSchema = z.object({ id, cvId: id.nullable() });
+export type ChangeSentCv = z.infer<typeof sentCvSchema>;
 
 export const listSchema = z.object({ view: z.enum(["active", "finished"]) });
 export type ListView = z.infer<typeof listSchema>["view"];

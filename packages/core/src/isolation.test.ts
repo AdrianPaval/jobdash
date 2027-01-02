@@ -70,7 +70,7 @@ const SEEN: Move[] = [{ status: "applied", on: SENT.sentOn }];
 
 /** An application that someone else sent. `unchanged` fails if it isn't as it was. */
 async function theirSent(world: TestCore) {
-  const [{ applications: mine }, { applications: theirs, saved }] = await twoLists(world);
+  const [{ actor, applications: mine }, { applications: theirs, saved }] = await twoLists(world);
   const [id = ""] = saved;
   await theirs.markSent({ target: { id }, ...SENT });
   const before = await theirs.get({ id });
@@ -78,7 +78,7 @@ async function theirSent(world: TestCore) {
     expect(before).toMatchObject({ ok: true });
     expect(await theirs.get({ id })).toEqual(before);
   };
-  return { id, mine, theirs, unchanged };
+  return { id, mine, theirs, actor, unchanged };
 }
 const INVITE = { role: "user", lang: "en", days: 7, maxUses: 1 } as const;
 
@@ -190,7 +190,7 @@ const CASES: IsolationMap<UserFacades> = {
     unsave: async (world) => {
       const [mine, theirs] = await twoLists(world);
       for (const id of theirs.saved)
-        expect(await mine.applications.unsave({ id })).toEqual(NOT_FOUND);
+        expect(await mine.applications.unsave({ id, isAsked: true })).toEqual(NOT_FOUND);
       expect(await theirs.order()).toEqual(theirs.saved);
     },
     reorder: async (world) => {
@@ -271,6 +271,25 @@ const CASES: IsolationMap<UserFacades> = {
       await theirs.applications.markSent({ target: { id }, ...SENT, cvId });
       expect(await theirs.applications.sentCv({ id })).toMatchObject({ ok: true });
       expect(await mine.applications.sentCv({ id })).toEqual(NOT_FOUND);
+    },
+    changeSentCv: async (world) => {
+      const { id, mine, theirs, actor, unchanged } = await theirSent(world);
+      const cvId = await makeCv(world, actor);
+      expect(await mine.changeSentCv({ id, cvId })).toEqual(NOT_FOUND);
+      await unchanged();
+      // Nor does anyone record someone else's CV.
+      expect(await theirs.changeSentCv({ id, cvId })).toEqual(NOT_FOUND);
+      await unchanged();
+    },
+    setNotes: async (world) => {
+      const { id, mine, unchanged } = await theirSent(world);
+      expect(await mine.setNotes({ id, notes: "Mine now" })).toEqual(NOT_FOUND);
+      await unchanged();
+    },
+    delete: async (world) => {
+      const { id, mine, unchanged } = await theirSent(world);
+      expect(await mine.delete({ id })).toEqual(NOT_FOUND);
+      await unchanged();
     },
     resortByMatch: async (world) => {
       const [mine, theirs] = await twoLists(world);

@@ -9,9 +9,9 @@ export {
   type Role,
 } from "./access/index";
 export type { ApplyNext, ApplyNextRow, SavedJobs, UndoRemove } from "./applications/index";
-export { NO_REPLY_AFTER_DAYS } from "./applications/limits";
+export { MAX_NOTES, NO_REPLY_AFTER_DAYS } from "./applications/limits";
 export type { ListView, NextStep } from "./applications/schemas";
-export type { Move, SentApplication, SentStatus } from "./applications/sent";
+export type { Application, Move, SentApplication, SentStatus } from "./applications/sent";
 export { systemClock, type Clock } from "./clock";
 export { createCore, type Core, type Deps } from "./create-core";
 export type { CvDamage } from "./cv/content";

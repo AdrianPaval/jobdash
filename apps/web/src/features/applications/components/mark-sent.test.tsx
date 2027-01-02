@@ -7,7 +7,8 @@ import { ToastProvider } from "@/ui/toast";
 import en from "../../../../messages/en.json";
 import it from "../../../../messages/it.json";
 import { localDay } from "../calendar";
-import { MarkSent, type CvChoice } from "./mark-sent";
+import type { CvChoice } from "./cv-select";
+import { MarkSent } from "./mark-sent";
 import { SavingLimits } from "./saving";
 
 const router = { refresh: vi.fn() };

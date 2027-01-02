@@ -1,4 +1,4 @@
-import type { SentApplication } from "@jobdash/core";
+import type { Application, SentApplication } from "@jobdash/core";
 import { Info } from "lucide-react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
@@ -70,7 +70,7 @@ function SentRow({ sent, ...dates }: { sent: SentApplication } & Dates) {
   );
 }
 
-export const isFinished = ({ status }: SentApplication) =>
+export const isFinished = ({ status }: Application) =>
   status === "rejected" || status === "withdrawn";
 
 /** How long ago the last move was, or for how long there has been no reply. */
@@ -90,7 +90,7 @@ export function SinceLastMove({ sent, today, quietAfter }: { sent: SentApplicati
 }
 
 /** The company, and where the job is if we know. */
-export function Whose({ sent: { job, external } }: { sent: SentApplication }) {
+export function Whose({ sent: { job, external } }: { sent: Application }) {
   return job ? <CompanyAndPlace job={job} /> : external.company;
 }
 

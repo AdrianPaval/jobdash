@@ -1,4 +1,10 @@
-import { NO_REPLY_AFTER_DAYS, type JobDetail, type SentApplication } from "@jobdash/core";
+import {
+  MAX_NOTES,
+  NO_REPLY_AFTER_DAYS,
+  type Application,
+  type JobDetail,
+  type SentApplication,
+} from "@jobdash/core";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -7,8 +13,12 @@ import { NextIntlClientProvider, useLocale, useTranslations } from "next-intl";
 import { getMessages, getTranslations } from "next-intl/server";
 import { cache, type ReactNode } from "react";
 import { romeDay } from "@/features/applications/calendar";
+import { ChangeCv } from "@/features/applications/components/change-cv";
+import { DeleteApplication } from "@/features/applications/components/delete-application";
 import { EditHistory } from "@/features/applications/components/edit-history";
+import { MarkSentHere } from "@/features/applications/components/mark-sent-here";
 import { NextStepCard } from "@/features/applications/components/next-step";
+import { Notes } from "@/features/applications/components/notes";
 import {
   ExternalTag,
   GoneSince,
@@ -25,8 +35,12 @@ import { formatDate } from "@/i18n/format-date";
 import { requireSignedIn } from "@/server/auth/get-auth";
 import { getActor } from "@/server/get-actor";
 import { getCore } from "@/server/get-core";
+import { getCvChoices } from "@/server/get-cv-choices";
 import { ButtonLink, buttonClass } from "@/ui/button";
 import { SECTION_HEADING } from "@/ui/section-heading";
+
+/** Takes the focus when the button that was pressed is gone. */
+const TITLE_ID = "application";
 
 /** For the page and its title. */
 const getApplication = cache(async (id: string) => {
@@ -50,51 +64,81 @@ export default async function ApplicationPage({ params }: Props) {
   const sent = await getApplication((await params).id);
   if (!actor || !sent) notFound();
   const { id, job, external, history } = sent;
+  const isSaved = sent.status === "saved";
   const today = romeDay();
   const isOver = isFinished(sent);
-  const [detail, t, { applications, errors }] = await Promise.all([
-    job && getCore().as(actor).jobs.detail({ id: job.id }),
-    getTranslations("applications"),
-    getMessages(),
-  ]);
+  const list = isSaved ? "/apply-next" : `/applications${isOver ? "?view=finished" : ""}`;
+  const [detail, cvs, t, tShell, { applications, applyNext, cvs: cvTexts, errors }] =
+    await Promise.all([
+      job && getCore().as(actor).jobs.detail({ id: job.id }),
+      getCvChoices(),
+      getTranslations("applications"),
+      getTranslations("shell"),
+      getMessages(),
+    ]);
+  const { title, company } = job ?? external;
+  const { idle, saving, saved, retrying, refused, leaveUnsaved } = cvTexts;
+  const autosave = { idle, saving, saved, retrying, refused, leaveUnsaved };
   return (
-    <NextIntlClientProvider messages={{ applications, errors }}>
+    <NextIntlClientProvider messages={{ applications, applyNext, errors, cvs: autosave }}>
       <div className="max-w-[1180px]">
         <Link
-          href={isOver ? "/applications?view=finished" : "/applications"}
+          href={list}
           className="mb-1 inline-flex min-h-8 items-center gap-1.5 font-semibold hover:underline phone:min-h-10"
         >
           <ArrowLeft aria-hidden size={16} />
-          {t("all")}
+          {isSaved ? tShell("applyNext") : t("all")}
         </Link>
-        <PageHeader title={(job ?? external).title} />
+        <PageHeader id={TITLE_ID} title={title} />
         <p className="-mt-2 mb-4 flex flex-wrap items-center gap-x-1 gap-y-0.5 text-mute">
           <span className="[overflow-wrap:anywhere]">
             <Whose sent={sent} />
           </span>
           {external && <ExternalTag />}
-          <span aria-hidden>·</span>
-          <SinceLastMove sent={sent} today={today} quietAfter={NO_REPLY_AFTER_DAYS} />
+          {!isSaved && (
+            <>
+              <span aria-hidden>·</span>
+              <SinceLastMove sent={sent} today={today} quietAfter={NO_REPLY_AFTER_DAYS} />
+            </>
+          )}
         </p>
         {!isOver && <NextStepCard id={id} nextStep={sent.nextStep} serverDay={today} />}
-        <Card
-          title={t("history")}
-          action={
-            <EditHistory
-              {...{ id, history }}
-              title={(job ?? external).title}
-              company={(job ?? external).company}
-            />
-          }
+        {isSaved ? (
+          <Card title={t("history")}>
+            <p className="mb-3">{t("notSentYet")}</p>
+            <MarkSentHere target={{ id }} {...{ title, company, cvs }} titleId={TITLE_ID} />
+          </Card>
+        ) : (
+          <Card
+            title={t("history")}
+            action={<EditHistory {...{ id, title, company, history }} titleId={TITLE_ID} />}
+          >
+            <TrackingStrip history={history} />
+            <WhatNext id={id} history={history} />
+          </Card>
+        )}
+        {/* On a phone: the CV, the notes, the job, and last the way to delete it all. */}
+        <div
+          className={`mt-3.5 grid items-start gap-3.5 ${isSaved ? "" : "lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[auto_1fr]"}`}
         >
-          <TrackingStrip history={history} />
-          <WhatNext id={id} history={history} />
-        </Card>
-        <div className="mt-3.5 grid items-start gap-3.5 lg:grid-cols-[minmax(0,1fr)_340px]">
-          <div className="lg:order-2">
-            <CvSent id={id} cv={sent.cv} />
+          {!isSaved && (
+            <div className="lg:col-start-2">
+              <CvSent
+                id={id}
+                cv={sent.cv}
+                change={<ChangeCv {...{ id, title, company, cvs }} recorded={sent.cv} />}
+              />
+            </div>
+          )}
+          <div className="grid min-w-0 gap-3.5 lg:col-start-1 lg:row-span-2 lg:row-start-1">
+            <Notes id={id} notes={sent.notes ?? ""} max={MAX_NOTES} />
+            <TheJob sent={sent} detail={detail?.ok ? detail.value : null} />
           </div>
-          <TheJob sent={sent} detail={detail?.ok ? detail.value : null} />
+          {!isSaved && (
+            <div className="lg:col-start-2">
+              <DeleteApplication id={id} hasCv={sent.cv !== null} list={list} />
+            </div>
+          )}
         </div>
       </div>
     </NextIntlClientProvider>
@@ -115,7 +159,7 @@ function Card({ title, action, children }: CardProps) {
   );
 }
 
-function CvSent({ id, cv }: Pick<SentApplication, "id" | "cv">) {
+function CvSent({ id, cv, change }: Pick<SentApplication, "id" | "cv"> & { change: ReactNode }) {
   const t = useTranslations("applications");
   const locale = useLocale();
   return (
@@ -129,21 +173,27 @@ function CvSent({ id, cv }: Pick<SentApplication, "id" | "cv">) {
           <p className="mt-1 text-meta text-mute">
             {t("recorded", { date: formatDate(cv.recordedAt, locale) })}
           </p>
-          <Link
-            href={`/applications/${id}/cv`}
-            className={buttonClass({ size: "small", className: "mt-3 phone:min-h-10" })}
-          >
-            {t("viewCv")}
-          </Link>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Link
+              href={`/applications/${id}/cv`}
+              className={buttonClass({ size: "small", className: "phone:min-h-10" })}
+            >
+              {t("viewCv")}
+            </Link>
+            {change}
+          </div>
         </>
       ) : (
-        <p className="text-mute">{t("noCv")}</p>
+        <>
+          <p className="mb-3 text-mute">{t("noCv")}</p>
+          {change}
+        </>
       )}
     </Card>
   );
 }
 
-function TheJob({ sent, detail }: { sent: SentApplication; detail: JobDetail | null }) {
+function TheJob({ sent, detail }: { sent: Application; detail: JobDetail | null }) {
   const t = useTranslations("applications");
   const tJobs = useTranslations("jobs");
   const { job, external, closedAt } = sent;
@@ -155,7 +205,9 @@ function TheJob({ sent, detail }: { sent: SentApplication; detail: JobDetail | n
           <p className="font-semibold">
             <GoneSince closedAt={closedAt} />
           </p>
-          {!isFinished(sent) && <p className="max-w-[65ch] text-meta text-mute">{t("goneWhy")}</p>}
+          {sent.status !== "saved" && !isFinished(sent) && (
+            <p className="max-w-[65ch] text-meta text-mute">{t("goneWhy")}</p>
+          )}
         </div>
       )}
       {job && (

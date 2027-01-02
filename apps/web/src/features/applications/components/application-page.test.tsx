@@ -8,9 +8,12 @@ import { page, userEvent } from "vitest/browser";
 import { ToastProvider } from "@/ui/toast";
 import en from "../../../../messages/en.json";
 import { localDay } from "../calendar";
+import { ChangeCv } from "./change-cv";
 import { DaysAgo } from "./days-ago";
+import { DeleteApplication } from "./delete-application";
 import { EditHistory } from "./edit-history";
 import { NextStepCard } from "./next-step";
+import { Notes } from "./notes";
 import { TrackingStrip } from "./tracking-strip";
 import { WhatNext } from "./what-next";
 
@@ -22,6 +25,9 @@ const server = vi.hoisted(() => ({
   editHistory: vi.fn(),
   setNextStep: vi.fn(),
   undoSent: vi.fn(),
+  setNotes: vi.fn(),
+  changeSentCv: vi.fn(),
+  deleteApplication: vi.fn(),
 }));
 vi.mock("../actions", () => server);
 
@@ -32,7 +38,10 @@ const HISTORY: Move[] = [
   { status: "interviewing", on: "2026-12-10" },
 ];
 const wrap = (children: ReactNode) => (
-  <NextIntlClientProvider locale="en" messages={{ applications: t, errors: en.errors }}>
+  <NextIntlClientProvider
+    locale="en"
+    messages={{ applications: t, errors: en.errors, cvs: en.cvs }}
+  >
     <ToastProvider dismiss="Dismiss">{children}</ToastProvider>
   </NextIntlClientProvider>
 );
@@ -72,7 +81,16 @@ test("a move from an old tab says so and reads the page again", async () => {
 });
 
 async function openHistory(history = HISTORY) {
-  await render(wrap(<EditHistory id="a" title="Beekeeper" company="Fiordo" history={history} />));
+  await render(
+    wrap(
+      <>
+        <h1 id="top" tabIndex={-1}>
+          Beekeeper
+        </h1>
+        <EditHistory id="a" title="Beekeeper" company="Fiordo" history={history} titleId="top" />
+      </>,
+    ),
+  );
   await button(t.editHistory).click();
   const dialog = page.getByRole("dialog");
   return { dialog, save: dialog.getByRole("button", { name: t.save }) };
@@ -121,9 +139,12 @@ test("the first sent can't be removed: alone, it is only not sent after all", as
 });
 
 test("with only sent in it, the history offers not sent after all", async () => {
+  server.undoSent.mockResolvedValue(DONE);
   const { dialog } = await openHistory(HISTORY.slice(0, 1));
-  await expect.element(dialog.getByRole("button", { name: t.notSent })).toBeVisible();
   await expect.element(dialog.getByRole("button", { name: /^Remove/ })).not.toBeInTheDocument();
+  await dialog.getByRole("button", { name: t.notSent }).click();
+  await expect.element(page.getByRole("heading", { name: "Beekeeper" })).toHaveFocus();
+  expect(router.push).not.toHaveBeenCalled();
 });
 
 const nextStep = (step: NextStep | null) =>
@@ -185,4 +206,78 @@ test("a long history folds in a list, and the page shows all of it", async () =>
   expect(stops()).toHaveLength(5);
   await screen.rerender(wrap(<TrackingStrip history={long} />));
   expect(stops()).toHaveLength(7);
+});
+
+test("notes save by themselves as they are typed, and stop at their limit", async () => {
+  server.setNotes.mockResolvedValue(DONE);
+  const screen = await render(wrap(<Notes id="a" notes="" max={20} />));
+  const field = page.getByLabelText(t.notes, { exact: true });
+  await expect.element(field).toHaveAccessibleDescription(t.notesHint);
+  await userEvent.type(field, "Ask Ada");
+  await expect
+    .poll(() => server.setNotes.mock.calls.at(-1))
+    .toEqual([{ id: "a", notes: "Ask Ada" }]);
+  await expect.element(page.getByText(/^Saved \d\d:\d\d$/)).toBeVisible();
+  await expect.element(page.getByText(/characters$/)).not.toBeInTheDocument();
+  await userEvent.type(field, " about the workshop");
+  await expect.element(field).toHaveValue("Ask Ada about the wo");
+  await expect.element(page.getByText("20 of 20 characters")).toBeVisible();
+  expect((await axe.run(screen.container)).violations).toEqual([]);
+});
+
+test("notes that can't be saved stay, say so, and go again", async () => {
+  server.setNotes.mockRejectedValueOnce(new Error("offline"));
+  server.setNotes.mockResolvedValue(DONE);
+  await render(wrap(<Notes id="a" notes="Old" max={5000} />));
+  const field = page.getByLabelText(t.notes, { exact: true });
+  await field.fill("New");
+  await expect.element(page.getByText(en.cvs.retrying)).toBeVisible();
+  await expect.element(field).toHaveValue("New");
+  await expect.element(page.getByText(/^Saved \d\d:\d\d$/)).toBeVisible();
+  expect(server.setNotes).toHaveBeenCalledTimes(2);
+});
+
+const CVS = [
+  { id: "active", name: "Frontend", isActive: true, isDamaged: false },
+  { id: "other", name: "General", isActive: false, isDamaged: false },
+];
+const change = (recorded: { cvId: string | null } | null) =>
+  wrap(<ChangeCv id="a" title="Beekeeper" company="Fiordo" cvs={CVS} recorded={recorded} />);
+
+test("changing the CV sent starts at the one recorded, warns, and has no Undo", async () => {
+  server.changeSentCv.mockResolvedValue(DONE);
+  await render(change({ cvId: "other" }));
+  await button(t.changeCv).click();
+  const dialog = page.getByRole("dialog");
+  await expect.element(dialog.getByRole("combobox")).toHaveValue("other");
+  await expect.element(dialog.getByText(t.replaces)).toBeVisible();
+  await dialog.getByRole("combobox").selectOptions("");
+  await dialog.getByRole("button", { name: t.save }).click();
+  await expect.element(page.getByText(t.cvChanged)).toBeVisible();
+  expect(server.changeSentCv).toHaveBeenCalledWith({ id: "a", cvId: null });
+  await expect.element(button(t.undo)).not.toBeInTheDocument();
+});
+
+test("without a CV recorded, the active one is suggested", async () => {
+  await render(change(null));
+  await button(t.recordCv).click();
+  await expect.element(page.getByRole("dialog").getByRole("combobox")).toHaveValue("active");
+  await expect.element(page.getByText(t.replaces)).not.toBeInTheDocument();
+});
+
+test("deleting always asks, and says what goes", async () => {
+  server.deleteApplication.mockResolvedValue(DONE);
+  const screen = await render(wrap(<DeleteApplication id="a" hasCv list="/applications" />));
+  await button(t.delete).click();
+  const dialog = page.getByRole("alertdialog");
+  await expect.element(dialog).toHaveAccessibleDescription(t.deleteText);
+  await expect.element(dialog.getByRole("button", { name: t.cancel })).toHaveFocus();
+  await userEvent.keyboard("{Escape}");
+  expect(server.deleteApplication).not.toHaveBeenCalled();
+  await button(t.delete).click();
+  await dialog.getByRole("button", { name: t.delete }).click();
+  await expect.poll(() => router.push.mock.calls).toEqual([["/applications"]]);
+  await screen.rerender(wrap(<DeleteApplication id="a" hasCv={false} list="/applications" />));
+  await button(t.delete).click();
+  await expect.element(dialog).toHaveAccessibleDescription(t.deleteTextNoCv);
 });

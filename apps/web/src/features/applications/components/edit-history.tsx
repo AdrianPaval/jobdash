@@ -15,13 +15,21 @@ import { editHistory } from "../actions";
 import { findDayProblem, localDay, type DayProblem } from "../calendar";
 import { NotSent } from "./not-sent";
 
-type Props = { id: string; title: string; company: string; history: Move[] };
+type Props = {
+  id: string;
+  title: string;
+  company: string;
+  history: Move[];
+  /** Gets the focus when "Not sent after all" takes this dialog and its button away. */
+  titleId: string;
+};
 
 /** "Edit history": corrects days and takes away the latest moves. Nothing changes until Save. */
-export function EditHistory({ id, title, company, history }: Props) {
+export function EditHistory({ id, title, company, history, titleId }: Props) {
   const t = useTranslations("applications");
   const [isOpen, setIsOpen] = useState(false);
   const aboutId = useId();
+  const isBackInList = useRef(false);
   return (
     <Dialog.Root open={isOpen} onOpenChange={setIsOpen}>
       <Dialog.Trigger asChild>
@@ -34,6 +42,11 @@ export function EditHistory({ id, title, company, history }: Props) {
         <Dialog.Overlay className="fixed inset-0 z-20 bg-scrim" />
         <Dialog.Content
           aria-describedby={aboutId}
+          onCloseAutoFocus={(event) => {
+            if (!isBackInList.current) return;
+            event.preventDefault();
+            document.getElementById(titleId)?.focus();
+          }}
           className="fixed top-1/2 left-1/2 z-20 max-h-[calc(100dvh-28px)] w-[min(460px,calc(100vw-28px))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-sheet border border-line bg-sheet p-5"
         >
           <Dialog.Title className={SECTION_HEADING}>{t("editHistory")}</Dialog.Title>
@@ -46,6 +59,10 @@ export function EditHistory({ id, title, company, history }: Props) {
             onClose={() => {
               setIsOpen(false);
             }}
+            onNotSent={() => {
+              isBackInList.current = true;
+              setIsOpen(false);
+            }}
           />
         </Dialog.Content>
       </Dialog.Portal>
@@ -53,11 +70,9 @@ export function EditHistory({ id, title, company, history }: Props) {
   );
 }
 
-function HistoryForm({
-  id,
-  history,
-  onClose,
-}: Pick<Props, "id" | "history"> & { onClose: () => void }) {
+type FormProps = Pick<Props, "id" | "history"> & { onClose: () => void; onNotSent: () => void };
+
+function HistoryForm({ id, history, onClose, onNotSent }: FormProps) {
   const t = useTranslations();
   const locale = useLocale();
   const router = useRouter();
@@ -130,7 +145,7 @@ function HistoryForm({
       </ol>
       <div className="mt-3">
         {seen.length === 1 ? (
-          <NotSent id={id} />
+          <NotSent id={id} onDone={onNotSent} />
         ) : (
           days.length > 1 &&
           last && (
