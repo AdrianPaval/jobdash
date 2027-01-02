@@ -239,6 +239,28 @@ test("an external job asks before it goes, because it can't come back", async ()
   await expect.element(button("Undo")).not.toBeInTheDocument();
 });
 
+test("a job with notes asks before it goes, and keeps them on Cancel", async () => {
+  await render(<Page rows={[A, B]} />);
+  const removeNow = server.removeJob.getMockImplementation();
+  server.removeJob.mockImplementation((job: { id: string; isAsked: boolean }) =>
+    job.isAsked ? removeNow?.(job) : Promise.resolve({ ok: false, message: "errors.has_notes" }),
+  );
+  const remove = async () => {
+    await button("More actions: Toolmaker").click();
+    await page.getByRole("menuitem", { name: "Remove" }).click();
+  };
+  await remove();
+  const dialog = page.getByRole("alertdialog", { name: en.applyNext.notesTitle });
+  await expect.element(dialog).toHaveAccessibleDescription(en.applyNext.notesText);
+  await userEvent.keyboard("{Escape}");
+  await expect.element(button("More actions: Toolmaker")).toHaveFocus();
+  expect(items()).toEqual(["a", "b"]);
+
+  await remove();
+  await dialog.getByRole("button", { name: "Yes, remove" }).click();
+  await expect.poll(items).toEqual(["a"]);
+});
+
 test("external and closed jobs are drawn, on a wide page and on a phone", async () => {
   const { container } = await render(<Page rows={[A, B, C]} gone={[GONE]} />);
   for (const [width, height] of [

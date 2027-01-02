@@ -7,15 +7,13 @@ import { useLocale, useTranslations } from "next-intl";
 import { useId, useRef, useState, useTransition, type Ref } from "react";
 import { formatLongDay } from "@/i18n/format-date";
 import { Button } from "@/ui/button";
-import { Field, SelectField } from "@/ui/field";
+import { Field } from "@/ui/field";
 import { SECTION_HEADING } from "@/ui/section-heading";
 import { useToast } from "@/ui/toast";
 import { markSent, undoSent } from "../actions";
 import { localDay } from "../calendar";
+import { CvSelect, suggestCv, type CvChoice } from "./cv-select";
 import { useCapText } from "./saving";
-
-/** A CV to say that it was sent. One that can't be read can't be chosen. */
-export type CvChoice = { id: string; name: string; isActive: boolean; isDamaged: boolean };
 
 type Props = {
   /** A saved job, or one of ours that may not be saved yet. */
@@ -83,9 +81,7 @@ function SentForm({ target, cvs, onSent, onUndone }: FormProps) {
   const showToast = useToast();
   const capText = useCapText();
   const [isBusy, start] = useTransition();
-  const active = cvs.find(({ isActive }) => isActive);
-  const others = cvs.filter((one) => one !== active);
-  const [cvId, setCvId] = useState(active && !active.isDamaged ? active.id : "");
+  const [cvId, setCvId] = useState(() => suggestCv(cvs));
   const [today] = useState(() => localDay());
   const [sentOn, setSentOn] = useState(today);
   const [dateError, setDateError] = useState("");
@@ -94,9 +90,9 @@ function SentForm({ target, cvs, onSent, onUndone }: FormProps) {
 
   const undo = async (id: string) => {
     const result = await undoSent({ id }).catch(() => null);
-    // The message may outlive the page it came from, and the application's own page is gone now.
-    if (result?.ok && window.location.pathname.startsWith(`/applications/${id}`))
-      router.push("/apply-next");
+    // The message may outlive the page it came from, and the page of the CV that was sent is gone now.
+    if (result?.ok && window.location.pathname === `/applications/${id}/cv`)
+      router.push(`/applications/${id}`);
     else router.refresh();
     if (!result?.ok) {
       showToast(t(result?.message ?? "errors.unexpected"));
@@ -130,12 +126,6 @@ function SentForm({ target, cvs, onSent, onUndone }: FormProps) {
       });
     });
   };
-  const option = ({ id, name, isDamaged }: CvChoice) => (
-    <option key={id} value={id} disabled={isDamaged}>
-      {isDamaged ? t("applications.needsRepair", { name }) : name}
-    </option>
-  );
-  const why = cvId === active?.id ? `${t("applications.activeCv")}. ` : "";
   return (
     <form
       noValidate
@@ -146,20 +136,7 @@ function SentForm({ target, cvs, onSent, onUndone }: FormProps) {
         if (!isBusy) submit();
       }}
     >
-      <SelectField
-        label={t("applications.cv")}
-        help={cvId ? `${why}${t("applications.frozen")}` : t("applications.noCvHelp")}
-        value={cvId}
-        onChange={({ target: { value } }) => {
-          setCvId(value);
-        }}
-      >
-        {active && <optgroup label={t("applications.suggested")}>{option(active)}</optgroup>}
-        {others.length > 0 && (
-          <optgroup label={t("applications.otherCvs")}>{others.map(option)}</optgroup>
-        )}
-        <option value="">{t("applications.noCv")}</option>
-      </SelectField>
+      <CvSelect cvs={cvs} value={cvId} onChange={setCvId} />
       <Field
         ref={dateField}
         type="date"

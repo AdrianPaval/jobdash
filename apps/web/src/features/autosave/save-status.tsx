@@ -1,8 +1,8 @@
 import { useLocale, useTranslations } from "next-intl";
 import { formatClock } from "@/i18n/format-date";
-import type { SaveStatus as Status } from "../autosave";
+import type { SaveStatus as Status } from "./saver";
 
-/** Whether the CV is saved. Read out only when it isn't: a message after every change would be noise. */
+/** Whether everything is saved. Read out only when it isn't: a message after every change would be noise. */
 export function SaveStatus({ status }: { status: Status }) {
   const t = useTranslations();
   const locale = useLocale();

@@ -32,28 +32,41 @@ import { toJobRow, type JobRow } from "../jobs/job-row";
 import { fail, ok, type Result } from "../result";
 import { createScoring } from "../scoring/market-fit";
 import { APPLICATION_CAPS } from "./limits";
-import type { ListView, MarkSent, NextStep } from "./schemas";
+import type { ChangeNotes, ChangeSentCv, ListView, MarkSent, NextStep } from "./schemas";
 
 export type SentStatus = (typeof SENT_STATUSES)[number];
 /** A move, and the calendar day it happened: `YYYY-MM-DD`. */
 export type Move = { status: SentStatus; on: string };
 
-/** An application that was sent. */
-export type SentApplication = {
+type Tracked<Status> = {
   id: string;
-  status: SentStatus;
-  /** In the order things happened. The last one is where it stands. */
+  status: Status;
+  /** In the order things happened. The last one is where it stands. Empty until it is sent. */
   history: Move[];
   /** Null while it is listed. An external job's is only right to the day. */
   closedAt: Date | null;
   /** The copy of the CV that was sent. Null when none was recorded. */
-  cv: { name: string; language: CvLanguage; recordedAt: Date } | null;
+  cv: {
+    /** The CV that it is a copy of. Null once that was deleted. */
+    cvId: string | null;
+    name: string;
+    language: CvLanguage;
+    recordedAt: Date;
+  } | null;
   /** Null on one that is finished, too. */
   nextStep: NextStep | null;
+  notes: string | null;
 } & (
   | { job: JobRow; external: null }
   | { job: null; external: { title: string; company: string; url: string | null } }
 );
+
+/** An application that was sent. */
+export type SentApplication = Tracked<SentStatus>;
+/** One that was sent, or a job that is only saved. */
+export type Application = SentApplication | Tracked<"saved">;
+
+const isNotSaved = (one: Application): one is SentApplication => one.status !== "saved";
 
 const ACTIVE = ["applied", "interviewing", "offer"] as const;
 export const FINISHED = ["rejected", "withdrawn"] as const;
@@ -102,11 +115,12 @@ export const createSentApplications = (deps: Deps, actor: Actor) => {
   ];
   const latest = [desc(application.statusSince), desc(application.updatedAt), asc(application.id)];
 
-  const read = async (
+  /** Saved ones too. */
+  const readAll = async (
     which: SQL | undefined,
     order = waitingLongest,
-  ): Promise<SentApplication[]> => {
-    const where = and(isSent, which);
+  ): Promise<Application[]> => {
+    const where = and(isMine, which);
     const [rows, events, jobs, copies] = await db.batch([
       db
         .select()
@@ -136,15 +150,15 @@ export const createSentApplications = (deps: Deps, actor: Actor) => {
     ]);
     const jobOf = new Map(jobs.map((found) => [found.row.id, found]));
     const copyOf = new Map(copies.map(({ id, ...copy }) => [id, copy]));
-    return rows.flatMap((row): SentApplication[] => {
+    return rows.flatMap((row): Application[] => {
       const { id, status, externalTitle: title, externalCompany: company } = row;
-      if (status === "saved") return [];
       const copy = copyOf.get(row.cvSnapshotId ?? "");
       const shared = {
         ...{ id, status },
         history: events.flatMap(({ applicationId, ...move }) =>
           applicationId === id ? [move] : [],
         ),
+        notes: row.notes,
         nextStep: row.nextStepOn ? { on: row.nextStepOn, label: row.nextStepLabel } : null,
         cv: copy && row.cvRecordedAt ? { ...copy, recordedAt: row.cvRecordedAt } : null,
       };
@@ -164,6 +178,9 @@ export const createSentApplications = (deps: Deps, actor: Actor) => {
       ];
     });
   };
+
+  const read = async (which: SQL | undefined, order = waitingLongest) =>
+    (await readAll(and(isSent, which), order)).filter(isNotSaved);
 
   return {
     /**
@@ -188,10 +205,10 @@ export const createSentApplications = (deps: Deps, actor: Actor) => {
       return ok({ sent, counts: { active, finished } });
     },
 
-    /** One that was sent. A saved job is in Apply next. */
-    get: async ({ id }: { id: string }): Promise<Result<SentApplication, "not_found">> => {
+    /** One that was sent, or a saved job. */
+    get: async ({ id }: { id: string }): Promise<Result<Application, "not_found">> => {
       if (!mayManage) return fail("not_found");
-      const [found] = await read(eq(application.id, id));
+      const [found] = await readAll(eq(application.id, id));
       return found ? ok(found) : fail("not_found");
     },
 
@@ -329,6 +346,63 @@ export const createSentApplications = (deps: Deps, actor: Actor) => {
         releaseUnusedCopies(db, userId),
       ]);
       return undone.meta.changes === 1 ? ok(undefined) : fail("not_found");
+    },
+
+    /**
+     * Records another CV as the one that was sent, or none. The copy is of the CV as it is now, and the
+     * one before goes, unless another application uses it. Days and state stay.
+     */
+    changeSentCv: async ({
+      id,
+      cvId,
+    }: ChangeSentCv): Promise<Result<void, "not_found" | "invalid_input">> => {
+      if (!mayManage) return fail("not_found");
+      const isIt = and(isSent, eq(application.id, id));
+      const frozen = cvId === null ? null : await freezeCv(db, userId, cvId, await demandFor(cvId));
+      if (frozen && !frozen.ok) return frozen;
+      const now = new Date(clock.now());
+      // The CV may be deleted between the two batches. Then nothing is written.
+      const isCvThere = cvId === null ? sql`1` : isOwnCv(db, userId, cvId);
+      const copy =
+        frozen &&
+        keepCopy(db, {
+          ...{ id: ids.new(), userId, frozen: frozen.value, now },
+          condition: sql`${some(isIt)} and ${isCvThere}`,
+        });
+      const change = db
+        .update(application)
+        .set({
+          cvSnapshotId: copy?.id ?? null,
+          cvRecordedAt: copy ? now : null,
+          updatedAt: now,
+        })
+        .where(and(isIt, isCvThere));
+      const release = releaseUnusedCopies(db, userId);
+      const changed = copy
+        ? (await db.batch([copy.insert, change, release]))[1]
+        : (await db.batch([change, release]))[0];
+      return changed.meta.changes === 1 ? ok(undefined) : fail("not_found");
+    },
+
+    /** Only their author ever reads them. The last ones saved win. */
+    setNotes: async ({ id, notes }: ChangeNotes): Promise<Result<void, "not_found">> => {
+      if (!mayManage) return fail("not_found");
+      const { meta } = await db
+        .update(application)
+        // Only spaces are nothing to ask about before it is removed.
+        .set({ notes: notes.trim() === "" ? null : notes, updatedAt: new Date(clock.now()) })
+        .where(and(isMine, eq(application.id, id)));
+      return meta.changes === 1 ? ok(undefined) : fail("not_found");
+    },
+
+    /** For good, with its history, its notes and the copy of the CV. A saved job is removed with `unsave`. */
+    delete: async ({ id }: { id: string }): Promise<Result<void, "not_found">> => {
+      if (!mayManage) return fail("not_found");
+      const [gone] = await db.batch([
+        db.delete(application).where(and(isSent, eq(application.id, id))),
+        releaseUnusedCopies(db, userId),
+      ]);
+      return gone.meta.changes > 0 ? ok(undefined) : fail("not_found");
     },
   };
 };

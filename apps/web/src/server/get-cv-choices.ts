@@ -1,5 +1,5 @@
 import "server-only";
-import type { CvChoice } from "@/features/applications/components/mark-sent";
+import type { CvChoice } from "@/features/applications/components/cv-select";
 import { getActor } from "./get-actor";
 import { getCore } from "./get-core";
 

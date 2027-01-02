@@ -17,7 +17,8 @@
     "purging": "This source is being purged. You can switch it on once that is done.",
     "already_sent": "This job is already marked as sent.",
     "changed": "This application has changed in another tab or on another device. This is how it stands now.",
-    "too_many_moves": "An application can hold up to 50 moves."
+    "too_many_moves": "An application can hold up to 50 moves.",
+    "has_notes": "This job has notes or a next step, which would be deleted too."
   },
   "signIn": {
     "signIn": "Sign in",
@@ -350,14 +351,18 @@
     "undone": "Undone.",
     "external": "External",
     "externalTitle": "Remove this job?",
-    "externalText": "There is no other copy of it here, so this can’t be undone.",
+    "externalText": "There is no other copy of it or its notes here, so this can’t be undone.",
     "externalConfirm": "Yes, remove",
     "cancel": "Cancel",
     "goneTitle": "No longer listed",
     "gone": "These postings came down. If you already applied, mark them as sent; otherwise remove them.",
     "goneSince": "No longer listed since {date}",
     "cap": "You can track up to {cap, number} jobs. Remove one to add another.",
-    "capDemo": "You can track up to {cap, number} jobs in the demo. Remove one to add another."
+    "capDemo": "You can track up to {cap, number} jobs in the demo. Remove one to add another.",
+    "details": "Notes and next step",
+    "detailsTitled": "Notes and next step: {title}",
+    "notesTitle": "Remove from Apply next?",
+    "notesText": "This also deletes your notes and next step for this job."
   },
   "applications": {
     "hint": {
@@ -458,7 +463,20 @@
     "willRemove": "{count, plural, one {# move will be removed when you save.} other {# moves will be removed when you save.}}",
     "beforePrevious": "It can’t be before the previous move, on {date}.",
     "afterNext": "It can’t be after the next move, on {date}.",
-    "historySaved": "History updated."
+    "historySaved": "History updated.",
+    "notes": "Notes",
+    "notesHint": "Only you can see your notes. Keep what you write about other people to what you need.",
+    "notesCount": "{count, number} of {max, number} characters",
+    "changeCv": "Change the CV sent",
+    "recordCv": "Record the CV you sent",
+    "replaces": "This replaces the copy you have now. Dates and state stay the same.",
+    "cvChanged": "CV sent updated.",
+    "delete": "Delete application",
+    "deleteTitle": "Delete this application?",
+    "deleteText": "This deletes its history, notes and the copy of the CV you sent.",
+    "deleteTextNoCv": "This deletes its history and notes.",
+    "deleted": "Application deleted.",
+    "notSentYet": "Not sent yet. It’s in Apply next."
   },
   "cvs": {
     "emptyTitle": "No CV yet",

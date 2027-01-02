@@ -17,7 +17,8 @@
     "purging": "I dati di questa fonte si stanno eliminando. Potrai attivarla quando sarà finito.",
     "already_sent": "Questa candidatura risulta già inviata.",
     "changed": "Questa candidatura è cambiata in un’altra scheda o su un altro dispositivo. Ecco com’è adesso.",
-    "too_many_moves": "Una candidatura può avere fino a 50 passaggi."
+    "too_many_moves": "Una candidatura può avere fino a 50 passaggi.",
+    "has_notes": "Questo annuncio ha note o un prossimo passo, che verrebbero eliminati."
   },
   "signIn": {
     "signIn": "Accedi",
@@ -350,14 +351,18 @@
     "undone": "Annullato.",
     "external": "Esterno",
     "externalTitle": "Rimuovere questo annuncio?",
-    "externalText": "Qui non ce n’è un’altra copia: non si può annullare.",
+    "externalText": "Qui non ci sono altre copie dell’annuncio o delle sue note, quindi non si può annullare.",
     "externalConfirm": "Sì, rimuovi",
     "cancel": "Annulla",
     "goneTitle": "Non più pubblicati",
     "gone": "Questi annunci sono stati tolti. Se hai già inviato la candidatura, segnali come inviati; altrimenti rimuovili.",
     "goneSince": "Non più pubblicato dal {date}",
     "cap": "Puoi seguire fino a {cap, number} annunci. Rimuovine uno per aggiungerne un altro.",
-    "capDemo": "Nella demo puoi seguire fino a {cap, number} annunci. Rimuovine uno per aggiungerne un altro."
+    "capDemo": "Nella demo puoi seguire fino a {cap, number} annunci. Rimuovine uno per aggiungerne un altro.",
+    "details": "Note e prossimo passo",
+    "detailsTitled": "Note e prossimo passo: {title}",
+    "notesTitle": "Rimuovere da “Da candidarsi”?",
+    "notesText": "Verranno eliminati anche le note e il prossimo passo per questo annuncio."
   },
   "applications": {
     "hint": {
@@ -458,7 +463,20 @@
     "willRemove": "{count, plural, one {# passaggio verrà rimosso quando salvi.} other {# passaggi verranno rimossi quando salvi.}}",
     "beforePrevious": "Non può essere prima del passaggio precedente, il {date}.",
     "afterNext": "Non può essere dopo il passaggio successivo, il {date}.",
-    "historySaved": "Cronologia aggiornata."
+    "historySaved": "Cronologia aggiornata.",
+    "notes": "Note",
+    "notesHint": "Solo tu puoi vedere le note. Sulle altre persone scrivi solo ciò che ti serve.",
+    "notesCount": "{count, number} caratteri su {max, number}",
+    "changeCv": "Cambia il CV inviato",
+    "recordCv": "Registra il CV inviato",
+    "replaces": "Sostituisce la copia attuale. Le date e lo stato restano uguali.",
+    "cvChanged": "CV inviato aggiornato.",
+    "delete": "Elimina candidatura",
+    "deleteTitle": "Eliminare questa candidatura?",
+    "deleteText": "Verranno eliminati la cronologia, le note e la copia del CV inviato.",
+    "deleteTextNoCv": "Verranno eliminate la cronologia e le note.",
+    "deleted": "Candidatura eliminata.",
+    "notSentYet": "Non ancora inviata. È in “Da candidarsi”."
   },
   "cvs": {
     "emptyTitle": "Ancora nessun CV",

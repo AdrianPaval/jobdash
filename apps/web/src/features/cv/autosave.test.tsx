@@ -1,6 +1,7 @@
 import type { CvChanges } from "@jobdash/core/schemas";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { createAutosave, type SaveStatus } from "./autosave";
+import type { SaveStatus } from "@/features/autosave/saver";
+import { createAutosave } from "./autosave";
 
 type Answer = Awaited<ReturnType<Parameters<typeof createAutosave>[0]["save"]>>;
 const OK: Answer = { ok: true, value: {} };

@@ -7,7 +7,10 @@ import {
   moveSchema,
   newOrderSchema,
   nextStepSchema,
+  notesSchema,
+  removeJobSchema,
   saveJobSchema,
+  sentCvSchema,
   undoMoveSchema,
 } from "@jobdash/core/schemas";
 import { z } from "zod";
@@ -19,7 +22,7 @@ export const saveJob = defineAction(
 );
 
 export const removeJob = defineAction(
-  { capability: "application:manage", input: applicationIdSchema },
+  { capability: "application:manage", input: removeJobSchema },
   (core, saved) => core.applications.unsave(saved),
 );
 
@@ -61,4 +64,19 @@ export const editHistory = defineAction(
 export const setNextStep = defineAction(
   { capability: "application:manage", input: nextStepSchema },
   (core, planned) => core.applications.setNextStep(planned),
+);
+
+export const setNotes = defineAction(
+  { capability: "application:manage", input: notesSchema },
+  (core, changed) => core.applications.setNotes(changed),
+);
+
+export const changeSentCv = defineAction(
+  { capability: "application:manage", input: sentCvSchema },
+  (core, changed) => core.applications.changeSentCv(changed),
+);
+
+export const deleteApplication = defineAction(
+  { capability: "application:manage", input: applicationIdSchema },
+  (core, sent) => core.applications.delete(sent),
 );

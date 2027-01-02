@@ -575,10 +575,10 @@ A static aside at ≥1024px (360px wide, 400px from 1280px), which says "Pick a 
 ### Apply next list
 Saved jobs as an ordered list of 8px-radius sheets on a 44px | fluid | match | postmark | arrows grid. The position number is set in Titillium 26px, Franking Grey except at the head, which is Letter Ink and carries the yellow "next" tag. On phone, the postmark and match columns hide and the arrows sit side by side at 40×40px. Each row names its sources, as in Search. The last line is the reason, "Matches 3 of 6 skills"; on phone it begins with the match, "53% · Matches 3 of 6 skills" (2026-12-28).
 
-- **Row actions:** "Mark as sent" (small, secondary, never yellow) and a "…" menu with Open posting, Notes and next step (when the job has either), Edit details (external jobs) and Remove. On phone they share a line with the arrows.
+- **Row actions:** "Mark as sent" (small, secondary, never yellow) and a "…" menu with Open posting, Notes and next step (always: it is the way to the first note, 2027-01-02), Edit details (external jobs) and Remove. On phone they share a line with the arrows.
 - **External rows:** the "External" tag, "—" for the match, no chips, and a postmark like any saved job.
-- **"No longer listed" group:** under the queue, a 17px heading with its count and one Meta line. Rows are flat on the ground with a dashed Franking Grey border and no number, match, postmark or arrows. Mark as sent and Remove are both visible.
-- **After a row leaves,** focus goes to the next row and the toast offers Undo. An external row asks first and has no Undo.
+- **"No longer listed" group:** under the queue, a 17px heading with its count and one Meta line. Rows are flat on the ground with a dashed Franking Grey border and no number, match, postmark or arrows. Mark as sent, Notes and next step, and Remove are all visible.
+- **After a row leaves,** focus goes to the next row and the toast offers Undo. An external row, and one with notes or a next step, asks first and has no Undo.
 
 ### Tracking strip
 How a sent application's history looks, in the list, on its page and in the detail panel. Decided in [Prototype the Applications page](docs/planning/issues/33-prototype-applications-page.md).

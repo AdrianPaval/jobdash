@@ -105,7 +105,12 @@ test("a saved job that is sent leaves Apply next, and undoing it puts it back in
   expect(await applications.undoSent({ id })).toEqual(DONE);
   expect(await waiting()).toEqual(["A", "B", "C"]);
   expect(await counts()).toEqual([3, 0, 0]);
-  expect(await applications.get({ id })).toEqual(refused("not_found"));
+  expect(await get(id)).toMatchObject({
+    status: "saved",
+    history: [],
+    cv: null,
+    job: { title: "B" },
+  });
   expect(await applications.undoSent({ id })).toEqual(refused("not_found"));
 });
 
@@ -152,7 +157,7 @@ test("what happens to the CV later never reaches the copy", async () => {
   expect(await read()).toEqual(kept);
   await cv.delete({ id: cvId });
   expect(await read()).toEqual(kept);
-  expect((await get(id)).cv).toEqual(before);
+  expect((await get(id)).cv).toEqual({ ...before, cvId: null });
   expect(await counts()).toEqual([1, 1, 1]);
 });
 
@@ -321,4 +326,78 @@ test("the sent CV stays as it was when the CV changes, and when it is deleted", 
   });
   const without = await send("B", null);
   expect(await applications.sentCv({ id: without })).toEqual(refused("not_found"));
+});
+
+test("the CV sent can be changed to another or to none, and the days and the state stay", async () => {
+  const { world, actor, applications, send, get, counts } = await start("A", "B");
+  const id = await send("A");
+  const shared = await send("B");
+  const { history } = await get(id);
+  await applications.move({ id, seen: history, to: "interviewing", on: TODAY });
+  const before = await get(id);
+  expect(await counts()).toEqual([2, 1, 3]);
+
+  world.clock.advance(60_000);
+  const other = await makeCv(world, actor, { name: "Other CV" });
+  expect(await applications.changeSentCv({ id, cvId: other })).toEqual(DONE);
+  const recordedAt = new Date(world.clock.now());
+  const cv = { cvId: other, name: "Other CV", language: "en", recordedAt };
+  expect(await get(id)).toEqual({ ...before, cv });
+  // The first copy stays as long as the other application uses it.
+  expect(await counts()).toEqual([2, 2, 3]);
+  expect((await get(shared)).cv?.name).toBe("Demo CV");
+
+  expect(await applications.changeSentCv({ id, cvId: null })).toEqual(DONE);
+  expect(await get(id)).toEqual({ ...before, cv: null });
+  expect(await counts()).toEqual([2, 1, 3]);
+});
+
+test("a CV can't be recorded for a job that is only saved, and one that is gone changes nothing", async () => {
+  const { applications, save, send, get, counts, cvId } = await start("A", "B");
+  const saved = await save("A");
+  expect(await applications.changeSentCv({ id: saved, cvId })).toEqual(refused("not_found"));
+  expect(await counts()).toEqual([1, 0, 0]);
+  const id = await send("B");
+  const before = await get(id);
+  expect(await applications.changeSentCv({ id, cvId: "gone" })).toEqual(refused("not_found"));
+  expect(await get(id)).toEqual(before);
+});
+
+test("notes are kept as they were typed, through being sent and back, and only spaces are none", async () => {
+  const { applications, save, get, cvId } = await start("A");
+  const id = await save("A");
+  const notes = "  Ask about the workshop\nhttps://example.com ";
+  expect(await applications.setNotes({ id, notes })).toEqual(DONE);
+  await applications.markSent({ target: { id }, cvId, sentOn: TODAY });
+  expect((await get(id)).notes).toBe(notes);
+  await applications.undoSent({ id });
+  expect((await get(id)).notes).toBe(notes);
+  await applications.setNotes({ id, notes: " \n" });
+  expect((await get(id)).notes).toBeNull();
+});
+
+test("a deleted application takes its history and its copy along, and the job can be saved again", async () => {
+  const { applications, send, save, counts, waiting } = await start("A", "B");
+  const id = await send("A");
+  await send("B");
+  expect(await applications.delete({ id })).toEqual(DONE);
+  expect(await counts()).toEqual([1, 1, 1]);
+  expect(await applications.delete({ id })).toEqual(refused("not_found"));
+  const again = await save("A");
+  expect(await waiting()).toEqual(["A"]);
+  expect(await applications.delete({ id: again }), "only saved").toEqual(refused("not_found"));
+});
+
+test.each([
+  ["notes", { notes: "Call first" }],
+  ["a next step", { nextStep: { on: "2026-06-20", label: null } }],
+])("a saved job with %s is removed only when the user was asked", async (_, has) => {
+  const { applications, save, waiting } = await start("A");
+  const id = await save("A");
+  if ("notes" in has) await applications.setNotes({ id, notes: has.notes });
+  else await applications.setNextStep({ id, nextStep: has.nextStep });
+  expect(await applications.unsave({ id })).toEqual(refused("has_notes"));
+  expect(await waiting()).toEqual(["A"]);
+  expect(await applications.unsave({ id, isAsked: true })).toEqual({ ok: true, value: null });
+  expect(await waiting()).toEqual([]);
 });

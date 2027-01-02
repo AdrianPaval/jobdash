@@ -98,8 +98,14 @@ test("a saved job is marked as sent, keeps the CV's name, and goes back to its p
 
   await editHistory.click();
   await notSent.click();
-  await expect(page).toHaveURL("/apply-next");
   await expect(says(applications.backInApplyNext)).toBeVisible();
+  await expect(page.getByText(applications.notSentYet)).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+  await expectAccessible(page);
+  await expectNothingCutOff(page);
+  await expectBigTargets(page.locator("main"));
+  await page.getByRole("main").getByRole("link", { name: messages.shell.applyNext }).click();
+  await expect(page).toHaveURL("/apply-next");
   await expect(queue).toHaveText(["Toolmaker", "Beekeeper", "Analyst"]);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(messages.shell.applyNext);
   await expect(page.getByText(applyNext.emptyTitle)).toBeHidden();
@@ -229,14 +235,14 @@ test("the sent CV can be read and downloaded as it was, whatever happens to the 
   await main.getByRole("link", { name: applications.backToApplication }).click();
   await editHistory.click();
   await notSent.click();
-  await expect(page).toHaveURL("/apply-next");
+  await expect(page.getByText(applications.notSentYet)).toBeVisible();
   const answer = await page.goto(`${applicationUrl}/cv`);
   expect(answer?.status()).toBe(404);
 });
 
 test("Undo still works from the application's own page", async ({ page, messages }) => {
   const { applications } = messages;
-  const { dialog, panel, undo, queue } = partsOf(page, messages);
+  const { dialog, panel, undo } = partsOf(page, messages);
   await page.goto(SEARCH);
   await page.locator("a[data-job]").filter({ visible: true, hasText: "Toolmaker" }).click();
   await panel.getByRole("button", { name: applications.markSent }).click();
@@ -244,8 +250,7 @@ test("Undo still works from the application's own page", async ({ page, messages
   await panel.getByRole("link", { name: applications.view }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Toolmaker");
   await undo.click();
-  await expect(page).toHaveURL("/apply-next");
-  await expect(queue).toHaveText(["Toolmaker"]);
+  await expect(page.getByText(applications.notSentYet)).toBeVisible();
 });
 
 /** A day `days` from now, by the browser's clock. */
@@ -375,4 +380,85 @@ test("an old tab changes nothing, and shows how it stands", async ({ page, conte
   await expect(strip.getByRole("listitem")).toHaveCount(2);
   await expect(strip).toContainText(applications.status.offer);
   await expect(strip).not.toContainText(applications.status.rejected);
+});
+
+test("a saved job gets notes, is sent, gets another CV, and is deleted", async ({
+  page,
+  app,
+  messages,
+}) => {
+  const { applications, applyNext, cvs, shell } = messages;
+  const { save, send, dialog, says, queue, strip } = partsOf(page, messages);
+  const main = page.getByRole("main");
+  const press = (name: string) => main.getByRole("button", { name, exact: true });
+  const field = main.getByLabel(applications.notes, { exact: true });
+  const stored = () => app.DB.prepare("SELECT notes FROM application").first<string>("notes");
+  await makeCv(page, messages, "Workshop CV");
+  await page.goto(SEARCH);
+  await save("Toolmaker").click();
+  await expect(save("Toolmaker")).toBeHidden();
+
+  // Notes from Apply next, on a job that has none yet.
+  await page.goto("/apply-next");
+  const more = page.getByRole("button", { name: fill(applyNext.more, { title: "Toolmaker" }) });
+  await more.click();
+  await page.getByRole("menuitem", { name: applyNext.details }).click();
+  await expect(main.getByText(applications.notSentYet)).toBeVisible();
+  await field.fill("Ask Ada\nabout the workshop");
+  // Leaving waits for the save.
+  await main.getByRole("link", { name: shell.applyNext }).click();
+  await expect(page).toHaveURL("/apply-next");
+  expect(await stored()).toBe("Ask Ada\nabout the workshop");
+
+  // Now that it has notes, removing it asks, here and in Search.
+  const asks = page.getByRole("alertdialog", { name: applyNext.notesTitle });
+  await more.click();
+  await page.getByRole("menuitem", { name: applyNext.remove, exact: true }).click();
+  await expect(asks).toContainText(applyNext.notesText);
+  await expectAccessible(page);
+  await asks.getByRole("button", { name: applyNext.cancel }).click();
+  await expect(more).toBeFocused();
+  await expect(queue).toHaveText(["Toolmaker"]);
+
+  await more.click();
+  await page.getByRole("menuitem", { name: applyNext.details }).click();
+  await expect(field).toHaveValue("Ask Ada\nabout the workshop");
+  await send("Toolmaker").click();
+  await dialog.getByRole("button", { name: applications.markSent }).click();
+  await expect(strip.getByRole("listitem")).toHaveCount(1);
+  await expect(field).toHaveValue("Ask Ada\nabout the workshop");
+
+  // The limit, on the widest and the narrowest page.
+  await field.fill("n".repeat(5000));
+  await field.press("End");
+  await field.pressSequentially("more");
+  await expect(field).toHaveValue("n".repeat(5000));
+  await expect(main.getByText(cvs.saved.replace("{time}", "").trim())).toBeVisible();
+  await expectAccessible(page);
+  await expectNothingCutOff(page);
+  await expectBigTargets(main);
+
+  // Another CV, or none.
+  const changing = page.getByRole("dialog", { name: applications.changeCv });
+  await press(applications.changeCv).click();
+  await expect(changing.locator("option:checked")).toHaveText("Workshop CV");
+  await expectAccessible(page);
+  await expectNothingCutOff(page);
+  await changing.getByRole("combobox").selectOption("");
+  await changing.getByRole("button", { name: applications.save }).click();
+  await expect(says(applications.cvChanged)).toBeVisible();
+  await expect(main.getByText(applications.noCv)).toBeVisible();
+  await expect(strip.getByRole("listitem")).toHaveCount(1);
+
+  // And it goes, after it was asked.
+  await press(applications.delete).click();
+  const deleting = page.getByRole("alertdialog", { name: applications.deleteTitle });
+  await expect(deleting).toContainText(applications.deleteTextNoCv);
+  await expectAccessible(page);
+  await deleting.getByRole("button", { name: applications.delete }).click();
+  await expect(says(applications.deleted)).toBeVisible();
+  await expect(page).toHaveURL("/applications");
+  await expect(main.getByText(applications.emptyTitle)).toBeVisible();
+  await page.goto(SEARCH);
+  await expect(save("Toolmaker")).toBeVisible();
 });

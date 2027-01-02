@@ -12,5 +12,8 @@ export const MAX_MOVES = 50;
 /** An application that is still only "applied" after this many days has had no reply (ADR 0029). */
 export const NO_REPLY_AFTER_DAYS = 21;
 
+/** Notes on an application. */
+export const MAX_NOTES = 5000;
+
 /** What a next step says. */
 export const MAX_NEXT_STEP = 80;

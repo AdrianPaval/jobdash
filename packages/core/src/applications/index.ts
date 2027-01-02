@@ -12,7 +12,7 @@ import { fail, ok, type Result } from "../result";
 import { sharesOf } from "../scoring/match";
 import { APPLICATION_CAPS } from "./limits";
 import { createMoves } from "./moves";
-import type { SaveJob } from "./schemas";
+import type { RemoveJob, SaveJob } from "./schemas";
 import { createSentApplications, type SentStatus } from "./sent";
 
 /** A saved job: one of ours, or an external one that the user described. */
@@ -246,16 +246,24 @@ export const createApplications = (
       return fail(known?.mayBeSaved ? "cap_reached" : "not_found");
     },
 
-    /** Gives back what `save` needs to undo it. Null for an external job, which is gone for good. */
-    unsave: async ({ id }: { id: string }): Promise<Result<UndoRemove | null, "not_found">> => {
+    /**
+     * Gives back what `save` needs to undo it. Null when it is gone for good: an external job, or one
+     * with notes or a next step, which goes only if the user was asked.
+     */
+    unsave: async ({
+      id,
+      isAsked = false,
+    }: RemoveJob): Promise<Result<UndoRemove | null, "not_found" | "has_notes">> => {
       if (!mayManage) return fail("not_found");
+      const isIt = and(isSaved, eq(application.id, id));
+      const isBare = and(isNull(application.notes), isNull(application.nextStepOn));
       const [gone] = await db
         .delete(application)
-        .where(and(isSaved, eq(application.id, id)))
+        .where(isAsked ? isIt : and(isIt, isBare))
         .returning();
-      if (!gone) return fail("not_found");
+      if (!gone) return fail((await db.$count(application, isIt)) > 0 ? "has_notes" : "not_found");
       const { jobId, sortOrder, createdAt: savedAt } = gone;
-      if (jobId === null) return ok(null);
+      if (jobId === null || gone.notes !== null || gone.nextStepOn !== null) return ok(null);
       return ok({ jobId, ...(sortOrder !== null && { undo: { sortOrder, savedAt } }) });
     },
 

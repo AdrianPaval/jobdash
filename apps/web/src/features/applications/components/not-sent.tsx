@@ -7,8 +7,8 @@ import { Button } from "@/ui/button";
 import { useToast } from "@/ui/toast";
 import { undoSent } from "../actions";
 
-/** "Not sent after all": puts the job back in Apply next and goes there. The copy of the CV is gone by then, so no Undo. */
-export function NotSent({ id }: { id: string }) {
+/** "Not sent after all": puts the job back in Apply next. The copy of the CV is gone by then, so no Undo. */
+export function NotSent({ id, onDone }: { id: string; onDone: () => void }) {
   const t = useTranslations();
   const router = useRouter();
   const showToast = useToast();
@@ -23,7 +23,8 @@ export function NotSent({ id }: { id: string }) {
         return;
       }
       showToast(t("applications.backInApplyNext"));
-      router.push("/apply-next");
+      onDone();
+      router.refresh();
     });
   };
   return (
