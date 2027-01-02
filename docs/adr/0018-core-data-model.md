@@ -221,10 +221,10 @@ PK `(day, metric, scope, role_id, skill_id)`, with nulls stored as 0 so the key 
 ### Ops and AI
 
 - **`app_setting`**: `key` PK, `value` JSON, `updated_at`. Holds the active AI provider, budgets, taxonomy version and the FX/hours config version.
-- **`ai_usage`**: the ledger from ADR 0007.
+- **`ai_usage`**: the ledger from ADR 0007. *Built 2027-01-02* ([#13](https://github.com/AdrianPaval/jobdash/issues/13)) with one more column, `payer` (system | admin | member | user): the role that the limits counted the call for. `user_id` becomes null when the account goes, so what a deleted guest spent still counts in the guest pool.
   - `id`, `user_id` null (null for system tasks such as extraction), `task`, `provider`, `model`, `status` (reserved | settled | released), `est_cost_micros`, `actual_cost_micros` null, `input_tokens`, `output_tokens`, `batch_id` null, `created_at`, `settled_at` null.
   - Indexes `(created_at)` and `(user_id, created_at)`.
-- **`ai_price`**: `model`, `effective_from`, `input_micros_per_mtok`, `output_micros_per_mtok`, `batch_discount_pct`. PK `(model, effective_from)`.
+- ~~**`ai_price`**~~ (not built, 2027-01-02: prices are in code, `core/ai/models.ts`): `model`, `effective_from`, `input_micros_per_mtok`, `output_micros_per_mtok`, `batch_discount_pct`. PK `(model, effective_from)`.
 
 ### Entity relationships
 

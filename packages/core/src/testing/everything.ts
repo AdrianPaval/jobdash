@@ -1,3 +1,4 @@
+import { aiUsage } from "@jobdash/db/schema/ai";
 import { twoFactor } from "@jobdash/db/schema/auth";
 import type { Actor } from "../access/index";
 import { makeCv, makeExternal } from "./factories";
@@ -24,6 +25,11 @@ export async function useEverything(world: TestCore, actor: Actor) {
   await world.db
     .insert(twoFactor)
     .values({ id, userId: actor.userId, secret: "secret", backupCodes: "codes" });
+  await world.db.insert(aiUsage).values({
+    ...{ id: world.ids.new(), userId: actor.userId, payer: actor.role, task: "test.task" },
+    ...{ provider: "anthropic", model: "claude-haiku-5-5", status: "settled" },
+    ...{ estCostMicros: 20, actualCostMicros: 10, createdAt: new Date(world.clock.now()) },
+  });
   return cvId;
 }
 

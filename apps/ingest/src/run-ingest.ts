@@ -1,5 +1,12 @@
 import type { WorkflowStep } from "cloudflare:workers";
-import { createCore, randomIds, rawFolderOf, STAT_SCOPES, systemClock } from "@jobdash/core";
+import {
+  createCore,
+  noModels,
+  randomIds,
+  rawFolderOf,
+  STAT_SCOPES,
+  systemClock,
+} from "@jobdash/core";
 import { createDb } from "@jobdash/db/client";
 import { companies } from "../config/companies";
 import { fictionalCompanies } from "../config/fictional-companies";
@@ -19,6 +26,7 @@ const systemIn = (env: IngestEnv) =>
     files: env.FILES,
     clock: systemClock,
     ids: randomIds,
+    models: noModels,
   }).system();
 const ingestIn = (env: IngestEnv) => systemIn(env).ingest;
 

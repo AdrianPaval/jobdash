@@ -24,5 +24,6 @@ export { sequentialIds, steppingClock } from "./fakes";
 export { insightsSql } from "./insights-sql";
 export type { IsolationCase, IsolationMap } from "./isolation";
 export { EVERY_JOB, listAllJobs } from "./list-all-jobs";
+export { mockModels, type MockAnswer } from "./mock-models";
 export { extractAllSkills, newSource, runBoards, runSource } from "./run-source";
 export { testCore, type TestCore } from "./test-core";

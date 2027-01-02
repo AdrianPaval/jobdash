@@ -127,6 +127,13 @@
       "when": 1798898410541,
       "tag": "0017_mark_as_sent",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1798911037861,
+      "tag": "0018_add_ai_usage",
+      "breakpoints": true
     }
   ]
 }

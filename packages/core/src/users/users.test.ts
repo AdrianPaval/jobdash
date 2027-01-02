@@ -68,6 +68,7 @@ test("the list shows who each user is, and nothing they made", async () => {
     lastActiveAt: null,
     deletesOn: new Date(clock.now() + 30 * DAY),
     invite: { id: inviteId, createdAt: new Date(clock.now()) },
+    aiSpending: { day: 0, month: 0 },
   });
   expect(JSON.stringify(await users.list()), "the owner isn't on it").not.toContain(owner.userId);
 });

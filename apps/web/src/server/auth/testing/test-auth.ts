@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { createCore, randomIds, systemClock } from "@jobdash/core";
+import { createCore, noModels, randomIds, systemClock } from "@jobdash/core";
 import { createDb } from "@jobdash/db/client";
 import { getPlatformProxy } from "wrangler";
 import { createAuth } from "../create-auth";
@@ -25,7 +25,7 @@ export async function startAuth(folder?: string) {
     await DB.batch(statements.map((statement) => DB.prepare(statement)));
   }
   const db = createDb(DB);
-  const deps = { db, files: FILES, clock: systemClock, ids: randomIds };
+  const deps = { db, files: FILES, clock: systemClock, ids: randomIds, models: noModels };
   const core = createCore(deps);
   const visitor = core.visitor();
   const auth = createAuth({

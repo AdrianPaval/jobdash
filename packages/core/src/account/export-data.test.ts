@@ -26,6 +26,7 @@ const TABLES: Record<string, { in: string } | { leftOut: string }> = {
   session: { in: "sessions" },
   invite_redemption: { in: "inviteUsed" },
   user_pref: { in: "preferences" },
+  ai_usage: { in: "aiUsage" },
   cv: { in: "cvs" },
   cv_skill: { in: "cvs.0.skills" },
   application: { in: "applications" },

@@ -8,6 +8,15 @@ export {
   type Capability,
   type Role,
 } from "./access/index";
+export {
+  noModels,
+  type AiModel,
+  type AiOverview,
+  type AiSpending,
+  type AiTask,
+  type Models,
+  type UserSpending,
+} from "./ai/index";
 export type { ApplyNext, ApplyNextRow, SavedJobs, UndoRemove } from "./applications/index";
 export { EXTERNAL_JOB_LIMITS, MAX_NOTES, NO_REPLY_AFTER_DAYS } from "./applications/limits";
 export type { ListView, NextStep } from "./applications/schemas";

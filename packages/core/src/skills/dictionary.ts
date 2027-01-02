@@ -1,5 +1,6 @@
 import type { Db } from "@jobdash/db/client";
-import { appSetting, role, roleAlias, skill, skillAlias } from "@jobdash/db/schema/skills";
+import { appSetting } from "@jobdash/db/schema/settings";
+import { role, roleAlias, skill, skillAlias } from "@jobdash/db/schema/skills";
 import { eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { createDictionary } from "./match";

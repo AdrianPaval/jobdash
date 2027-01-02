@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./client": "./src/client.ts",
+    "./schema/ai": "./src/schema/ai.ts",
     "./schema/account": "./src/schema/account.ts",
     "./schema/application": "./src/schema/application.ts",
     "./schema/auth": "./src/schema/auth.ts",
@@ -14,6 +15,7 @@
     "./schema/invites": "./src/schema/invites.ts",
     "./schema/job-fts": "./src/schema/job-fts.ts",
     "./schema/jobs": "./src/schema/jobs.ts",
+    "./schema/settings": "./src/schema/settings.ts",
     "./schema/skills": "./src/schema/skills.ts",
     "./seed": "./seed/index.ts"
   },
