@@ -123,12 +123,18 @@ test("the export holds a part of each table, and no ID or secret of ours", async
   });
   // One was sent, with a copy of the CV that it names by number.
   const history = [{ status: "applied", on: "2026-06-15" }];
-  expect((data as { applications?: unknown }).applications).toContainEqual(
-    expect.objectContaining({ cvSent: 1, history: [expect.objectContaining(history[0])] }),
+  const { applications, sentCvs } = data as unknown as {
+    applications: unknown[];
+    sentCvs: { number: number; name: string }[];
+  };
+  const copy = sentCvs.find(({ name }) => name === "Demo CV");
+  expect(copy).toMatchObject({ skills: [{ slug: "docker", label: "Docker" }] });
+  expect(applications).toContainEqual(
+    expect.objectContaining({
+      cvSent: copy?.number,
+      history: [expect.objectContaining(history[0])],
+    }),
   );
-  expect((data as { sentCvs?: unknown }).sentCvs).toMatchObject([
-    { number: 1, name: "Demo CV", skills: [{ slug: "docker", label: "Docker" }] },
-  ]);
   expect(text).toContain("Boat Engineer");
   expect(text).toContain("Lighthouse Engineer");
   for (const secret of ["session-token", "password-hash", '"secret"', '"codes"', cvId])

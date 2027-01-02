@@ -86,6 +86,15 @@ test("a guest's first visit: scored jobs and a welcome note, which stays away on
     CV_NAMES[lang],
   );
   await expect(welcome).toBeHidden();
+
+  // A job hunt is under way already.
+  await guest.goto("/applications");
+  const sent = guest.locator("[data-application]");
+  await expect(sent).toHaveCount(3);
+  await expect(sent.first()).toContainText("Rotta Comune (demo)");
+  await expect(sent.first()).toContainText(t.applications.overdue);
+  await expectAccessible(guest);
+  await expectNothingCutOff(guest);
   expect(violations).toEqual([]);
 
   await page.goto("/admin/users");

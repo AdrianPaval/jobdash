@@ -121,7 +121,14 @@ stateDiagram-v2
 - **17 skills, as before,** so nobody's match changes. The years equal what the dates of the tagged jobs come to. AWS and Git aren't tagged on any job, or the editor would offer other years for them.
 - **The Italian headline is "Software Engineer",** which is what the job is called in Italy, not the role's translated name. So it doesn't follow another role.
 - **`seedSandbox`'s `lang`** is the `locale` cookie at sign-up, and the page's language for Reset and "Load demo data".
-- **Applications** join with [#30](https://github.com/AdrianPaval/jobdash/issues/30).
+
+### The applications (2027-01-02, [#30](https://github.com/AdrianPaval/jobdash/issues/30))
+- **Seed version 3:** the four applications of [0029](0029-application-tracker.md), at Rotta Comune, Bottega Vela and Nuvola Bassa, each with "(demo)", and one to the job ranked 6th.
+- **Days count from today in Rome.** An interview that would fall on a weekend moves to the Monday after.
+- **Notes and next steps** are in `lang`. Job titles are in English in both languages.
+- **Each looks as if noted on the day it was sent,** and so does the copy of its CV.
+- **The copies** are made in the same batch as the CVs, and are the ones that "Mark as sent" would make. They don't hold the order of demand of the skills, so those print by years and then name.
+- The welcome note and the reset texts speak of the applications too, and say that none was really sent.
 
 ## Alternatives considered
 

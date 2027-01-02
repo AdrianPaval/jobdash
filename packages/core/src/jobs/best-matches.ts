@@ -9,8 +9,8 @@ import { matchShare } from "../scoring/match";
  */
 export async function bestMatches(db: Db, skills: { skillId: number }[], limit: number) {
   const { covered, share } = matchShare(db, { skills });
-  const rows = await db
-    .select({ id: job.id })
+  return db
+    .select({ id: job.id, firstSeenAt: job.firstSeenAt })
     .from(job)
     .leftJoin(covered, eq(covered.jobId, job.id))
     .where(
@@ -18,5 +18,4 @@ export async function bestMatches(db: Db, skills: { skillId: number }[], limit: 
     )
     .orderBy(desc(share), desc(job.postedAt), desc(job.id))
     .limit(limit);
-  return rows.map(({ id }) => id);
 }

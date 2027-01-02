@@ -35,6 +35,16 @@ test("the made-up guest finds the demo data, however often it runs", async () =>
       .all<{ slug: string }>();
     return results.map(({ slug }) => slug);
   };
+  /** The skills of the copy of the CV that was sent whose ID and name belong together. */
+  const copiedSkillsOf = (id = "") =>
+    app.DB.prepare(
+      `SELECT count(*) AS n FROM application JOIN cv_snapshot ON cv_snapshot.id = cv_snapshot_id,
+       json_each(cv_snapshot.skills) AS one
+       JOIN skill ON skill.id = one.value ->> 'skillId' AND skill.slug = one.value ->> 'slug'
+       WHERE application.id = ?`,
+    )
+      .bind(id)
+      .first<number>("n");
   const contents = async (email: string) => {
     const visitor = browser(app);
     expect((await signIn(visitor, email)).status).toBe(200);
@@ -42,10 +52,13 @@ test("the made-up guest finds the demo data, however often it runs", async () =>
     if (state.status !== "signed-in") throw new Error("Not signed in");
     const { cv, applications } = app.core.as(state.actor);
     const [cvs, list] = [await cv.list(), await applications.applyNext()];
-    if (!cvs.ok || !list.ok) throw new Error("Nothing to read");
+    const sent = await applications.list({ view: "active" });
+    if (!cvs.ok || !list.ok || !sent.ok) throw new Error("Nothing to read");
     return {
       skills: cvs.value.cvs.map(({ name, skillCount }) => [name, skillCount]),
       tags: await tagsOf(cvs.value.cvs[0]?.id),
+      sent: sent.value.counts,
+      copied: await copiedSkillsOf(sent.value.sent[0]?.id),
       matches: list.value.waiting.map(({ job }) => (job?.match?.percent ?? 0) > 0),
     };
   };
@@ -56,9 +69,13 @@ test("the made-up guest finds the demo data, however often it runs", async () =>
     ],
     // Their IDs went from one database to another, and still name the same skills.
     tags: ["typescript", "react", "node-js", "postgresql", "sql"],
+    sent: { active: 3, finished: 1 },
+    copied: 17,
     matches: [true, true, true, true, true],
   });
-  expect(await contents("member@example.com")).toEqual({ skills: [], tags: [], matches: [] });
+  expect(await contents("member@example.com")).toEqual({
+    ...{ skills: [], tags: [], matches: [], copied: 0, sent: { active: 0, finished: 0 } },
+  });
 });
 
 test("the insights go back a year, a day at a time and then a week, and each day is written once", async () => {

@@ -288,7 +288,7 @@ test("Reset and the deletion of the account take the applications and the copies
   const { world, actor, send, counts } = await start("A", "B");
   await send("A");
   expect(await world.core.as(actor).sandbox.reset({ lang: "en" })).toEqual(DONE);
-  expect((await counts()).slice(1)).toEqual([0, 0]);
+  expect((await counts()).slice(1), "only those of the demo data").toEqual([2, 5]);
   await send("B", null);
   await changeUser(world, actor.userId, { role: "member" });
   const member = { ...actor, role: "member" } as const;

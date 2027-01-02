@@ -1,5 +1,7 @@
 import type { CvContent, CvLanguage } from "../cv/content";
+import type { SentStatus } from "../applications/sent";
 import type { CvSkillInput } from "../cv/schemas";
+import { addDays, weekdayOf } from "../rome-day";
 
 type PersonaSkill = Pick<CvSkillInput, "years"> & {
   slug: string;
@@ -7,7 +9,7 @@ type PersonaSkill = Pick<CvSkillInput, "years"> & {
 };
 
 /** Raise it with every change below. Guests keep what they got until they reset. */
-export const SEED_VERSION = 2;
+export const SEED_VERSION = 3;
 
 /** How many jobs a new guest finds in Apply next. */
 export const SAVED_JOBS = 5;
@@ -52,6 +54,61 @@ export const PERSONA = {
     { title: "Product Engineer", company: "Cantiere Nove (demo)" },
   ],
 } as const;
+
+type DemoMove = { status: SentStatus; daysAgo: number };
+type SentDemo = {
+  title: string;
+  company: string;
+  /** How many days ago each happened. */
+  moves: [DemoMove, ...DemoMove[]];
+  cv: CvLanguage;
+  nextStep?: { inDays: number; label: Record<CvLanguage, string> };
+  notes?: Record<CvLanguage, string>;
+};
+
+/**
+ * The applications under way (ADR 0029), besides the one to a real job. They have an outcome, so their
+ * companies are made up.
+ */
+export const SENT_DEMOS: SentDemo[] = [
+  {
+    ...{ title: "Back-end Developer", company: "Rotta Comune (demo)", cv: "en" },
+    moves: [{ status: "applied", daysAgo: 24 }],
+    nextStep: {
+      inDays: -1,
+      label: { en: "Follow up with HR", it: "Ricontattare le risorse umane" },
+    },
+  },
+  {
+    ...{ title: "Full-stack Developer", company: "Bottega Vela (demo)", cv: "en" },
+    moves: [
+      { status: "applied", daysAgo: 16 },
+      { status: "interviewing", daysAgo: 6 },
+    ],
+    nextStep: {
+      inDays: 3,
+      label: { en: "Technical interview, 15:00", it: "Colloquio tecnico, ore 15:00" },
+    },
+    notes: {
+      en: "First call went well: a team of five, TypeScript and PostgreSQL, one release a week.\n\nTo ask: how on-call works, how they plan the work, when they’d like me to start.\n\nTo go over: the availability search (from 2.8 seconds to under 400 milliseconds).",
+      it: "Primo colloquio andato bene: team di cinque persone, TypeScript e PostgreSQL, un rilascio a settimana.\n\nDa chiedere: come funziona la reperibilità, come pianificano il lavoro, quando vorrebbero che iniziassi.\n\nDa ripassare: la ricerca delle disponibilità (da 2,8 secondi a meno di 400 millisecondi).",
+    },
+  },
+  {
+    ...{ title: "Platform Engineer", company: "Nuvola Bassa (demo)", cv: "it" },
+    moves: [
+      { status: "applied", daysAgo: 30 },
+      { status: "rejected", daysAgo: 12 },
+    ],
+  },
+];
+
+/** A day to come that falls on a weekend moves to the Monday after: nobody is interviewed on a Sunday. */
+export function dayFrom(today: string, inDays: number) {
+  const day = addDays(today, inDays);
+  const wait = inDays > 0 ? ({ 6: 2, 0: 1 }[weekdayOf(day)] ?? 0) : 0;
+  return addDays(day, wait);
+}
 
 type Entry = "ferries" | "energy" | "agency" | "tides";
 /** The skills used in each job and project. */
