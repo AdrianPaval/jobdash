@@ -151,7 +151,7 @@ test("a sandbox reset changes the guest's CVs, saved jobs and settings, and no o
     return { ...(await rowsOf(world, userId, cvId)), user: [found] };
   };
   const before = await read();
-  expect(await world.core.as({ ...actor, signedInAt }).sandbox.reset()).toEqual(DONE);
+  expect(await world.core.as({ ...actor, signedInAt }).sandbox.reset({ lang: "en" })).toEqual(DONE);
   const after: Record<string, unknown> = await read();
   const replaced = ["application", "cv", "cv_skill", "user_pref"];
   const counted = { sandboxResetsOn: expect.any(String) as unknown, sandboxResets: 1 };

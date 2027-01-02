@@ -143,11 +143,22 @@ for (const way of ["password", "GitHub"] as const) {
       : signInWithGitHub(visitor, "new@example.com");
   const rowsIn = (table: string) => app.DB.prepare(`SELECT count(*) AS n FROM ${table}`).first("n");
 
+  const activeLanguage = () =>
+    app.DB.prepare(
+      "SELECT language FROM cv JOIN user_pref ON user_pref.active_cv_id = cv.id",
+    ).first("language");
+
   test(`a guest who joins by ${way} finds the demo data, and a member an empty account`, async () => {
     const { visitor } = await invited();
     await joinBy(visitor);
     expect(await stateOf(visitor)).toMatchObject({ status: "signed-in", user: { role: "user" } });
-    expect([await rowsIn("cv"), await rowsIn("application")]).toEqual([1, 5]);
+    expect([await rowsIn("cv"), await rowsIn("application")]).toEqual([2, 5]);
+    expect(await activeLanguage()).toBe("en");
+
+    await clearDatabase(app);
+    const { visitor: italian } = await invited({ lang: "it" });
+    await joinBy(italian);
+    expect(await activeLanguage()).toBe("it");
 
     await clearDatabase(app);
     const { visitor: member } = await invited({ role: "member" });
@@ -173,8 +184,8 @@ for (const way of ["password", "GitHub"] as const) {
     expect(lines.join("\n"), "without saying who").not.toContain("new@example.com");
 
     await app.DB.exec("DROP TRIGGER broken");
-    expect(await app.core.as(state.actor).sandbox.load()).toMatchObject({ ok: true });
-    expect([await rowsIn("cv"), await rowsIn("application")]).toEqual([1, 5]);
+    expect(await app.core.as(state.actor).sandbox.load({ lang: "en" })).toMatchObject({ ok: true });
+    expect([await rowsIn("cv"), await rowsIn("application")]).toEqual([2, 5]);
   });
 
   test(`demo data that never arrives doesn't hold up a sign-up by ${way}`, async () => {

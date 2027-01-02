@@ -1,6 +1,8 @@
 import { env } from "cloudflare:workers";
 import { beforeAll, expect, test } from "vitest";
 import type { Actor } from "../access/index";
+import { cvCompleteness } from "../cv/completeness";
+import { suggestYears } from "../cv/years";
 import {
   buildFixtureCatalog,
   catalogStatements,
@@ -9,6 +11,7 @@ import {
   makeActor,
   makeCv,
   makeExternal,
+  seedVersionOf,
   skillIds,
   testCore,
   type TestCore,
@@ -28,7 +31,7 @@ beforeAll(async () => {
 async function newGuest() {
   const world = testCore(env);
   const actor = await makeActor(world);
-  const seed = () => world.core.visitor().seedSandbox(actor.userId);
+  const seed = () => world.core.visitor().seedSandbox(actor.userId, "en");
   return { world, actor, seed, ...world.core.as(actor), read: () => readAll(world, actor) };
 }
 
@@ -60,7 +63,10 @@ test("rich: a new guest has the persona's CV and the five best matches of the fi
   expect(await seed()).toBe(true);
   const mine = await read();
   expect(mine).toMatchObject({
-    names: [{ name: "Software Engineer · EN (demo)", isActive: true }],
+    names: [
+      { name: "Software Engineer · EN (demo)", isActive: true },
+      { name: "Software Engineer · IT (demo)", isActive: false },
+    ],
     role: "Software Engineer",
     scope: { remote: true, italy: true },
   });
@@ -90,8 +96,8 @@ test("the demo data goes to a guest who has nothing, and to nobody else", async 
   expect(await withJob.seed()).toBe(false);
 
   const member = await makeActor(world, "member");
-  expect(await world.core.visitor().seedSandbox(member.userId)).toBe(false);
-  expect(await world.core.visitor().seedSandbox("nobody")).toBe(false);
+  expect(await world.core.visitor().seedSandbox(member.userId, "en")).toBe(false);
+  expect(await world.core.visitor().seedSandbox("nobody", "en")).toBe(false);
   expect((await readAll(world, member)).names).toEqual([]);
 });
 
@@ -99,7 +105,7 @@ test("seeding twice at once gives one persona", async () => {
   const { seed, read } = await newGuest();
   expect((await Promise.all([seed(), seed()])).sort()).toEqual([false, true]);
   const { names, jobs } = await read();
-  expect(names).toHaveLength(1);
+  expect(names).toHaveLength(2);
   expect(jobs).toHaveLength(5);
 });
 
@@ -116,7 +122,7 @@ test("a seed that breaks halfway leaves nothing, and Load demo data makes up for
   }
   expect(await read()).toEqual(empty);
   expect(await sandbox.status()).toMatchObject({ value: { isSeeded: false, isEmpty: true } });
-  expect(await sandbox.load()).toEqual(DONE);
+  expect(await sandbox.load({ lang: "en" })).toEqual(DONE);
   expect((await read()).jobs).toHaveLength(5);
   expect(await sandbox.status()).toMatchObject({ value: { isSeeded: true, isEmpty: false } });
 });
@@ -125,7 +131,7 @@ test("Load demo data never replaces anything", async () => {
   const { sandbox, cv, read } = await newGuest();
   await cv.create({ name: "My own", language: "en", targetRoleId: null });
   const before = await read();
-  expect(await sandbox.load()).toEqual({ ok: false, error: { code: "not_empty" } });
+  expect(await sandbox.load({ lang: "en" })).toEqual({ ok: false, error: { code: "not_empty" } });
   expect(await read()).toEqual(before);
 });
 
@@ -142,8 +148,70 @@ test("Reset brings the persona back, whatever the guest changed", async () => {
   const saved = await applications.applyNext();
   if (saved.ok) await applications.unsave({ id: saved.value.waiting[0]?.id ?? "" });
   expect(await read()).not.toEqual(fresh);
-  expect(await sandbox.reset()).toEqual(DONE);
+  expect(await sandbox.reset({ lang: "en" })).toEqual(DONE);
   expect(await read()).toEqual(fresh);
+});
+
+test("the persona has a whole CV in both languages, the Italian one cloned and with its consent line", async () => {
+  const { world, seed, cv } = await newGuest();
+  await seed();
+  const whole = await cv.listWhole();
+  if (!whole.ok) throw new Error(whole.error.code);
+  const [english, italian] = whole.value;
+  if (!english?.content || !italian?.content) throw new Error("Two CVs that can be read");
+  expect(english).toMatchObject({ language: "en", clonedFrom: null });
+  expect(italian).toMatchObject({
+    ...{ language: "it", role: english.role, skills: english.skills },
+    clonedFrom: { id: english.id },
+    needsTranslation: false,
+  });
+  expect(english.content.privacyConsent).toBe(false);
+  expect(italian.content.privacyConsent).toBe(true);
+
+  const today = new Date(world.clock.now()).toISOString().slice(0, 7);
+  for (const { content, skills } of [english, italian]) {
+    if (!content) continue;
+    expect(cvCompleteness(content)).toEqual([]);
+    const { experience, projects, certifications, education } = content;
+    expect([experience, projects, education, certifications].map((one) => one.length)).toEqual([
+      3, 1, 1, 1,
+    ]);
+    for (const { start } of [...experience, ...projects, ...education])
+      expect(start && start <= today).toBe(true);
+    for (const { skillIds } of [...experience, ...projects])
+      expect(skillIds.length).toBeGreaterThan(1);
+    // The years on the CV are those that its jobs come to, so the editor has no better offer.
+    for (const { skillId, years } of skills) {
+      const suggested = suggestYears(experience, skillId, { today, max: 40 });
+      if (suggested) expect(suggested.years).toBe(years);
+    }
+  }
+  // The same jobs at the same time, told in another language.
+  const datesOf = (content: typeof english.content) =>
+    content.experience.map(({ start, end, skillIds }) => ({ start, end, skillIds }));
+  expect(datesOf(italian.content)).toEqual(datesOf(english.content));
+  expect(italian.content.summary).not.toBe(english.content.summary);
+});
+
+test("the CV in the guest's language is active, at the start and after a reset", async () => {
+  const { world, actor, sandbox, read } = await newGuest();
+  const activeName = async () => (await read()).names.find(({ isActive }) => isActive)?.name;
+  await world.core.visitor().seedSandbox(actor.userId, "it");
+  expect(await activeName()).toBe("Software Engineer · IT (demo)");
+  await sandbox.reset({ lang: "en" });
+  expect(await activeName()).toBe("Software Engineer · EN (demo)");
+  await sandbox.reset({ lang: "it" });
+  expect(await activeName()).toBe("Software Engineer · IT (demo)");
+});
+
+test("Reset gives a guest of the first version the whole persona", async () => {
+  const { world, actor, sandbox, cv } = await newGuest();
+  await makeCv(world, actor, { name: "Software Engineer · EN (demo)", skills: ["react"] });
+  await changeUser(world, actor.userId, { sandboxSeedVersion: 1 });
+  expect(await sandbox.reset({ lang: "en" })).toEqual(DONE);
+  const whole = await cv.listWhole();
+  expect(whole.ok && whole.value.map(({ content }) => content?.experience.length)).toEqual([3, 3]);
+  expect(await seedVersionOf(world, actor.userId)).toBe(2);
 });
 
 test("a reset that fails loses nothing", async () => {
@@ -155,7 +223,7 @@ test("a reset that fails loses nothing", async () => {
     "CREATE TRIGGER broken BEFORE INSERT ON application BEGIN SELECT RAISE(ABORT, 'broken'); END",
   );
   try {
-    await expect(sandbox.reset()).rejects.toThrow();
+    await expect(sandbox.reset({ lang: "en" })).rejects.toThrow();
   } finally {
     await env.DB.exec("DROP TRIGGER broken");
   }
@@ -164,26 +232,31 @@ test("a reset that fails loses nothing", async () => {
 
 test("Reset works five times a day", async () => {
   const { world, sandbox } = await newGuest();
-  const answers = await Promise.all(Array.from({ length: 7 }, () => sandbox.reset()));
+  const answers = await Promise.all(Array.from({ length: 7 }, () => sandbox.reset({ lang: "en" })));
   expect(answers.filter(({ ok }) => ok)).toHaveLength(5);
-  expect(await sandbox.reset()).toEqual({ ok: false, error: { code: "reset_limit" } });
+  expect(await sandbox.reset({ lang: "en" })).toEqual({
+    ok: false,
+    error: { code: "reset_limit" },
+  });
   world.clock.advance(DAY);
-  expect(await sandbox.reset()).toEqual(DONE);
+  expect(await sandbox.reset({ lang: "en" })).toEqual(DONE);
 });
 
 test("members and the owner have no sandbox, whatever their session still says", async () => {
   const world = testCore(env);
   const member = await makeActor(world, "member");
   const { sandbox } = world.core.as(member);
+  const english = { lang: "en" } as const;
   for (const call of [sandbox.status, sandbox.load, sandbox.reset, sandbox.dismissWelcome])
-    expect(await call()).toEqual(NOT_FOUND);
+    expect(await call(english)).toEqual(NOT_FOUND);
 
   // Made a member a moment ago, in another tab's request.
   const guest = await newGuest();
   const cvId = await makeCv(guest.world, guest.actor, { name: "Real" });
   await changeUser(guest.world, guest.actor.userId, { role: "member" });
   const { status, load, reset, dismissWelcome } = guest.sandbox;
-  for (const call of [status, load, reset, dismissWelcome]) expect(await call()).toEqual(NOT_FOUND);
+  for (const call of [status, load, reset, dismissWelcome])
+    expect(await call(english)).toEqual(NOT_FOUND);
   expect(await guest.cv.get({ id: cvId })).toMatchObject({ ok: true });
 });
 
@@ -198,7 +271,7 @@ test("the welcome note shows until it is dismissed, and a reset doesn't bring it
   expect(await isWelcome()).toBe(true);
   expect(await sandbox.dismissWelcome()).toEqual(DONE);
   expect(await isWelcome()).toBe(false);
-  await sandbox.reset();
+  await sandbox.reset({ lang: "en" });
   expect(await isWelcome()).toBe(false);
   world.clock.advance(DAY);
   expect(await isWelcome()).toBe(false);

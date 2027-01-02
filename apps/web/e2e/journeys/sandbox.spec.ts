@@ -6,7 +6,7 @@ import { expect, removeJobs, test } from "../fixtures";
 import type { Messages } from "../messages";
 
 const PERSONA = "Alex Rossi (demo)";
-const CV_NAME = "Software Engineer · EN (demo)";
+const CV_NAMES = { en: "Software Engineer · EN (demo)", it: "Software Engineer · IT (demo)" };
 
 const fill = (text: string, values: Record<string, string>) =>
   text.replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? "");
@@ -81,6 +81,10 @@ test("a guest's first visit: scored jobs and a welcome note, which stays away on
   await expect(guest.locator("#content")).toBeFocused();
   await guest.reload();
   await expect(waiting).toBeVisible();
+  const active = guest.getByRole("combobox", { name: t.shell.activeCv }).filter({ visible: true });
+  await expect(active.locator("option:checked"), "the invite's language").toHaveText(
+    CV_NAMES[lang],
+  );
   await expect(welcome).toBeHidden();
   expect(violations).toEqual([]);
 
@@ -94,8 +98,10 @@ test("a guest changes the demo CV, sees the match change, and resets the sandbox
   page,
   messages: t,
   signInAs,
+  locale,
 }) => {
   test.slow();
+  const CV_NAME = CV_NAMES[locale?.startsWith("it") ? "it" : "en"];
   // Signed in without the sign-up, so as if the demo data had failed to arrive.
   await signInAs("user");
   const { missing, welcome, waiting } = partsOf(page, t);
@@ -115,7 +121,7 @@ test("a guest changes the demo CV, sees the match change, and resets the sandbox
   const chip = job.getByRole("listitem").filter({ hasText: `${skill}, ` });
 
   await page.goto("/cvs");
-  await page.getByRole("link", { name: CV_NAME }).click();
+  await page.getByRole("heading").getByRole("link", { name: CV_NAME }).click();
   const saved = page.getByText(new RegExp(`^${fill(t.cvs.saved, { time: "\\d\\d:\\d\\d" })}$`));
   const remove = page.getByRole("button", { name: fill(t.cvs.remove, { skill }), exact: true });
   await remove.click();
@@ -140,6 +146,10 @@ test("a guest changes the demo CV, sees the match change, and resets the sandbox
   await expect(chip).toHaveText(`${skill}, ${t.jobs.held}`);
   expect((await percentsOf(page))[0]).toBe(before);
   await page.goto("/cvs");
-  await page.getByRole("link", { name: CV_NAME }).click();
+  await page.getByRole("heading").getByRole("link", { name: CV_NAME }).click();
   await expect(remove).toBeVisible();
+  const paper = page.getByRole("group", { name: t.cvs.page });
+  await expect(paper.getByRole("textbox", { name: t.cvs.text.fullName })).toHaveValue(PERSONA);
+  await expect(page.getByText(/^(Text copied|Testo copiato)/), "it is translated").toBeHidden();
+  await expectAccessible(page);
 });

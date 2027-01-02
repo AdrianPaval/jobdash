@@ -114,7 +114,14 @@ stateDiagram-v2
 - **Sign-up waits 5 seconds for the seed at most.** A seed that hangs is treated like one that fails.
 - **Two more `user` fields**, `sandbox_resets_on` and `sandbox_resets`, count the resets of a UTC day. One that fails counts too.
 - **Leaves AI usage unchanged:** there is no `ai_usage` table until [#13](https://github.com/AdrianPaval/jobdash/issues/13). A test compares every table that has a `user_id` before and after a reset, apart from those a reset may change, so it will cover the ledger as soon as the table exists.
-- **Left for later:** `seedSandbox`'s `lang` and the IT clone (P3), and the R2 files in `purgeUser` and Reset (P4, when CV files exist). `purgeUser` deletes the user row first, because the expiry condition is checked in that statement, so files must go only once the row is gone.
+- **Left for later:** the R2 files in `purgeUser` and Reset (P4, when CV files exist). `purgeUser` deletes the user row first, because the expiry condition is checked in that statement, so files must go only once the row is gone.
+
+### The full persona (2027-01-02, [#27](https://github.com/AdrianPaval/jobdash/issues/27))
+- **Seed version 2:** both CVs in full, each written in its own language. Every place and issuer is made up and says "(demo)".
+- **17 skills, as before,** so nobody's match changes. The years equal what the dates of the tagged jobs come to. AWS and Git aren't tagged on any job, or the editor would offer other years for them.
+- **The Italian headline is "Software Engineer",** which is what the job is called in Italy, not the role's translated name. So it doesn't follow another role.
+- **`seedSandbox`'s `lang`** is the `locale` cookie at sign-up, and the page's language for Reset and "Load demo data".
+- **Applications** join with [#30](https://github.com/AdrianPaval/jobdash/issues/30).
 
 ## Alternatives considered
 

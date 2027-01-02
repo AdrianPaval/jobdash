@@ -10,7 +10,7 @@ import {
   runSource,
   testCore,
 } from "../testing/index";
-import { PERSONA } from "./persona";
+import { PERSONA, personaContent } from "./persona";
 
 test("every skill and the role of the persona are on the curated lists", () => {
   const { skills, roles } = parseTaxonomy(SEED);
@@ -22,8 +22,18 @@ test("every skill and the role of the persona are on the curated lists", () => {
 test("whatever has a made-up name says that it is a demo", () => {
   const names = [
     PERSONA.fullName,
-    PERSONA.cvName,
+    ...Object.values(PERSONA.cvNames),
     ...PERSONA.externalJobs.map((one) => one.company),
+    ...(["en", "it"] as const).flatMap((language) => {
+      const about = { now: new Date(0), roleLabel: null, skillIds: new Map<string, number>() };
+      const { experience, projects, education, certifications } = personaContent(language, about);
+      return [
+        ...experience.map(({ organisation }) => organisation),
+        ...projects.map(({ name }) => name),
+        ...education.map(({ institution }) => institution),
+        ...certifications.map(({ issuer }) => issuer),
+      ];
+    }),
   ];
   for (const name of names) expect(name).toMatch(/\(demo\)$/);
 });
@@ -36,7 +46,7 @@ test("sparse: where few jobs suit the persona, fictional ones fill the list", as
     if (!list.ok) throw new Error(list.error.code);
     return list.value.waiting.map(({ job, external }) => job?.title ?? external?.company);
   };
-  await world.core.visitor().seedSandbox(first.userId);
+  await world.core.visitor().seedSandbox(first.userId, "en");
   expect(await listOf(first)).toEqual([
     "Fiordo (demo)",
     "Lanterna Assicura (demo)",
@@ -56,7 +66,7 @@ test("sparse: where few jobs suit the persona, fictional ones fill the list", as
     posting("In an office", "Docker, TypeScript and SQL", { workMode: "onsite", country: "IT" }),
   ]);
   await extractAllSkills(world);
-  await world.core.visitor().seedSandbox(second.userId);
+  await world.core.visitor().seedSandbox(second.userId, "en");
   expect(await listOf(second)).toEqual([
     "All",
     "Half",

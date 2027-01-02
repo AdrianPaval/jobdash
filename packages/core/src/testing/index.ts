@@ -16,6 +16,7 @@ export {
   makePosting,
   makeUser,
   roleId,
+  seedVersionOf,
   skillIds,
 } from "./factories";
 export { rowsOf, useEverything } from "./everything";

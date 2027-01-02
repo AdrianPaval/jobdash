@@ -7,7 +7,7 @@ import type { TestCore } from "./test-core";
 /** Everything someone can make, two-factor sign-in included. Needs one job. Returns the ID of their CV. */
 export async function useEverything(world: TestCore, actor: Actor) {
   const { account, applications } = world.core.as(actor);
-  await world.core.visitor().seedSandbox(actor.userId); // a guest's demo data
+  await world.core.visitor().seedSandbox(actor.userId, "en"); // a guest's demo data
   const cvId = await makeCv(world, actor, { skills: ["docker"] });
   await account.saveScope({ remote: true, italy: false });
   const [job] = await listAllJobs(world);

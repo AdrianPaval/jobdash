@@ -3,12 +3,12 @@ import type { BatchItem } from "drizzle-orm/batch";
 import { startPreferences } from "../account/active-cv";
 import { deleteApplicationsOf, hasApplications, insertSavedJobs } from "../applications/saved-jobs";
 import type { Deps } from "../create-core";
-import { emptyCvContent } from "../cv/content";
+import type { CvLanguage } from "../cv/content";
 import { cvExists, deleteCvsOf, hasCvs, insertWholeCv, newCvRow } from "../cv/whole-cv";
 import { bestMatches } from "../jobs/best-matches";
 import { findBySlugs } from "../skills/by-slug";
 import { isGuest, markSeeded } from "../users/sandbox-state";
-import { PERSONA, SAVED_JOBS, SEED_VERSION } from "./persona";
+import { PERSONA, personaContent, SAVED_JOBS, SEED_VERSION } from "./persona";
 
 /** Whether someone has neither a CV nor a saved job. */
 const isEmptyAccount = ({ db }: Pick<Deps, "db">, userId: string) =>
@@ -23,12 +23,12 @@ export async function readIsEmpty(deps: Pick<Deps, "db">, userId: string) {
 /**
  * Writes the demo persona into the account of a guest who has nothing yet (ADR 0023): all of it, or
  * nothing. To anyone else it does nothing and returns false. With `replace`, the guest's CVs and
- * applications go first, in the same batch.
+ * applications go first, in the same batch. Of the two CVs, the one in `lang` is active.
  */
 export async function seedSandbox(
   deps: Deps,
   userId: string,
-  { replace = false }: { replace?: boolean } = {},
+  { lang, replace = false }: { lang: CvLanguage; replace?: boolean },
 ): Promise<boolean> {
   const { db, clock, ids } = deps;
   const found = await findBySlugs(db, {
@@ -48,18 +48,16 @@ export async function seedSandbox(
   const jobIds = await bestMatches(db, skills, SAVED_JOBS);
 
   const now = new Date(clock.now());
-  const cvId = ids.new();
-  const content = emptyCvContent(PERSONA.language, found.role?.label ?? null);
-  content.basics.fullName = PERSONA.fullName;
-  const row = newCvRow({
-    id: cvId,
-    userId,
-    name: PERSONA.cvName,
-    language: PERSONA.language,
-    targetRoleId: found.role?.id ?? null,
-    content,
-    now,
-  });
+  const cvIds = { en: ids.new(), it: ids.new() };
+  const rowOf = (language: CvLanguage) =>
+    newCvRow({
+      ...{ id: cvIds[language], userId, name: PERSONA.cvNames[language], language, now },
+      targetRoleId: found.role?.id ?? null,
+      content: personaContent(language, {
+        ...{ now, skillIds: found.skillIds },
+        roleLabel: found.role?.label ?? null,
+      }),
+    });
   const savedJobs = [
     ...jobIds.map((jobId) => ({ id: ids.new(), jobId })),
     ...PERSONA.externalJobs.map((external) => ({ id: ids.new(), external })),
@@ -67,16 +65,18 @@ export async function seedSandbox(
 
   const guest = isGuest(db, userId);
   // Everything after the CV goes in only if the CV did.
-  const condition = cvExists(db, cvId);
+  const condition = cvExists(db, cvIds.en);
   const [insertCv, insertSkills] = insertWholeCv(
     db,
-    row,
+    rowOf("en"),
     skills,
     sql`${guest} and ${isEmptyAccount(deps, userId)}`,
   );
   const rest: BatchItem<"sqlite">[] = [
     insertSkills,
-    startPreferences(db, { userId, cvId, condition, now }),
+    // A finished translation, so it brings no notice.
+    ...insertWholeCv(db, { ...rowOf("it"), clonedFromCvId: cvIds.en }, skills, condition),
+    startPreferences(db, { userId, cvId: cvIds[lang], condition, now }),
     ...insertSavedJobs(db, { userId, jobs: savedJobs, condition, now }),
     markSeeded(db, userId, SEED_VERSION, condition),
   ];

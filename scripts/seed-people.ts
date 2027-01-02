@@ -26,6 +26,23 @@ const quote = (value: unknown) =>
       ? String(value)
       : `'${String(value).replaceAll("'", "''")}'`;
 
+/** A CV's text holds the IDs of its tags. They become those of the target in the same way. */
+async function contentSql(db: D1Database, content: string) {
+  const { results } = await db.prepare("SELECT id, slug FROM skill").all<Record<string, unknown>>();
+  const slugOf = new Map(results.map(({ id, slug }) => [Number(id), String(slug)]));
+  const used = new Set<string>();
+  const marked = content.replace(/"skillIds":\[([\d,]+)\]/g, (_, ids: string) => {
+    const slugs = ids.split(",").map((id) => slugOf.get(Number(id)) ?? "");
+    for (const slug of slugs) used.add(slug);
+    return `"skillIds":[${slugs.map((slug) => `"@${slug}"`).join(",")}]`;
+  });
+  return [...used].reduce(
+    (sql, slug) =>
+      `replace(${sql}, ${quote(`"@${slug}"`)}, (SELECT id FROM "skill" WHERE slug = ${quote(slug)}))`,
+    quote(marked),
+  );
+}
+
 /** So that a table which `seedSandbox` starts to write can't be forgotten in `TABLES`. */
 async function refuseUnknownRows(db: D1Database) {
   const { results } = await db
@@ -68,7 +85,7 @@ export async function peopleSql(jobsSql: string, now: Date): Promise<string> {
     });
     for (const { email, role } of PEOPLE) {
       const id = await addUser({ DB }, hash, email, role);
-      const seeded = await core.visitor().seedSandbox(id);
+      const seeded = await core.visitor().seedSandbox(id, "en");
       if (seeded !== (role === "user")) throw new Error(`The demo data of the ${role} went wrong`);
     }
     await DB.prepare("UPDATE user SET last_active_at = ?").bind(now.getTime()).run();
@@ -80,6 +97,7 @@ export async function peopleSql(jobsSql: string, now: Date): Promise<string> {
       for (const row of results) {
         const values = await Promise.all(
           Object.entries(row).map(async ([column, value]) => {
+            if (table === "cv" && column === "content") return contentSql(DB, String(value));
             const other = BY_SLUG[column];
             if (!other || value === null) return quote(value);
             const slug = await DB.prepare(`SELECT slug FROM "${other}" WHERE id = ?`)
